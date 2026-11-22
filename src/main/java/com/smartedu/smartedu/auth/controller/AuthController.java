@@ -1,0 +1,131 @@
+package com.smartedu.smartedu.auth.controller;
+
+import com.smartedu.smartedu.auth.service.AuthService;
+import com.smartedu.smartedu.auth.service.PasswordResetService;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+@Controller
+public class AuthController {
+
+    private final AuthService authService;
+    private final PasswordResetService passwordResetService;
+
+    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
+        this.authService = authService;
+        this.passwordResetService = passwordResetService;
+    }
+
+    @GetMapping("/login")
+    public String loginPage(@RequestParam(value = "error", required = false) String error,
+                            @RequestParam(value = "logout", required = false) String logout,
+                            @RequestParam(value = "registered", required = false) String registered,
+                            @RequestParam(value = "resetSuccess", required = false) String resetSuccess,
+                            Model model) {
+        if (error != null) {
+            model.addAttribute("errorMsg", "Sai tên đăng nhập hoặc mật khẩu!");
+        }
+        if (logout != null) {
+            model.addAttribute("logoutMsg", "Bạn đã đăng xuất khỏi hệ thống.");
+        }
+        if (registered != null) {
+            model.addAttribute("successMsg", "Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
+        }
+        if (resetSuccess != null) {
+            model.addAttribute("successMsg", "Đổi mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.");
+        }
+        return "auth/login";
+    }
+
+    @GetMapping("/register")
+    public String registerPage() {
+        return "auth/register";
+    }
+
+    @PostMapping("/register")
+    public String processRegister(@RequestParam("username") String username,
+                                  @RequestParam("password") String password,
+                                  @RequestParam(value = "fullName", required = false) String fullName,
+                                  @RequestParam(value = "email", required = false) String email,
+                                  @RequestParam(value = "phone", required = false) String phone,
+                                  @RequestParam(value = "gender", required = false) String gender,
+                                  @RequestParam(value = "roleType", required = false) String roleType,
+                                  Model model) {
+        try {
+            authService.register(username, password, fullName, email, phone, gender, roleType);
+            return "redirect:/login?registered";
+        } catch (IllegalArgumentException ex) {
+            model.addAttribute("errorMsg", ex.getMessage());
+            model.addAttribute("username", username);
+            model.addAttribute("fullName", fullName);
+            model.addAttribute("email", email);
+            model.addAttribute("phone", phone);
+            model.addAttribute("gender", gender);
+            model.addAttribute("roleType", roleType);
+            return "auth/register";
+        }
+    }
+
+    @GetMapping("/forgot-password")
+    public String forgotPasswordPage() {
+        return "auth/forgot-password";
+    }
+
+    @PostMapping("/forgot-password")
+    public String processForgotPassword(@RequestParam("email") String email, Model model) {
+        try {
+            passwordResetService.requestPasswordReset(email);
+            model.addAttribute("email", email != null ? email.trim() : "");
+            model.addAttribute("successMsg",
+                    "Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi tới hộp thư của bạn.");
+        } catch (IllegalArgumentException ex) {
+            model.addAttribute("errorMsg", ex.getMessage());
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            model.addAttribute("errorMsg", "Không thể gửi email lúc này. Vui lòng kiểm tra cấu hình SMTP và thử lại.");
+        }
+        return "auth/forgot-password";
+    }
+
+    @GetMapping("/reset-password")
+    public String resetPasswordPage(@RequestParam(value = "token", required = false) String token,
+                                    Model model) {
+        if (!passwordResetService.isValidToken(token)) {
+            model.addAttribute("tokenInvalid", true);
+            model.addAttribute("errorMsg", "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+            return "auth/reset-password";
+        }
+        model.addAttribute("token", token.trim());
+        model.addAttribute("tokenInvalid", false);
+        return "auth/reset-password";
+    }
+
+    @PostMapping("/reset-password")
+    public String processResetPassword(@RequestParam("token") String token,
+                                       @RequestParam("password") String password,
+                                       @RequestParam("confirmPassword") String confirmPassword,
+                                       Model model) {
+        try {
+            passwordResetService.resetPassword(token, password, confirmPassword);
+            return "redirect:/login?resetSuccess";
+        } catch (IllegalArgumentException ex) {
+            model.addAttribute("token", token);
+            model.addAttribute("tokenInvalid", !passwordResetService.isValidToken(token));
+            model.addAttribute("errorMsg", ex.getMessage());
+            return "auth/reset-password";
+        }
+    }
+
+    @GetMapping("/")
+    public String homePage(Authentication authentication, Model model) {
+        if (authentication != null) {
+            model.addAttribute("username", authentication.getName());
+            model.addAttribute("authorities", authentication.getAuthorities());
+        }
+        return "index";
+    }
+}

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Trang chủ - SmartEdu</title>
+</head>
+<body>
+<h2>Chào mừng tới SmartEdu</h2>
+<p>Tài khoản đang đăng nhập: <strong th:text="${username}"></strong></p>
+<p>Quyền hiện tại: <span th:text="${authorities}"></span></p>
+
+<form th:action="@{/logout}" method="post">
+    <button type="submit">Đăng xuất</button>
+</form>
+</body>
+</html>
