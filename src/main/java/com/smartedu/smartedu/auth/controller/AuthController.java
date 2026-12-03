@@ -2,12 +2,21 @@ package com.smartedu.smartedu.auth.controller;
 
 import com.smartedu.smartedu.auth.service.AuthService;
 import com.smartedu.smartedu.auth.service.PasswordResetService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.context.event.EventListener;
+import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
 import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 @Controller
 public class AuthController {
@@ -127,5 +136,40 @@ public class AuthController {
             model.addAttribute("authorities", authentication.getAuthorities());
         }
         return "index";
+    }
+
+    @Component
+    public static class LoginSuccessLogListener {
+
+        @PersistenceContext
+        private EntityManager entityManager;
+
+        @EventListener
+        @Transactional
+        public void onAuthenticationSuccess(AuthenticationSuccessEvent event) {
+            Authentication auth = event.getAuthentication();
+            if (auth == null || auth.getName() == null || auth.getName().isBlank()) {
+                return;
+            }
+            String username = auth.getName().trim();
+            try {
+                entityManager.createNativeQuery(
+                                "CREATE TABLE IF NOT EXISTS system_logs (" +
+                                        "id BIGINT AUTO_INCREMENT PRIMARY KEY, " +
+                                        "action VARCHAR(500) NOT NULL, " +
+                                        "created_at DATETIME NOT NULL" +
+                                        ")"
+                        )
+                        .executeUpdate();
+
+                entityManager.createNativeQuery(
+                                "INSERT INTO system_logs (action, created_at) VALUES (:action, :createdAt)"
+                        )
+                        .setParameter("action", "Tài khoản " + username + " đăng nhập hệ thống")
+                        .setParameter("createdAt", Timestamp.valueOf(LocalDateTime.now()))
+                        .executeUpdate();
+            } catch (Exception ignored) {
+            }
+        }
     }
 }

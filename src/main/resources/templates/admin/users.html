@@ -10,11 +10,12 @@
             font-family: "Segoe UI", Roboto, Arial, sans-serif;
             background: #eef2f7;
             color: #1e293b;
-            min-height: 100vh;
+            height: 100vh;
+            overflow: hidden;
             display: flex;
         }
 
-        /* Sidebar trái */
+        /* Sidebar trái (đồng bộ dashboard.html) */
         .sidebar {
             width: 225px;
             min-width: 225px;
@@ -31,7 +32,7 @@
             border-right: none;
         }
         .sidebar-brand {
-            height: 54px;
+            height: 52px;
             padding: 0 18px;
             display: flex;
             align-items: center;
@@ -49,16 +50,16 @@
             flex-shrink: 0;
         }
         .sidebar-menu {
-            padding: 10px 8px;
+            padding: 8px;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
         .nav-item {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 10px 14px;
+            padding: 9px 14px;
             border-radius: 6px;
             text-decoration: none;
             font-size: 13.5px;
@@ -83,69 +84,223 @@
             font-weight: 600;
         }
 
-        /* Khung nội dung phải */
+        /* Khung nội dung phải (đồng bộ dashboard.html) */
         .main-wrapper {
             flex: 1;
             display: flex;
             flex-direction: column;
             min-width: 0;
+            height: 100%;
+            overflow: hidden;
         }
 
-        /* Topbar xanh dương */
+        /* Topbar xanh dương (đồng bộ dashboard.html) */
         .topbar {
-            height: 54px;
+            height: 52px;
             background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
             color: #ffffff;
-            padding: 0 22px;
+            padding: 0 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 50;
         }
         .topbar-title {
-            font-size: 16px;
+            font-size: 15.5px;
             font-weight: 600;
             letter-spacing: 0.2px;
         }
         .topbar-right {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
             font-size: 13px;
         }
-        .user-menu {
+        .notif-btn {
+            position: relative;
+            background: none;
+            border: none;
+            color: #ffffff;
+            cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-weight: 500;
+            padding: 4px;
         }
-        .logout-inline-btn {
-            background: rgba(255, 255, 255, 0.16);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            border-radius: 5px;
-            padding: 4px 9px;
-            font-size: 12px;
-            cursor: pointer;
-        }
-        .logout-inline-btn:hover {
-            background: rgba(255, 255, 255, 0.28);
+        .notif-badge {
+            position: absolute;
+            top: 1px;
+            right: 1px;
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
         }
 
-        /* Thanh ngang phụ chứa nút 3 gạch và ô Tìm kiếm */
+        /* Avatar + Tên + Vai trò + Dropdown */
+        .profile-dropdown-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .profile-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px 3px 4px;
+            color: #ffffff;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease;
+        }
+        .profile-trigger:hover,
+        .profile-dropdown-wrapper.open .profile-trigger {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        .profile-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            color: #1565c0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12.5px;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            flex-shrink: 0;
+        }
+        .profile-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            max-width: 170px;
+        }
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-role {
+            font-size: 10.5px;
+            color: #dbeafe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-caret {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            opacity: 0.9;
+            flex-shrink: 0;
+        }
+        .profile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            z-index: 200;
+        }
+        .profile-menu::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 8px;
+        }
+        .profile-dropdown-wrapper:hover .profile-menu,
+        .profile-dropdown-wrapper.open .profile-menu {
+            display: block;
+        }
+        .profile-menu-header {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .profile-menu-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .profile-menu-role {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .profile-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .profile-menu-item svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
+        }
+        .profile-menu-item:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .profile-menu-item.danger {
+            color: #b91c1c;
+        }
+        .profile-menu-item.danger:hover {
+            background: #fef2f2;
+            color: #991b1b;
+        }
+        .profile-menu-divider {
+            height: 1px;
+            background: #f1f5f9;
+            margin: 4px 0;
+        }
+
+        /* Thanh ngang phụ chứa nút 3 gạch và ô Tìm kiếm (đồng bộ dashboard.html) */
         .sub-toolbar {
-            height: 44px;
+            height: 40px;
             background: #ffffff;
             border-bottom: 1px solid #e2e8f0;
-            padding: 0 20px;
+            padding: 0 18px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-shrink: 0;
         }
         .hamburger-btn {
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             background: #f8fafc;
@@ -161,12 +316,12 @@
         }
         .search-box {
             position: relative;
-            width: 260px;
+            width: 240px;
         }
         .search-box input {
             width: 100%;
-            height: 30px;
-            padding: 5px 12px 5px 30px;
+            height: 28px;
+            padding: 4px 12px 4px 30px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             background: #ffffff;
@@ -187,20 +342,25 @@
             fill: #64748b;
         }
 
-        /* Vùng nội dung chính */
+        /* Vùng nội dung chính gọn trong 1 màn hình */
         .content {
-            padding: 16px 20px 22px;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 10px 18px 14px;
+            overflow: hidden;
         }
         .content-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
             gap: 12px;
-            flex-wrap: wrap;
+            flex-shrink: 0;
         }
         .page-title {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 700;
             color: #0f172a;
         }
@@ -210,13 +370,14 @@
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 12px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
+            flex-shrink: 0;
         }
         .stat-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 12px 14px;
+            padding: 10px 14px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
             display: flex;
             align-items: center;
@@ -227,15 +388,16 @@
             font-size: 12px;
             font-weight: 500;
             color: #64748b;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
         .stat-value {
             font-size: 20px;
             font-weight: 700;
             color: #0f172a;
+            line-height: 1.15;
         }
         .stat-pill {
-            padding: 4px 8px;
+            padding: 3px 8px;
             border-radius: 999px;
             font-size: 11px;
             font-weight: 600;
@@ -248,11 +410,12 @@
         .pill-teal { background: #f0f9ff; color: #0369a1; }
 
         .flash-msg {
-            padding: 10px 14px;
+            padding: 8px 12px;
             border-radius: 6px;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
             transition: opacity 0.4s ease, transform 0.4s ease;
         }
         .flash-success {
@@ -266,17 +429,17 @@
             border: 1px solid #fecaca;
         }
 
-        .grid-2 {
+        /* Danh sách tài khoản tràn toàn bộ chiều ngang, không trải dài xuống dưới */
+        .grid-full {
             display: grid;
-            grid-template-columns: 360px minmax(0, 1fr);
-            gap: 14px;
-            align-items: stretch;
+            grid-template-columns: minmax(0, 1fr);
+            flex-shrink: 0;
         }
         .card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 14px 16px;
+            padding: 12px 14px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
             display: flex;
             flex-direction: column;
@@ -286,84 +449,24 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
         }
         .card-title {
             font-size: 13.5px;
             font-weight: 600;
             color: #1e293b;
-            margin-bottom: 0;
         }
         .card-sub {
             font-size: 12px;
             color: #64748b;
         }
 
-        .selected-user-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            padding: 10px 12px;
-            margin-bottom: 12px;
-            font-size: 12.5px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px 10px;
-        }
-        .selected-user-box div span {
-            color: #64748b;
-            font-size: 11.5px;
-            display: block;
-        }
-        .selected-user-box div strong {
-            color: #0f172a;
-            font-weight: 600;
-        }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            margin-bottom: 12px;
-        }
-        .form-group label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #334155;
-        }
-        .form-group input,
-        .form-group select {
-            height: 34px;
-            padding: 0 10px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            background: #ffffff;
-            font-size: 13px;
-            color: #1e293b;
-            outline: none;
-        }
-        .form-group input:focus,
-        .form-group select:focus {
-            border-color: #2563eb;
-        }
-        .btn-submit {
-            margin-top: auto;
-            padding: 9px 14px;
-            border: none;
-            border-radius: 6px;
-            background: #1976d2;
-            color: #ffffff;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            width: 100%;
-            transition: background-color 0.15s;
-        }
-        .btn-submit:hover {
-            background: #1565c0;
-        }
-
+        /* Chiều cao khung bảng vừa tối đa ~10 dòng người dùng, phần dư cuộn nội bộ */
         .table-wrap {
+            height: 418px;
+            max-height: 418px;
+            overflow-y: auto;
             overflow-x: auto;
             border: 1px solid #e2e8f0;
             border-radius: 6px;
@@ -375,34 +478,30 @@
         }
         .data-table th,
         .data-table td {
-            padding: 9px 10px;
+            padding: 7px 12px;
             border-bottom: 1px solid #e2e8f0;
             text-align: left;
             color: #334155;
+            vertical-align: middle;
         }
         .data-table th {
+            position: sticky;
+            top: 0;
+            height: 34px;
             background: #f8fafc;
             color: #475569;
             font-weight: 600;
+            white-space: nowrap;
+            z-index: 1;
         }
         .data-table tbody tr.user-row {
-            cursor: pointer;
-            transition: background-color 0.12s ease;
+            height: 38px;
         }
         .data-table tbody tr.user-row:nth-child(even) {
             background: #f8fafc;
         }
         .data-table tbody tr.user-row:hover {
             background: #eff6ff;
-        }
-        .data-table tbody tr.user-row.selected-row {
-            background: #dbeafe !important;
-            outline: 1.5px solid #2563eb;
-            outline-offset: -1.5px;
-        }
-        .data-table tbody tr.user-row.selected-row td:first-child {
-            font-weight: 700;
-            color: #1d4ed8;
         }
 
         .badge-role {
@@ -413,6 +512,11 @@
             font-weight: 600;
             background: #f1f5f9;
             color: #1e293b;
+        }
+        .badge-role-admin {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
         }
         .badge-status {
             display: inline-block;
@@ -430,11 +534,47 @@
             color: #991b1b;
         }
 
-        @media (max-width: 1200px) {
-            .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .status-toggle-form {
+            display: inline-flex;
+            align-items: center;
         }
-        @media (max-width: 960px) {
-            .grid-2 { grid-template-columns: 1fr; }
+        .btn-status {
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: background-color 0.15s, color 0.15s;
+            white-space: nowrap;
+        }
+        .btn-lock {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+        .btn-lock:hover {
+            background: #fee2e2;
+        }
+        .btn-unlock {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+        .btn-unlock:hover {
+            background: #d1fae5;
+        }
+        .admin-locked-note {
+            font-size: 11.5px;
+            color: #64748b;
+            font-style: italic;
+        }
+
+        @media (max-width: 1100px) {
+            body { height: auto; min-height: 100vh; overflow: auto; }
+            .main-wrapper { height: auto; min-height: 100vh; overflow: visible; }
+            .content { overflow: visible; }
+            .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
         @media (max-width: 768px) {
             body { flex-direction: column; }
@@ -467,21 +607,9 @@
             <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
             <span>Nhật ký hệ thống</span>
         </a>
-        <a th:href="@{/admin/permissions}" class="nav-item" th:classappend="${activeMenu == 'permissions'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
-            <span>Phân quyền</span>
-        </a>
-        <a th:href="@{/admin/settings}" class="nav-item" th:classappend="${activeMenu == 'settings'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-            <span>Cấu hình</span>
-        </a>
         <a th:href="@{/admin/statistics}" class="nav-item" th:classappend="${activeMenu == 'statistics'} ? 'active'">
             <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>
             <span>Thống kê</span>
-        </a>
-        <a th:href="@{/admin/academic}" class="nav-item" th:classappend="${activeMenu == 'academic'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
-            <span>Quản lý Đào tạo</span>
         </a>
     </nav>
 </aside>
@@ -492,12 +620,56 @@
     <header class="topbar">
         <div class="topbar-title">Hệ thống Kiểm tra và Đánh giá Trực tuyến SmartEdu</div>
         <div class="topbar-right">
-            <div class="user-menu">
-                <span>Xin chào, <strong th:text="${currentUser}">admin</strong></span>
+            <button type="button" class="notif-btn" aria-label="Thông báo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                </svg>
+                <span class="notif-badge"></span>
+            </button>
+
+            <!-- Avatar + Tên + Vai trò + Dropdown -->
+            <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
+                <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
+                    <span id="topbarAvatarFallback" class="profile-avatar">A</span>
+                    <span class="profile-meta">
+                        <span class="profile-name" id="topbarUserName"
+                              th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">minh111</span>
+                        <span class="profile-role" id="topbarUserRole"
+                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</span>
+                    </span>
+                    <svg class="profile-caret" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5z"/>
+                    </svg>
+                </button>
+
+                <div class="profile-menu" role="menu">
+                    <div class="profile-menu-header">
+                        <div class="profile-menu-name" id="menuUserName"
+                             th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">minh111</div>
+                        <div class="profile-menu-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</div>
+                    </div>
+
+                    <a th:href="@{/profile}" class="profile-menu-item" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span>Trang cá nhân</span>
+                    </a>
+
+                    <div class="profile-menu-divider"></div>
+
+                    <form th:action="@{/logout}" method="post" style="margin:0;">
+                        <button type="submit" class="profile-menu-item danger" role="menuitem">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
             </div>
-            <form th:action="@{/logout}" method="post" style="display:inline;">
-                <button type="submit" class="logout-inline-btn">Đăng xuất</button>
-            </form>
         </div>
     </header>
 
@@ -563,66 +735,8 @@
         <div th:if="${successMessage}" class="flash-msg flash-success" th:text="${successMessage}"></div>
         <div th:if="${errorMessage}" class="flash-msg flash-error" th:text="${errorMessage}"></div>
 
-        <div class="grid-2">
-            <!-- Khung cập nhật bên trái -->
-            <div class="card">
-                <div class="card-header-flex">
-                    <div class="card-title">Cập nhật vai trò &amp; trạng thái</div>
-                    <span class="card-sub" id="selectedIdBadge">ID: -</span>
-                </div>
-
-                <div class="selected-user-box">
-                    <div>
-                        <span>Tên đăng nhập</span>
-                        <strong id="detailUsername">-</strong>
-                    </div>
-                    <div>
-                        <span>Họ và tên</span>
-                        <strong id="detailFullName">-</strong>
-                    </div>
-                    <div style="grid-column: 1 / -1;">
-                        <span>Email</span>
-                        <strong id="detailEmail">-</strong>
-                    </div>
-                </div>
-
-                <form th:action="@{/admin/users/manage}" method="post" style="display:flex; flex-direction:column; flex:1;">
-                    <input type="hidden" name="redirectTo" value="/admin/users">
-                    <div class="form-group">
-                        <label for="manageUserSelect">Tài khoản *</label>
-                        <select id="manageUserSelect" name="userId" required>
-                            <option th:each="u : ${userRoleOptions}"
-                                    th:value="${u.id}"
-                                    th:data-username="${u.username}"
-                                    th:data-fullname="${u.fullName}"
-                                    th:data-email="${u.email}"
-                                    th:data-role="${u.currentRole}"
-                                    th:data-status="${u.status}"
-                                    th:text="${u.username + ' — ' + u.fullName}">
-                            </option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="manageRoleSelect">Vai trò *</label>
-                        <select id="manageRoleSelect" name="roleName" required>
-                            <option value="STUDENT">Học viên (STUDENT)</option>
-                            <option value="TEACHER">Giáo viên (TEACHER)</option>
-                            <option value="ACADEMIC_STAFF">Cán bộ đào tạo (ACADEMIC_STAFF)</option>
-                            <option value="ADMIN">Quản trị viên (ADMIN)</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="manageStatusSelect">Trạng thái *</label>
-                        <select id="manageStatusSelect" name="status" required>
-                            <option value="1">Hoạt động </option>
-                            <option value="0">Tạm khóa </option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-submit">Lưu thay đổi</button>
-                </form>
-            </div>
-
-            <!-- Danh sách tài khoản bên phải -->
+        <!-- Danh sách tài khoản tràn toàn bộ chiều ngang -->
+        <div class="grid-full">
             <div class="card">
                 <div class="card-header-flex">
                     <div class="card-title">Danh sách tài khoản trong hệ thống</div>
@@ -638,6 +752,7 @@
                             <th>Email</th>
                             <th>Vai trò</th>
                             <th>Trạng thái</th>
+                            <th>Thao tác</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -645,17 +760,38 @@
                             class="user-row"
                             th:attr="data-user-id=${u.id},data-username=${u.username},data-fullname=${u.fullName},data-email=${u.email},data-role=${u.currentRole},data-status=${u.status}">
                             <td th:text="${u.id}">1</td>
-                            <td th:text="${u.username}">admin</td>
+                            <td><strong th:text="${u.username}">admin</strong></td>
                             <td th:text="${u.fullName}">Admin</td>
                             <td th:text="${u.email}">-</td>
-                            <td><span class="badge-role" th:text="${u.currentRole}">ADMIN</span></td>
+                            <td>
+                                <span th:class="'badge-role ' + (${u.currentRole == 'ADMIN'} ? 'badge-role-admin' : '')"
+                                      th:text="${u.currentRole}">ADMIN</span>
+                            </td>
                             <td>
                                 <span th:class="'badge-status ' + (${u.status == 1} ? 'badge-active' : 'badge-locked')"
                                       th:text="${u.status == 1 ? 'Hoạt động' : 'Tạm khóa'}">Hoạt động</span>
                             </td>
+                            <td>
+                                <th:block th:if="${u.currentRole != 'ADMIN'}">
+                                    <form th:action="@{/admin/users/manage}" method="post" class="status-toggle-form">
+                                        <input type="hidden" name="userId" th:value="${u.id}">
+                                        <input type="hidden" name="roleName"
+                                               th:value="${u.currentRole == 'CHƯA GÁN' ? 'STUDENT' : u.currentRole}">
+                                        <input type="hidden" name="status" th:value="${u.status == 1 ? 0 : 1}">
+                                        <input type="hidden" name="redirectTo" value="/admin/users">
+                                        <button type="submit"
+                                                th:if="${u.status == 1}"
+                                                class="btn-status btn-lock">Tạm khóa</button>
+                                        <button type="submit"
+                                                th:if="${u.status != 1}"
+                                                class="btn-status btn-unlock">Kích hoạt</button>
+                                    </form>
+                                </th:block>
+                                <span th:if="${u.currentRole == 'ADMIN'}" class="admin-locked-note">Không thể đổi trạng thái ADMIN</span>
+                            </td>
                         </tr>
                         <tr id="noSearchResultRow" style="display:none;">
-                            <td colspan="6" style="text-align:center; color:#64748b; padding:16px;">
+                            <td colspan="7" style="text-align:center; color:#64748b; padding:16px;">
                                 Không tìm thấy tài khoản phù hợp
                             </td>
                         </tr>
@@ -674,80 +810,75 @@
             toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
         }
 
-        const userSel = document.getElementById("manageUserSelect");
-        const roleSel = document.getElementById("manageRoleSelect");
-        const statusSel = document.getElementById("manageStatusSelect");
+        /* Đồng bộ Avatar + Tên + Vai trò + Dropdown */
+        const usernameKey = /*[[${currentUser != null ? currentUser : 'admin'}]]*/ "admin";
+        const initialName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "minh111";
+        const rawRole = /*[[${currentUserRole != null ? currentUserRole : 'ADMIN'}]]*/ "ADMIN";
+        const roleMap = {
+            "ADMIN": "Quản trị viên",
+            "ACADEMIC_STAFF": "Cán bộ đào tạo",
+            "ACADEMIC": "Cán bộ đào tạo",
+            "TEACHER": "Giáo viên",
+            "STUDENT": "Học viên"
+        };
+        const serverRoleLabel = /*[[${currentUserRoleLabel}]]*/ null;
+        const initialRole = (serverRoleLabel && String(serverRoleLabel).trim() !== "")
+            ? String(serverRoleLabel)
+            : (roleMap[String(rawRole).toUpperCase()] || rawRole || "Quản trị viên");
+        const initialAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
 
-        const detailId = document.getElementById("selectedIdBadge");
-        const detailUsername = document.getElementById("detailUsername");
-        const detailFullName = document.getElementById("detailFullName");
-        const detailEmail = document.getElementById("detailEmail");
+        let savedProfile = {};
+        try {
+            savedProfile = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}");
+        } catch (e) {
+            savedProfile = {};
+        }
+
+        const finalName = (savedProfile && savedProfile.fullName) ? savedProfile.fullName : (initialName || "Người dùng");
+        const finalAvatar = (savedProfile && savedProfile.avatarUrl && String(savedProfile.avatarUrl).length < 1500000)
+            ? savedProfile.avatarUrl
+            : (initialAvatar || "");
+
+        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
+        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
+        const topbarUserName = document.getElementById("topbarUserName");
+        const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
+
+        const parts = String(finalName).trim().split(/\s+/).filter(Boolean);
+        const initials = parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : ((parts[0][0] || "A") + (parts[parts.length - 1][0] || "")).toUpperCase();
+        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials || "A";
+        if (topbarAvatarImg && finalAvatar) {
+            topbarAvatarImg.src = finalAvatar;
+            topbarAvatarImg.style.display = "inline-flex";
+            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+        }
+        if (topbarUserName) topbarUserName.textContent = finalName;
+        if (topbarUserRole) topbarUserRole.textContent = initialRole;
+        if (menuUserName) menuUserName.textContent = finalName;
+        if (menuUserRole) menuUserRole.textContent = initialRole;
+
+        const dropdownWrapper = document.getElementById("profileDropdownWrapper");
+        const profileTriggerBtn = document.getElementById("profileTriggerBtn");
+        if (profileTriggerBtn && dropdownWrapper) {
+            profileTriggerBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                const isOpen = dropdownWrapper.classList.toggle("open");
+                profileTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+            document.addEventListener("click", (e) => {
+                if (!dropdownWrapper.contains(e.target)) {
+                    dropdownWrapper.classList.remove("open");
+                    profileTriggerBtn.setAttribute("aria-expanded", "false");
+                }
+            });
+        }
 
         const userRows = Array.from(document.querySelectorAll("#usersDataTable tbody tr.user-row"));
         const noResultRow = document.getElementById("noSearchResultRow");
         const visibleRowsCount = document.getElementById("visibleRowsCount");
 
-        function highlightRowByUserId(userId) {
-            userRows.forEach(row => {
-                const isMatch = String(row.getAttribute("data-user-id")) === String(userId);
-                row.classList.toggle("selected-row", isMatch);
-            });
-        }
-
-        function updateDetailCard(data) {
-            if (detailId) detailId.textContent = "ID: " + (data.id || "-");
-            if (detailUsername) detailUsername.textContent = data.username || "-";
-            if (detailFullName) detailFullName.textContent = data.fullName || "-";
-            if (detailEmail) detailEmail.textContent = data.email || "-";
-        }
-
-        function syncFormFromSelect() {
-            if (!userSel) return;
-            const opt = userSel.options[userSel.selectedIndex];
-            if (!opt) return;
-
-            const userId = opt.value;
-            const role = opt.getAttribute("data-role") || "";
-            const status = opt.getAttribute("data-status");
-
-            if (roleSel && role && Array.from(roleSel.options).some(o => o.value === role)) {
-                roleSel.value = role;
-            }
-            if (statusSel && status !== null) {
-                statusSel.value = String(status) === "0" ? "0" : "1";
-            }
-
-            updateDetailCard({
-                id: userId,
-                username: opt.getAttribute("data-username"),
-                fullName: opt.getAttribute("data-fullname"),
-                email: opt.getAttribute("data-email")
-            });
-            highlightRowByUserId(userId);
-        }
-
-        function selectUserById(userId) {
-            if (!userSel) return;
-            const exists = Array.from(userSel.options).some(o => String(o.value) === String(userId));
-            if (exists) {
-                userSel.value = String(userId);
-                syncFormFromSelect();
-            }
-        }
-
-        userRows.forEach(row => {
-            row.addEventListener("click", function () {
-                const userId = this.getAttribute("data-user-id");
-                selectUserById(userId);
-            });
-        });
-
-        if (userSel) {
-            userSel.addEventListener("change", syncFormFromSelect);
-            syncFormFromSelect();
-        }
-
-        // Thống kê nhanh theo từng vai trò và trạng thái
         let activeCnt = 0;
         let lockedCnt = 0;
         let academicStaffCnt = 0;
@@ -769,7 +900,6 @@
         if (elAcademicStaff) elAcademicStaff.textContent = String(academicStaffCnt);
         if (elTeacher) elTeacher.textContent = String(teacherCnt);
 
-        // Tìm kiếm trực tiếp trên bảng
         const searchInput = document.getElementById("userSearchInput");
         function applySearchFilter() {
             const kw = searchInput ? searchInput.value.trim().toLowerCase() : "";

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Thống kê hệ thống - SmartEdu</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -11,6 +12,7 @@
             background: #eef2f7;
             color: #1e293b;
             min-height: 100vh;
+            overflow-x: hidden;
             display: flex;
         }
 
@@ -31,7 +33,7 @@
             border-right: none;
         }
         .sidebar-brand {
-            height: 54px;
+            height: 52px;
             padding: 0 18px;
             display: flex;
             align-items: center;
@@ -49,16 +51,16 @@
             flex-shrink: 0;
         }
         .sidebar-menu {
-            padding: 10px 8px;
+            padding: 8px;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
         .nav-item {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 10px 14px;
+            padding: 9px 14px;
             border-radius: 6px;
             text-decoration: none;
             font-size: 13.5px;
@@ -89,63 +91,216 @@
             display: flex;
             flex-direction: column;
             min-width: 0;
+            min-height: 100vh;
         }
 
         /* Topbar xanh dương */
         .topbar {
-            height: 54px;
+            height: 52px;
             background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
             color: #ffffff;
-            padding: 0 22px;
+            padding: 0 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            flex-shrink: 0;
+            position: relative;
+            z-index: 50;
         }
         .topbar-title {
-            font-size: 16px;
+            font-size: 15.5px;
             font-weight: 600;
             letter-spacing: 0.2px;
         }
         .topbar-right {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
             font-size: 13px;
         }
-        .user-menu {
+        .notif-btn {
+            position: relative;
+            background: none;
+            border: none;
+            color: #ffffff;
+            cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-weight: 500;
+            padding: 4px;
         }
-        .logout-inline-btn {
-            background: rgba(255, 255, 255, 0.16);
+        .notif-badge {
+            position: absolute;
+            top: 1px;
+            right: 1px;
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+        }
+
+        /* Avatar + Tên + Vai trò + Dropdown hover */
+        .profile-dropdown-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .profile-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px 3px 4px;
             color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            border-radius: 5px;
-            padding: 4px 9px;
-            font-size: 12px;
             cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease;
         }
-        .logout-inline-btn:hover {
-            background: rgba(255, 255, 255, 0.28);
+        .profile-trigger:hover,
+        .profile-dropdown-wrapper.open .profile-trigger {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        .profile-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            color: #1565c0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12.5px;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            flex-shrink: 0;
+        }
+        .profile-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            max-width: 170px;
+        }
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-role {
+            font-size: 10.5px;
+            color: #dbeafe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-caret {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            opacity: 0.9;
+            flex-shrink: 0;
+        }
+        .profile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            z-index: 200;
+        }
+        .profile-menu::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 8px;
+        }
+        .profile-dropdown-wrapper:hover .profile-menu,
+        .profile-dropdown-wrapper.open .profile-menu {
+            display: block;
+        }
+        .profile-menu-header {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .profile-menu-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .profile-menu-role {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .profile-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .profile-menu-item svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
+        }
+        .profile-menu-item:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .profile-menu-item.danger {
+            color: #b91c1c;
+        }
+        .profile-menu-item.danger:hover {
+            background: #fef2f2;
+            color: #991b1b;
+        }
+        .profile-menu-divider {
+            height: 1px;
+            background: #f1f5f9;
+            margin: 4px 0;
         }
 
         /* Thanh ngang phụ chứa nút 3 gạch và ô Tìm kiếm */
         .sub-toolbar {
-            height: 44px;
+            height: 40px;
             background: #ffffff;
             border-bottom: 1px solid #e2e8f0;
-            padding: 0 20px;
+            padding: 0 18px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-shrink: 0;
         }
         .hamburger-btn {
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             background: #f8fafc;
@@ -161,12 +316,12 @@
         }
         .search-box {
             position: relative;
-            width: 260px;
+            width: 250px;
         }
         .search-box input {
             width: 100%;
-            height: 30px;
-            padding: 5px 12px 5px 30px;
+            height: 28px;
+            padding: 4px 12px 4px 30px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
             background: #ffffff;
@@ -189,50 +344,76 @@
 
         /* Vùng nội dung chính */
         .content {
-            padding: 16px 20px 24px;
+            flex: 1;
+            min-height: 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 18px 18px;
+            gap: 12px;
         }
         .content-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 14px;
             gap: 12px;
-            flex-wrap: wrap;
         }
         .page-title {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 700;
             color: #0f172a;
         }
 
-        /* Hàng 4 thẻ KPI */
+        /* Hàng 4 thẻ KPI cân đối */
         .kpi-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-            margin-bottom: 14px;
+            gap: 12px;
         }
         .kpi-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 14px 16px;
+            padding: 11px 14px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
             gap: 10px;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            min-width: 0;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .kpi-card:hover {
+            border-color: #93c5fd;
+            background: #f8fbff;
+            box-shadow: 0 3px 8px rgba(37, 99, 235, 0.08);
+        }
+        .kpi-card:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+        .kpi-card.active {
+            border-color: #1976d2;
+            background: #eff6ff;
+            box-shadow: 0 0 0 1px #1976d2, 0 4px 10px rgba(25, 118, 210, 0.12);
         }
         .kpi-label {
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 600;
             color: #475569;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
+        }
+        .kpi-card.active .kpi-label {
+            color: #1e40af;
         }
         .kpi-val {
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 700;
             color: #0f172a;
+            line-height: 1.15;
         }
         .kpi-badge {
             padding: 3px 8px;
@@ -243,44 +424,217 @@
             color: #1d4ed8;
             white-space: nowrap;
         }
+        .kpi-badge.indigo { background: #eef2ff; color: #4338ca; }
         .kpi-badge.purple { background: #f5f3ff; color: #6d28d9; }
         .kpi-badge.green { background: #ecfdf5; color: #047857; }
-        .kpi-badge.amber { background: #fffbeb; color: #b45309; }
 
-        /* Lưới 2 cột cân bằng chiều cao */
-        .stats-grid {
+        /*
+         * Khớp đúng 4 cột của .kpi-grid:
+         * - Biểu đồ tròn: rộng bằng 1 thẻ KPI (1fr)
+         * - Biểu đồ đường: rộng bằng 3 thẻ KPI (3fr)
+         */
+        .charts-split-grid {
+            flex: 1;
+            min-height: 390px;
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+            gap: 12px;
             align-items: stretch;
+            min-width: 0;
         }
+
         .card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 16px 18px;
+            padding: 14px 16px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
             display: flex;
             flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+            position: relative;
         }
         .card-header-flex {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+            min-width: 0;
         }
         .card-title {
             font-size: 14px;
             font-weight: 600;
             color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .card-sub {
             font-size: 12px;
             color: #64748b;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
+        /* Biểu đồ tròn trên, chú thích 4 màu xếp theo hàng dọc 4 hàng bên dưới */
+        .pie-body {
+            flex: 1;
+            min-height: 290px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .pie-canvas-box {
+            flex: 0 0 156px;
+            width: 156px;
+            height: 156px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #fourRolesPieChart {
+            cursor: pointer;
+            display: block;
+        }
+        .pie-legend-bottom {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 6px;
+            min-width: 0;
+        }
+        .pie-legend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 11.5px;
+            min-width: 0;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .pie-legend-item:hover,
+        .pie-legend-item.highlighted {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+        .pie-legend-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+        .pie-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 2.5px;
+            flex-shrink: 0;
+        }
+        .pie-legend-label {
+            color: #1e293b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .pie-legend-stat {
+            color: #0f172a;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .line-body {
+            flex: 1;
+            min-height: 290px;
+            width: 100%;
+            min-width: 0;
+            position: relative;
+            display: block;
+            overflow: hidden;
+        }
+        #monthlyRegLineChart {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Tooltip nổi khi di chuột vào biểu đồ tròn hoặc biểu đồ đường */
+        .chart-hover-tooltip {
+            position: fixed;
+            pointer-events: none;
+            z-index: 999;
+            background: rgba(15, 23, 42, 0.95);
+            color: #f8fafc;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 8px;
+            padding: 8px 11px;
+            font-size: 12px;
+            line-height: 1.45;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+            display: none;
+            max-width: 260px;
+        }
+        .chart-hover-tooltip .tt-title {
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 3px;
+            font-size: 12.5px;
+        }
+        .chart-hover-tooltip .tt-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 2px;
+        }
+        .chart-hover-tooltip .tt-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* Bảng danh sách người dùng: ẩn mặc định, khi hiện chiếm toàn vùng 2 biểu đồ */
+        .users-section {
+            display: none;
+        }
+        body.users-panel-open .charts-split-grid {
+            display: none;
+        }
+        body.users-panel-open .users-section {
+            display: flex;
+            flex-direction: column;
+        }
+        .close-list-btn {
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .close-list-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        /* Tối đa 10 hàng hiển thị trên màn hình (thead ~38px + 10 dòng * ~37px) */
         .table-wrap {
+            max-height: 412px;
+            overflow-y: auto;
             overflow-x: auto;
             border: 1px solid #e2e8f0;
             border-radius: 6px;
@@ -292,15 +646,20 @@
         }
         .data-table th,
         .data-table td {
-            padding: 9px 12px;
+            padding: 8px 12px;
             border-bottom: 1px solid #e2e8f0;
             text-align: left;
             color: #334155;
+            vertical-align: middle;
+            white-space: nowrap;
         }
         .data-table th {
+            position: sticky;
+            top: 0;
             background: #f8fafc;
             color: #475569;
             font-weight: 600;
+            z-index: 1;
         }
         .data-table tbody tr:nth-child(even) {
             background: #f8fafc;
@@ -308,53 +667,78 @@
         .data-table tbody tr:last-child td {
             border-bottom: none;
         }
-        .num-col {
-            text-align: right !important;
+        .role-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
             font-weight: 600;
-            color: #0f172a !important;
+            background: #f1f5f9;
+            color: #334155;
         }
 
-        .summary-note {
-            margin-top: auto;
-            padding-top: 12px;
+        /* Ẩn/hiện cột vai trò tùy theo từng bảng/nhóm KPI */
+        body.hide-role-col .col-role {
+            display: none;
+        }
+
+        /* Chân bảng chứa nút Xuất Excel */
+        .table-footer {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .table-footer-hint {
             font-size: 12px;
-            color: #475569;
+            color: #64748b;
         }
-        .summary-pill {
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            padding: 7px 11px;
-            flex: 1;
-            display: flex;
-            justify-content: space-between;
+        .export-excel-btn {
+            display: inline-flex;
             align-items: center;
+            gap: 7px;
+            padding: 7px 13px;
+            border-radius: 6px;
+            border: 1px solid #15803d;
+            background: #16a34a;
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
         }
-        .summary-pill strong {
-            color: #0f172a;
+        .export-excel-btn:hover {
+            background: #15803d;
+            box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+        }
+        .export-excel-btn svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
         }
 
         @media (max-width: 1100px) {
             .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .stats-grid { grid-template-columns: 1fr; }
+            .charts-split-grid { grid-template-columns: minmax(0, 1fr); }
         }
         @media (max-width: 768px) {
             body { flex-direction: column; }
             .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
             .kpi-grid { grid-template-columns: 1fr; }
-            .summary-note { flex-direction: column; }
-            .summary-pill { width: 100%; }
         }
     </style>
 </head>
 <body>
 
+<div class="chart-hover-tooltip" id="chartHoverTooltip" role="tooltip"></div>
+
 <!-- Sidebar trái -->
-<aside class="sidebar">
+<aside class="sidebar" id="mainSidebar">
     <div class="sidebar-brand">
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.7 8 12 11.7 5.3 8 12 4.3zM5 10.1l6 3.3v6.2l-6-3.3v-6.2zm8 9.5v-6.2l6-3.3v6.2l-6 3.3z"/>
@@ -375,21 +759,9 @@
             <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
             <span>Nhật ký hệ thống</span>
         </a>
-        <a th:href="@{/admin/permissions}" class="nav-item" th:classappend="${activeMenu == 'permissions'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
-            <span>Phân quyền</span>
-        </a>
-        <a th:href="@{/admin/settings}" class="nav-item" th:classappend="${activeMenu == 'settings'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-            <span>Cấu hình</span>
-        </a>
         <a th:href="@{/admin/statistics}" class="nav-item" th:classappend="${activeMenu == 'statistics'} ? 'active'">
             <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>
             <span>Thống kê</span>
-        </a>
-        <a th:href="@{/admin/academic}" class="nav-item" th:classappend="${activeMenu == 'academic'} ? 'active'">
-            <svg viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
-            <span>Quản lý Đào tạo</span>
         </a>
     </nav>
 </aside>
@@ -400,12 +772,56 @@
     <header class="topbar">
         <div class="topbar-title">Hệ thống Kiểm tra và Đánh giá Trực tuyến SmartEdu</div>
         <div class="topbar-right">
-            <div class="user-menu">
-                <span>Xin chào, <strong th:text="${currentUser}">admin</strong></span>
+            <button type="button" class="notif-btn" aria-label="Thông báo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                </svg>
+                <span class="notif-badge"></span>
+            </button>
+
+            <!-- Avatar + Tên + Vai trò + Dropdown hover -->
+            <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
+                <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
+                    <span id="topbarAvatarFallback" class="profile-avatar">A</span>
+                    <span class="profile-meta">
+                        <span class="profile-name" id="topbarUserName"
+                              th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">minh111</span>
+                        <span class="profile-role" id="topbarUserRole"
+                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</span>
+                    </span>
+                    <svg class="profile-caret" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5z"/>
+                    </svg>
+                </button>
+
+                <div class="profile-menu" role="menu">
+                    <div class="profile-menu-header">
+                        <div class="profile-menu-name" id="menuUserName"
+                             th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">minh111</div>
+                        <div class="profile-menu-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</div>
+                    </div>
+
+                    <a th:href="@{/profile}" class="profile-menu-item" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span>Trang cá nhân</span>
+                    </a>
+
+                    <div class="profile-menu-divider"></div>
+
+                    <form th:action="@{/logout}" method="post" style="margin:0;">
+                        <button type="submit" class="profile-menu-item danger" role="menuitem">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
             </div>
-            <form th:action="@{/logout}" method="post" style="display:inline;">
-                <button type="submit" class="logout-inline-btn">Đăng xuất</button>
-            </form>
         </div>
     </header>
 
@@ -419,7 +835,7 @@
 
         <div class="search-box">
             <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-            <input type="text" id="statsSearchInput" placeholder="Tìm vai trò hoặc ngày...">
+            <input type="text" id="statsSearchInput" placeholder="Tìm tên, email, SĐT, vai trò...">
         </div>
     </div>
 
@@ -429,130 +845,150 @@
             <h1 class="page-title">Thống kê hệ thống</h1>
         </div>
 
-        <!-- Hàng 4 thẻ KPI -->
-        <section class="kpi-grid">
-            <div class="kpi-card">
+        <!-- Hàng 4 thẻ KPI (nhấn để mở danh sách người dùng tương ứng chiếm toàn vùng) -->
+        <section class="kpi-grid" aria-label="Bộ lọc nhanh theo nhóm người dùng">
+            <button type="button" class="kpi-card" data-role-filter="ALL" data-list-title="Danh sách người dùng" data-file-prefix="tong-nguoi-dung" aria-pressed="false">
                 <div>
                     <div class="kpi-label">Tổng người dùng</div>
                     <div class="kpi-val" th:text="${totalUsers}">0</div>
                 </div>
                 <span class="kpi-badge">Tài khoản</span>
-            </div>
+            </button>
 
-            <div class="kpi-card">
+            <button type="button" class="kpi-card" data-role-filter="TEACHER" data-list-title="Danh sách giáo viên" data-file-prefix="danh-sach-giao-vien" aria-pressed="false">
                 <div>
-                    <div class="kpi-label">Giáo viên &amp; Cán bộ</div>
-                    <div class="kpi-val" th:text="${teacherCount + staffCount}">0</div>
+                    <div class="kpi-label">Giáo viên</div>
+                    <div class="kpi-val" th:text="${teacherCount}">0</div>
                 </div>
-                <span class="kpi-badge purple">Nhân sự</span>
-            </div>
+                <span class="kpi-badge indigo">Giảng dạy</span>
+            </button>
 
-            <div class="kpi-card">
+            <button type="button" class="kpi-card" data-role-filter="ACADEMIC_STAFF" data-list-title="Danh sách cán bộ đào tạo" data-file-prefix="danh-sach-can-bo-dao-tao" aria-pressed="false">
+                <div>
+                    <div class="kpi-label">Cán bộ đào tạo</div>
+                    <div class="kpi-val" th:text="${staffCount}">0</div>
+                </div>
+                <span class="kpi-badge purple">Đào tạo</span>
+            </button>
+
+            <button type="button" class="kpi-card" data-role-filter="STUDENT" data-list-title="Danh sách học viên" data-file-prefix="danh-sach-hoc-vien" aria-pressed="false">
                 <div>
                     <div class="kpi-label">Học viên</div>
                     <div class="kpi-val" th:text="${studentCount}">0</div>
                 </div>
                 <span class="kpi-badge green">Người học</span>
+            </button>
+        </section>
+
+        <!-- Biểu đồ tròn rộng bằng 1 thẻ KPI (1fr) + Biểu đồ đường rộng bằng 3 thẻ KPI (3fr) -->
+        <section class="charts-split-grid">
+            <!-- Biểu đồ 1 (1 thẻ KPI): Tròn ở trên, chú thích 4 màu xếp theo hàng dọc 4 hàng bên dưới -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div class="card-title">Tỷ lệ % 4 vai trò</div>
+                    <span class="card-sub" id="fourRoleTotalSub">Tổng: 0</span>
+                </div>
+                <div class="pie-body">
+                    <div class="pie-canvas-box">
+                        <canvas id="fourRolesPieChart" aria-label="Biểu đồ hình tròn tỷ lệ phần trăm 4 vai trò"></canvas>
+                    </div>
+                    <div class="pie-legend-bottom" id="fourRolesCustomLegend">
+                        <div class="pie-legend-item" data-role-idx="0">
+                            <div class="pie-legend-left">
+                                <span class="pie-swatch" style="background:#ef4444;"></span>
+                                <span class="pie-legend-label">Quản trị viên</span>
+                            </div>
+                            <span class="pie-legend-stat" id="legendAdminStat">0 (0%)</span>
+                        </div>
+                        <div class="pie-legend-item" data-role-idx="1">
+                            <div class="pie-legend-left">
+                                <span class="pie-swatch" style="background:#2563eb;"></span>
+                                <span class="pie-legend-label">Giáo viên</span>
+                            </div>
+                            <span class="pie-legend-stat" id="legendTeacherStat">0 (0%)</span>
+                        </div>
+                        <div class="pie-legend-item" data-role-idx="2">
+                            <div class="pie-legend-left">
+                                <span class="pie-swatch" style="background:#7c3aed;"></span>
+                                <span class="pie-legend-label">Cán bộ đào tạo</span>
+                            </div>
+                            <span class="pie-legend-stat" id="legendStaffStat">0 (0%)</span>
+                        </div>
+                        <div class="pie-legend-item" data-role-idx="3">
+                            <div class="pie-legend-left">
+                                <span class="pie-swatch" style="background:#059669;"></span>
+                                <span class="pie-legend-label">Học viên</span>
+                            </div>
+                            <span class="pie-legend-stat" id="legendStudentStat">0 (0%)</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="kpi-card">
-                <div>
-                    <div class="kpi-label">Kỳ thi đang hoạt động</div>
-                    <div class="kpi-val" th:text="${activeExams}">0</div>
+            <!-- Biểu đồ 2 (3 thẻ KPI): Số lượng đăng ký theo tháng -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div class="card-title" id="monthChartTitle">Số lượng đăng ký theo tháng</div>
+                    <span class="card-sub" id="monthlyRegSummary">0 lượt đăng ký</span>
                 </div>
-                <span class="kpi-badge amber">Đào tạo</span>
+                <div class="line-body" id="monthlyLineBody">
+                    <canvas id="monthlyRegLineChart" aria-label="Biểu đồ đường số lượng đăng ký theo tháng"></canvas>
+                </div>
             </div>
         </section>
 
-        <!-- Lưới 2 cột cân bằng chiều cao -->
-        <section class="stats-grid">
-            <!-- Cột trái: Phân bố người dùng theo vai trò -->
+        <!-- Bảng danh sách người dùng: tối đa 10 dòng hiển thị + cuộn dọc + xuất Excel -->
+        <section class="users-section" id="usersListSection">
             <div class="card">
                 <div class="card-header-flex">
-                    <div class="card-title">Phân bố người dùng theo vai trò</div>
-                    <span class="card-sub" th:text="${'Tổng: ' + totalUsers}">Tổng: 0</span>
+                    <div class="card-title" id="usersListTitle">Danh sách người dùng</div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span class="card-sub" id="usersListCount">0 tài khoản</span>
+                        <button type="button" class="close-list-btn" id="closeUsersListBtn">Đóng danh sách</button>
+                    </div>
                 </div>
 
-                <div class="table-wrap">
-                    <table class="data-table" id="roleStatsTable">
+                <div class="table-wrap" id="usersTableWrap">
+                    <table class="data-table" id="usersListTable">
                         <thead>
                         <tr>
-                            <th>Vai trò</th>
-                            <th style="text-align:right;">Số lượng</th>
-                            <th style="text-align:right;">Tỷ trọng</th>
+                            <th style="width:64px;">STT</th>
+                            <th style="width:76px;">ID</th>
+                            <th>Họ và tên</th>
+                            <th>Email</th>
+                            <th style="width:145px;">Số điện thoại</th>
+                            <th class="col-role" style="width:165px;">Vai trò</th>
                         </tr>
                         </thead>
-                        <tbody>
-                        <tr class="role-stat-row" th:attr="data-count=${adminCount}">
-                            <td>Quản trị viên (ADMIN)</td>
-                            <td class="num-col" th:text="${adminCount}">0</td>
-                            <td class="num-col pct-cell">0%</td>
-                        </tr>
-                        <tr class="role-stat-row" th:attr="data-count=${staffCount}">
-                            <td>Cán bộ đào tạo (ACADEMIC_STAFF)</td>
-                            <td class="num-col" th:text="${staffCount}">0</td>
-                            <td class="num-col pct-cell">0%</td>
-                        </tr>
-                        <tr class="role-stat-row" th:attr="data-count=${teacherCount}">
-                            <td>Giáo viên (TEACHER)</td>
-                            <td class="num-col" th:text="${teacherCount}">0</td>
-                            <td class="num-col pct-cell">0%</td>
-                        </tr>
-                        <tr class="role-stat-row" th:attr="data-count=${studentCount}">
-                            <td>Học viên (STUDENT)</td>
-                            <td class="num-col" th:text="${studentCount}">0</td>
-                            <td class="num-col pct-cell">0%</td>
+                        <tbody id="usersListTbody">
+                        <th:block th:if="${userRoleOptions != null}">
+                            <tr class="user-list-row"
+                                th:each="u : ${userRoleOptions}"
+                                th:attr="data-role=${u.currentRole != null ? #strings.toUpperCase(u.currentRole) : ''}">
+                                <td class="col-stt">1</td>
+                                <td class="col-id" th:text="${u.id}">1</td>
+                                <td class="col-name" th:text="${u.fullName}">-</td>
+                                <td class="col-email" th:text="${u.email}">-</td>
+                                <td class="col-phone"
+                                    th:text="${u.phone != null && !#strings.isEmpty(u.phone) ? u.phone : (u.phoneNumber != null && !#strings.isEmpty(u.phoneNumber) ? u.phoneNumber : '-')}">-</td>
+                                <td class="col-role"><span class="role-pill" th:text="${u.currentRole}">-</span></td>
+                            </tr>
+                        </th:block>
+                        <tr id="emptyUsersRow" style="display:none;">
+                            <td colspan="6" style="text-align:center; color:#64748b;">Không có người dùng nào phù hợp</td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <div class="summary-note">
-                    <div class="summary-pill">
-                        <span>Quản trị &amp; Nhân sự</span>
-                        <strong th:text="${adminCount + teacherCount + staffCount}">0</strong>
-                    </div>
-                    <div class="summary-pill">
-                        <span>Tỷ lệ học viên</span>
-                        <strong id="studentRatioText">0%</strong>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Cột phải: Hoạt động 7 ngày gần nhất -->
-            <div class="card">
-                <div class="card-header-flex">
-                    <div class="card-title">Hoạt động 7 ngày gần nhất</div>
-                    <span class="card-sub" id="traffic7dTotal">Tổng 7 ngày: 0</span>
-                </div>
-
-                <div class="table-wrap">
-                    <table class="data-table" id="trafficStatsTable">
-                        <thead>
-                        <tr>
-                            <th>Ngày</th>
-                            <th style="text-align:right;">Số người đăng ký</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr class="traffic-stat-row" th:each="lbl, iter : ${trafficLabels}"
-                            th:attr="data-val=${trafficValues[iter.index]}">
-                            <td th:text="${lbl}">-</td>
-                            <td class="num-col" th:text="${trafficValues[iter.index]}">0</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="summary-note">
-                    <div class="summary-pill">
-                        <span>Ngày cao nhất</span>
-                        <strong id="peakDayText">-</strong>
-                    </div>
-                    <div class="summary-pill">
-                        <span>Trung bình / ngày</span>
-                        <strong id="avgTrafficText">0</strong>
-                    </div>
+                <div class="table-footer">
+                    <span class="table-footer-hint" id="tableScrollHint">Hiển thị tối đa 10 dòng/khung nhìn — cuộn dọc để xem thêm.</span>
+                    <button type="button" class="export-excel-btn" id="exportExcelBtn">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16h-2v-3h-3v-2h3v-3h2v3h3v2h-3v3zm-3-9V3.5L18.5 9H13z"/>
+                        </svg>
+                        <span>Xuất file Excel</span>
+                    </button>
                 </div>
             </div>
         </section>
@@ -561,78 +997,765 @@
 
 <script th:inline="javascript">
     (function () {
+        const sidebarEl = document.getElementById("mainSidebar");
         const toggleBtn = document.getElementById("sidebarToggleBtn");
-        if (toggleBtn) {
-            toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
-        }
+        const tooltipEl = document.getElementById("chartHoverTooltip");
 
-        const totalUsers = Number(/*[[${totalUsers != null ? totalUsers : 0}]]*/ 0);
-        const studentCount = Number(/*[[${studentCount != null ? studentCount : 0}]]*/ 0);
+        function positionTooltip(clientX, clientY) {
+            if (!tooltipEl || tooltipEl.style.display !== "block") return;
+            const rect = tooltipEl.getBoundingClientRect();
+            const offset = 14;
+            let left = clientX + offset;
+            let top = clientY + offset;
 
-        const roleRows = Array.from(document.querySelectorAll(".role-stat-row"));
-        const denom = totalUsers > 0
-            ? totalUsers
-            : roleRows.reduce((acc, r) => acc + (Number(r.getAttribute("data-count")) || 0), 0);
-
-        roleRows.forEach(row => {
-            const cnt = Number(row.getAttribute("data-count")) || 0;
-            const pct = denom > 0 ? ((cnt * 100) / denom).toFixed(1).replace(/\.0$/, "") : "0";
-            const cell = row.querySelector(".pct-cell");
-            if (cell) cell.textContent = pct + "%";
-        });
-
-        const studentRatioEl = document.getElementById("studentRatioText");
-        if (studentRatioEl) {
-            const sPct = denom > 0 ? ((studentCount * 100) / denom).toFixed(1).replace(/\.0$/, "") : "0";
-            studentRatioEl.textContent = sPct + "%";
-        }
-
-        const trafficRows = Array.from(document.querySelectorAll(".traffic-stat-row"));
-        let sum7d = 0;
-        let maxVal = -1;
-        let peakLabel = "-";
-
-        trafficRows.forEach(row => {
-            const val = Number(row.getAttribute("data-val")) || 0;
-            const lbl = (row.cells[0] ? row.cells[0].textContent.trim() : "-");
-            sum7d += val;
-            if (val > maxVal) {
-                maxVal = val;
-                peakLabel = lbl + " (" + val + ")";
+            if (left + rect.width > window.innerWidth - 10) {
+                left = clientX - rect.width - offset;
             }
-        });
-
-        const total7dEl = document.getElementById("traffic7dTotal");
-        const peakEl = document.getElementById("peakDayText");
-        const avgEl = document.getElementById("avgTrafficText");
-
-        if (total7dEl) total7dEl.textContent = "Tổng 7 ngày: " + sum7d;
-        if (peakEl) peakEl.textContent = trafficRows.length > 0 ? peakLabel : "-";
-        if (avgEl) {
-            const avg = trafficRows.length > 0 ? (sum7d / trafficRows.length).toFixed(1).replace(/\.0$/, "") : "0";
-            avgEl.textContent = avg;
+            if (top + rect.height > window.innerHeight - 10) {
+                top = clientY - rect.height - offset;
+            }
+            tooltipEl.style.left = Math.max(8, left) + "px";
+            tooltipEl.style.top = Math.max(8, top) + "px";
         }
 
-        const searchInput = document.getElementById("statsSearchInput");
-        const allFilterableRows = [...roleRows, ...trafficRows];
-        if (searchInput) {
-            searchInput.addEventListener("input", function () {
-                const kw = this.value.trim().toLowerCase();
-                allFilterableRows.forEach(row => {
-                    const match = !kw || row.textContent.toLowerCase().includes(kw);
-                    row.style.display = match ? "" : "none";
-                });
+        function showTooltip(html, clientX, clientY) {
+            if (!tooltipEl) return;
+            tooltipEl.innerHTML = html;
+            tooltipEl.style.display = "block";
+            positionTooltip(clientX, clientY);
+        }
+
+        function hideTooltip() {
+            if (!tooltipEl) return;
+            tooltipEl.style.display = "none";
+        }
+
+        function scheduleRedraw() {
+            requestAnimationFrame(() => {
+                renderAllCharts();
+                requestAnimationFrame(renderAllCharts);
             });
         }
 
-        const hideSec = /*[[${toastAutoHideSeconds != null ? toastAutoHideSeconds : 4}]]*/ 4;
-        document.querySelectorAll(".flash-msg").forEach(el => {
-            setTimeout(() => {
-                el.style.opacity = "0";
-                el.style.transform = "translateY(-6px)";
-                setTimeout(() => el.remove(), 420);
-            }, hideSec * 1000);
+        if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => {
+                document.body.classList.toggle("sidebar-collapsed");
+                scheduleRedraw();
+            });
+        }
+        if (sidebarEl) {
+            sidebarEl.addEventListener("transitionend", scheduleRedraw);
+        }
+
+        const totalUsers = Number(/*[[${totalUsers != null ? totalUsers : 0}]]*/ 0);
+        const adminCount = Number(/*[[${adminCount != null ? adminCount : 0}]]*/ 0);
+        const teacherCount = Number(/*[[${teacherCount != null ? teacherCount : 0}]]*/ 0);
+        const staffCount = Number(/*[[${staffCount != null ? staffCount : 0}]]*/ 0);
+        const studentCount = Number(/*[[${studentCount != null ? studentCount : 0}]]*/ 0);
+
+        /* Biểu đồ tròn (Pie) tỷ lệ % cả 4 vai trò + chú thích 4 hàng dọc bên dưới */
+        const fourRoleTotal = adminCount + teacherCount + staffCount + studentCount;
+        const fourRoleTotalSub = document.getElementById("fourRoleTotalSub");
+        if (fourRoleTotalSub) fourRoleTotalSub.textContent = "Tổng: " + fourRoleTotal;
+
+        function fmtPct(val, tot) {
+            if (!tot || tot <= 0) return "0%";
+            return ((val * 100) / tot).toFixed(1).replace(/\.0$/, "") + "%";
+        }
+
+        function lightenHexColor(hex, amount) {
+            const clean = hex.replace("#", "");
+            const num = parseInt(clean, 16);
+            const r = Math.min(255, Math.round(((num >> 16) & 255) + 255 * amount));
+            const g = Math.min(255, Math.round(((num >> 8) & 255) + 255 * amount));
+            const b = Math.min(255, Math.round((num & 255) + 255 * amount));
+            return "rgb(" + r + ", " + g + ", " + b + ")";
+        }
+
+        const roleMetaList = [
+            { label: "Quản trị viên", code: "ADMIN", count: adminCount, color: "#ef4444", hoverColor: lightenHexColor("#ef4444", 0.25) },
+            { label: "Giáo viên", code: "TEACHER", count: teacherCount, color: "#2563eb", hoverColor: lightenHexColor("#2563eb", 0.25) },
+            { label: "Cán bộ đào tạo", code: "ACADEMIC_STAFF", count: staffCount, color: "#7c3aed", hoverColor: lightenHexColor("#7c3aed", 0.25) },
+            { label: "Học viên", code: "STUDENT", count: studentCount, color: "#059669", hoverColor: lightenHexColor("#059669", 0.25) }
+        ];
+
+        const legendAdminStat = document.getElementById("legendAdminStat");
+        const legendTeacherStat = document.getElementById("legendTeacherStat");
+        const legendStaffStat = document.getElementById("legendStaffStat");
+        const legendStudentStat = document.getElementById("legendStudentStat");
+
+        if (legendAdminStat) legendAdminStat.textContent = adminCount + " (" + fmtPct(adminCount, fourRoleTotal) + ")";
+        if (legendTeacherStat) legendTeacherStat.textContent = teacherCount + " (" + fmtPct(teacherCount, fourRoleTotal) + ")";
+        if (legendStaffStat) legendStaffStat.textContent = staffCount + " (" + fmtPct(staffCount, fourRoleTotal) + ")";
+        if (legendStudentStat) legendStudentStat.textContent = studentCount + " (" + fmtPct(studentCount, fourRoleTotal) + ")";
+
+        const pieCanvas = document.getElementById("fourRolesPieChart");
+        const legendItems = Array.from(document.querySelectorAll(".pie-legend-item[data-role-idx]"));
+        let hoveredPieIdx = -1;
+        let pieGeometry = { cx: 78, cy: 78, radius: 74, slices: [] };
+
+        function syncLegendHighlight() {
+            legendItems.forEach((el, i) => {
+                el.classList.toggle("highlighted", i === hoveredPieIdx);
+            });
+        }
+
+        function buildRoleTooltipHtml(idx) {
+            const item = roleMetaList[idx];
+            if (!item) return "";
+            const pctStr = fmtPct(item.count, fourRoleTotal);
+            return (
+                '<div class="tt-title">' + item.label + '</div>' +
+                '<div class="tt-row"><span class="tt-dot" style="background:' + item.hoverColor + ';"></span>' +
+                '<span>Số lượng: <strong>' + item.count + '</strong> (' + pctStr + ')</span></div>'
+            );
+        }
+
+        function drawPieChart() {
+            if (!pieCanvas) return;
+            const dpr = Math.max(1, window.devicePixelRatio || 1);
+            const size = 156;
+            pieCanvas.width = Math.round(size * dpr);
+            pieCanvas.height = Math.round(size * dpr);
+            pieCanvas.style.width = size + "px";
+            pieCanvas.style.height = size + "px";
+
+            const ctx = pieCanvas.getContext("2d");
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, size, size);
+
+            const cx = size / 2;
+            const cy = size / 2;
+            const radius = Math.min(cx, cy) - 4;
+            const slices = [];
+
+            if (fourRoleTotal <= 0) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = "#e2e8f0";
+                ctx.fill();
+                pieGeometry = { cx, cy, radius, slices };
+                return;
+            }
+
+            let startAngle = -Math.PI / 2;
+            roleMetaList.forEach((item, idx) => {
+                if (item.count <= 0) return;
+                const sliceAngle = (item.count / fourRoleTotal) * Math.PI * 2;
+                const endAngle = startAngle + sliceAngle;
+                const isHover = idx === hoveredPieIdx;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = isHover ? item.hoverColor : item.color;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = "#ffffff";
+                ctx.stroke();
+
+                slices.push({ idx, startAngle, endAngle });
+                startAngle = endAngle;
+            });
+
+            pieGeometry = { cx, cy, radius, slices };
+        }
+
+        function findPieSliceAt(clientX, clientY) {
+            if (!pieCanvas || fourRoleTotal <= 0) return -1;
+            const rect = pieCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            const dx = x - pieGeometry.cx;
+            const dy = y - pieGeometry.cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > pieGeometry.radius + 1) return -1;
+
+            let angle = Math.atan2(dy, dx);
+            if (angle < -Math.PI / 2) angle += Math.PI * 2;
+
+            for (const s of pieGeometry.slices) {
+                if (angle >= s.startAngle && angle <= s.endAngle) {
+                    return s.idx;
+                }
+            }
+            return -1;
+        }
+
+        if (pieCanvas) {
+            pieCanvas.addEventListener("mousemove", (e) => {
+                const idx = findPieSliceAt(e.clientX, e.clientY);
+                if (idx !== hoveredPieIdx) {
+                    hoveredPieIdx = idx;
+                    syncLegendHighlight();
+                    drawPieChart();
+                }
+                if (idx !== -1) {
+                    showTooltip(buildRoleTooltipHtml(idx), e.clientX, e.clientY);
+                } else {
+                    hideTooltip();
+                }
+            });
+            pieCanvas.addEventListener("mouseleave", () => {
+                hoveredPieIdx = -1;
+                syncLegendHighlight();
+                drawPieChart();
+                hideTooltip();
+            });
+        }
+
+        legendItems.forEach(itemEl => {
+            const idx = Number(itemEl.getAttribute("data-role-idx"));
+            itemEl.addEventListener("mousemove", (e) => {
+                if (hoveredPieIdx !== idx) {
+                    hoveredPieIdx = idx;
+                    syncLegendHighlight();
+                    drawPieChart();
+                }
+                showTooltip(buildRoleTooltipHtml(idx), e.clientX, e.clientY);
+            });
+            itemEl.addEventListener("mouseleave", () => {
+                hoveredPieIdx = -1;
+                syncLegendHighlight();
+                drawPieChart();
+                hideTooltip();
+            });
         });
+
+        /* Biểu đồ đường: Số lượng đăng ký theo tháng + Tooltip khi di chuột vào nút */
+        const monthRegMonthTitle = /*[[${monthRegMonthTitle != null ? monthRegMonthTitle : 'Số lượng đăng ký theo tháng'}]]*/ "Số lượng đăng ký theo tháng";
+        const monthLabels = /*[[${monthRegLabels}]]*/ [];
+        const monthStudentValues = /*[[${monthStudentRegValues}]]*/ [];
+        const monthTeacherValues = /*[[${monthTeacherRegValues}]]*/ [];
+        const lineBody = document.getElementById("monthlyLineBody");
+        const lineCanvas = document.getElementById("monthlyRegLineChart");
+        const monthChartTitleEl = document.getElementById("monthChartTitle");
+
+        if (monthChartTitleEl) {
+            monthChartTitleEl.textContent = monthRegMonthTitle;
+        }
+
+        const monthMatch = String(monthRegMonthTitle).match(/tháng\s*(\d{1,2})/i);
+        const monthCode = monthMatch ? monthMatch[1].padStart(2, "0") : "12";
+
+        const sumMonthStudent = (Array.isArray(monthStudentValues) ? monthStudentValues : [])
+            .reduce((a, b) => a + (Number(b) || 0), 0);
+        const sumMonthTeacher = (Array.isArray(monthTeacherValues) ? monthTeacherValues : [])
+            .reduce((a, b) => a + (Number(b) || 0), 0);
+        const monthlySummaryEl = document.getElementById("monthlyRegSummary");
+        if (monthlySummaryEl) {
+            monthlySummaryEl.textContent = "Học viên: " + sumMonthStudent + " • Giáo viên: " + sumMonthTeacher;
+        }
+
+        function resolveFlexibleYMax(maxVal) {
+            if (maxVal < 10) return 10;
+            if (maxVal < 20) return 20;
+            return Math.ceil(maxVal / 5) * 5;
+        }
+
+        let lineNodes = [];
+        let hoveredDayIdx = -1;
+
+        function drawMonthlyLineChart() {
+            if (!lineCanvas || !lineBody) return;
+            const rect = lineBody.getBoundingClientRect();
+            const width = Math.max(200, Math.floor(rect.width || lineBody.clientWidth || 640));
+            const height = Math.max(240, Math.floor(rect.height || lineBody.clientHeight || 290));
+            const dpr = Math.max(1, window.devicePixelRatio || 1);
+
+            lineCanvas.width = Math.round(width * dpr);
+            lineCanvas.height = Math.round(height * dpr);
+            lineCanvas.style.width = width + "px";
+            lineCanvas.style.height = height + "px";
+
+            const ctx = lineCanvas.getContext("2d");
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+
+            const labels = Array.isArray(monthLabels) && monthLabels.length > 0 ? monthLabels : ["01"];
+            const sVals = labels.map((_, i) => Number((monthStudentValues && monthStudentValues[i]) || 0));
+            const tVals = labels.map((_, i) => Number((monthTeacherValues && monthTeacherValues[i]) || 0));
+
+            const legendH = 22;
+            const padL = 32;
+            const padR = 14;
+            const padT = legendH + 10;
+            const padB = 24;
+            const plotW = Math.max(30, width - padL - padR);
+            const plotH = Math.max(50, height - padT - padB);
+
+            ctx.font = "600 11px Segoe UI, Roboto, Arial, sans-serif";
+            ctx.textBaseline = "middle";
+
+            ctx.fillStyle = "#059669";
+            ctx.fillRect(padL, 8, 12, 3);
+            ctx.fillStyle = "#334155";
+            ctx.textAlign = "left";
+            ctx.fillText("Học viên", padL + 16, 9.5);
+
+            const xTeacherLegend = padL + 78;
+            ctx.fillStyle = "#2563eb";
+            ctx.fillRect(xTeacherLegend, 8, 12, 3);
+            ctx.fillStyle = "#334155";
+            ctx.fillText("Giáo viên", xTeacherLegend + 16, 9.5);
+
+            const maxDataVal = Math.max(0, ...sVals, ...tVals);
+            const yMax = resolveFlexibleYMax(maxDataVal);
+            const stepY = yMax <= 20 ? 1 : Math.max(1, Math.round(yMax / 10));
+            const labelEveryY = yMax <= 10 ? 1 : (yMax <= 20 ? 2 : stepY);
+
+            const yFontSize = width < 380 ? 9.5 : 10.5;
+            ctx.font = yFontSize + "px Segoe UI, Roboto, Arial, sans-serif";
+            for (let v = 1; v <= yMax; v += stepY) {
+                const y = padT + plotH - (v / yMax) * plotH;
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(padL + plotW, y);
+                ctx.stroke();
+
+                if (v % labelEveryY === 0 || v === 1 || v === yMax) {
+                    ctx.fillStyle = "#64748b";
+                    ctx.textAlign = "right";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(String(v), padL - 6, y);
+                }
+            }
+
+            const yZero = padT + plotH;
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padL, yZero);
+            ctx.lineTo(padL + plotW, yZero);
+            ctx.stroke();
+            ctx.fillStyle = "#64748b";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText("0", padL - 6, yZero);
+
+            const count = labels.length;
+            function getX(idx) {
+                if (count <= 1) return padL + plotW / 2;
+                return padL + (idx / (count - 1)) * plotW;
+            }
+            function getY(val) {
+                return padT + plotH - (val / yMax) * plotH;
+            }
+
+            const approxDaySlotPx = count > 1 ? plotW / (count - 1) : plotW;
+            const minLabelSpacingPx = width < 400 ? 22 : 16;
+            const xStep = Math.max(1, Math.ceil(minLabelSpacingPx / Math.max(1, approxDaySlotPx)));
+
+            const xFontSize = width < 420 ? 9 : 10;
+            ctx.font = xFontSize + "px Segoe UI, Roboto, Arial, sans-serif";
+            ctx.fillStyle = "#64748b";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            for (let i = 0; i < count; i += xStep) {
+                ctx.fillText(String(labels[i]), getX(i), yZero + 6);
+            }
+            if ((count - 1) % xStep !== 0 && count > 1) {
+                const lastX = getX(count - 1);
+                const prevDrawnIdx = Math.floor((count - 1) / xStep) * xStep;
+                if (lastX - getX(prevDrawnIdx) >= minLabelSpacingPx * 0.75) {
+                    ctx.fillText(String(labels[count - 1]), lastX, yZero + 6);
+                }
+            }
+
+            lineNodes = labels.map((lbl, idx) => ({
+                idx,
+                label: String(lbl),
+                x: getX(idx),
+                sVal: sVals[idx],
+                tVal: tVals[idx],
+                sY: getY(sVals[idx]),
+                tY: getY(tVals[idx])
+            }));
+
+            if (hoveredDayIdx >= 0 && hoveredDayIdx < lineNodes.length) {
+                const activeNode = lineNodes[hoveredDayIdx];
+                ctx.save();
+                ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+                ctx.setLineDash([3, 3]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(activeNode.x, padT);
+                ctx.lineTo(activeNode.x, yZero);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padL - 3, padT - 3, plotW + 6, plotH + 6);
+            ctx.clip();
+
+            function drawSeries(vals, strokeColor) {
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                vals.forEach((v, idx) => {
+                    const x = getX(idx);
+                    const y = getY(v);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                vals.forEach((v, idx) => {
+                    const x = getX(idx);
+                    const y = getY(v);
+                    const isHovered = idx === hoveredDayIdx;
+                    ctx.beginPath();
+                    ctx.arc(x, y, isHovered ? 4.5 : 2.5, 0, Math.PI * 2);
+                    ctx.fillStyle = strokeColor;
+                    ctx.fill();
+                    if (isHovered) {
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = "#ffffff";
+                        ctx.stroke();
+                    }
+                });
+            }
+
+            drawSeries(sVals, "#059669");
+            drawSeries(tVals, "#2563eb");
+            ctx.restore();
+        }
+
+        function findNearestLineNode(clientX, clientY) {
+            if (!lineCanvas || lineNodes.length === 0) return null;
+            const rect = lineCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            let best = null;
+            let bestDist = 18;
+
+            for (const n of lineNodes) {
+                const dStudent = Math.hypot(x - n.x, y - n.sY);
+                const dTeacher = Math.hypot(x - n.x, y - n.tY);
+                const dMin = Math.min(dStudent, dTeacher);
+                if (dMin <= bestDist) {
+                    bestDist = dMin;
+                    best = n;
+                }
+            }
+            return best;
+        }
+
+        function buildLineTooltipHtml(node) {
+            const dayStr = String(node.label).padStart(2, "0");
+            const dateHeader = '<div class="tt-title">Ngày ' + dayStr + '/' + monthCode + '</div>';
+            const studentRow =
+                '<div class="tt-row"><span class="tt-dot" style="background:#10b981;"></span>' +
+                '<span>Học viên: <strong>' + node.sVal + '</strong></span></div>';
+            const teacherRow =
+                '<div class="tt-row"><span class="tt-dot" style="background:#3b82f6;"></span>' +
+                '<span>Giáo viên: <strong>' + node.tVal + '</strong></span></div>';
+
+            return dateHeader + studentRow + teacherRow;
+        }
+
+        if (lineCanvas) {
+            lineCanvas.addEventListener("mousemove", (e) => {
+                const node = findNearestLineNode(e.clientX, e.clientY);
+                const nextIdx = node ? node.idx : -1;
+                if (nextIdx !== hoveredDayIdx) {
+                    hoveredDayIdx = nextIdx;
+                    drawMonthlyLineChart();
+                }
+                if (node) {
+                    showTooltip(buildLineTooltipHtml(node), e.clientX, e.clientY);
+                } else {
+                    hideTooltip();
+                }
+            });
+            lineCanvas.addEventListener("mouseleave", () => {
+                hoveredDayIdx = -1;
+                drawMonthlyLineChart();
+                hideTooltip();
+            });
+        }
+
+        function renderAllCharts() {
+            drawPieChart();
+            drawMonthlyLineChart();
+        }
+
+        renderAllCharts();
+        window.addEventListener("resize", scheduleRedraw);
+        window.addEventListener("load", scheduleRedraw);
+
+        if (typeof ResizeObserver !== "undefined" && lineBody) {
+            const resizeObserver = new ResizeObserver(scheduleRedraw);
+            resizeObserver.observe(lineBody);
+        }
+
+        /* Bảng danh sách: STT, ID, Họ và tên, Email, Số điện thoại (+ Vai trò cho Tổng người dùng) */
+        const kpiCards = Array.from(document.querySelectorAll(".kpi-card[data-role-filter]"));
+        const userRows = Array.from(document.querySelectorAll(".user-list-row"));
+        const countEl = document.getElementById("usersListCount");
+        const listTitleEl = document.getElementById("usersListTitle");
+        const emptyRow = document.getElementById("emptyUsersRow");
+        const searchInput = document.getElementById("statsSearchInput");
+        const closeListBtn = document.getElementById("closeUsersListBtn");
+        const tableWrapEl = document.getElementById("usersTableWrap");
+        const exportExcelBtn = document.getElementById("exportExcelBtn");
+
+        let isUsersPanelOpen = false;
+        let activeRoleFilter = "ALL";
+        let activeListTitle = "Danh sách người dùng";
+        let activeFilePrefix = "tong-nguoi-dung";
+
+        function syncRoleColumnVisibility() {
+            const showRoleCol = activeRoleFilter === "ALL";
+            document.body.classList.toggle("hide-role-col", !showRoleCol);
+            if (emptyRow) {
+                const emptyCell = emptyRow.querySelector("td");
+                if (emptyCell) emptyCell.setAttribute("colspan", showRoleCol ? "6" : "5");
+            }
+        }
+
+        function applyFilters() {
+            syncRoleColumnVisibility();
+            const kw = searchInput ? searchInput.value.trim().toLowerCase() : "";
+            let visibleCount = 0;
+
+            userRows.forEach(row => {
+                const rowRole = (row.getAttribute("data-role") || "").trim().toUpperCase();
+                const matchRole = activeRoleFilter === "ALL" || rowRole === activeRoleFilter;
+                const matchKeyword = !kw || row.textContent.toLowerCase().includes(kw);
+                const show = matchRole && matchKeyword;
+                row.style.display = show ? "" : "none";
+                if (show) {
+                    visibleCount++;
+                    const sttCell = row.querySelector(".col-stt");
+                    if (sttCell) sttCell.textContent = String(visibleCount);
+                }
+            });
+
+            if (listTitleEl) {
+                listTitleEl.textContent = activeListTitle;
+            }
+            if (countEl) {
+                countEl.textContent = visibleCount + " tài khoản";
+            }
+            if (emptyRow) {
+                emptyRow.style.display = visibleCount === 0 ? "" : "none";
+            }
+            if (tableWrapEl) {
+                tableWrapEl.scrollTop = 0;
+            }
+        }
+
+        function closeUsersPanel() {
+            isUsersPanelOpen = false;
+            document.body.classList.remove("users-panel-open");
+            kpiCards.forEach(c => {
+                c.classList.remove("active");
+                c.setAttribute("aria-pressed", "false");
+            });
+            scheduleRedraw();
+        }
+
+        function openUsersPanelForCard(card) {
+            const targetRole = (card.getAttribute("data-role-filter") || "ALL").toUpperCase();
+            if (isUsersPanelOpen && activeRoleFilter === targetRole) {
+                closeUsersPanel();
+                return;
+            }
+
+            activeRoleFilter = targetRole;
+            activeListTitle = card.getAttribute("data-list-title") || "Danh sách người dùng";
+            activeFilePrefix = card.getAttribute("data-file-prefix") || "danh-sach-nguoi-dung";
+            isUsersPanelOpen = true;
+            document.body.classList.add("users-panel-open");
+
+            kpiCards.forEach(c => {
+                const isSelected = c === card;
+                c.classList.toggle("active", isSelected);
+                c.setAttribute("aria-pressed", String(isSelected));
+            });
+
+            applyFilters();
+        }
+
+        kpiCards.forEach(card => {
+            card.addEventListener("click", () => openUsersPanelForCard(card));
+        });
+
+        if (closeListBtn) {
+            closeListBtn.addEventListener("click", closeUsersPanel);
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener("input", () => {
+                if (!isUsersPanelOpen && searchInput.value.trim() !== "") {
+                    isUsersPanelOpen = true;
+                    document.body.classList.add("users-panel-open");
+                }
+                applyFilters();
+            });
+        }
+
+        /* Xuất file Excel cho từng bảng/nhóm đang chọn */
+        function collectCurrentTableRows() {
+            const includeRole = activeRoleFilter === "ALL";
+            const headers = includeRole
+                ? ["STT", "ID", "Họ và tên", "Email", "Số điện thoại", "Vai trò"]
+                : ["STT", "ID", "Họ và tên", "Email", "Số điện thoại"];
+
+            const rows = [];
+            let stt = 0;
+            userRows.forEach(tr => {
+                if (tr.style.display === "none") return;
+                stt++;
+                const id = (tr.querySelector(".col-id")?.textContent || "").trim();
+                const name = (tr.querySelector(".col-name")?.textContent || "").trim();
+                const email = (tr.querySelector(".col-email")?.textContent || "").trim();
+                const phone = (tr.querySelector(".col-phone")?.textContent || "").trim();
+                const role = (tr.querySelector(".col-role")?.textContent || "").trim();
+
+                const item = {
+                    "STT": stt,
+                    "ID": id,
+                    "Họ và tên": name,
+                    "Email": email,
+                    "Số điện thoại": phone
+                };
+                if (includeRole) {
+                    item["Vai trò"] = role;
+                }
+                rows.push(item);
+            });
+            return { headers, rows };
+        }
+
+        function exportCurrentTableToExcel() {
+            const { headers, rows } = collectCurrentTableRows();
+            const now = new Date();
+            const stamp = now.getFullYear() +
+                String(now.getMonth() + 1).padStart(2, "0") +
+                String(now.getDate()).padStart(2, "0");
+            const fileName = activeFilePrefix + "-" + stamp + ".xlsx";
+
+            if (typeof XLSX !== "undefined") {
+                const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+                ws["!cols"] = headers.map(h => {
+                    if (h === "STT" || h === "ID") return { wch: 8 };
+                    if (h === "Email") return { wch: 28 };
+                    if (h === "Họ và tên") return { wch: 24 };
+                    if (h === "Số điện thoại") return { wch: 18 };
+                    return { wch: 20 };
+                });
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "ThongKe");
+                XLSX.writeFile(wb, fileName);
+                return;
+            }
+
+            /* Dự phòng xuất Excel (.xls) nếu không tải được CDN */
+            const escapeHtml = (v) => String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            let htmlTable = "<table border='1'><thead><tr>";
+            headers.forEach(h => { htmlTable += "<th>" + escapeHtml(h) + "</th>"; });
+            htmlTable += "</tr></thead><tbody>";
+            rows.forEach(r => {
+                htmlTable += "<tr>";
+                headers.forEach(h => { htmlTable += "<td>" + escapeHtml(r[h]) + "</td>"; });
+                htmlTable += "</tr>";
+            });
+            htmlTable += "</tbody></table>";
+
+            const blob = new Blob(
+                ["\ufeff<html><head><meta charset='UTF-8'></head><body>" + htmlTable + "</body></html>"],
+                { type: "application/vnd.ms-excel;charset=utf-8;" }
+            );
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = activeFilePrefix + "-" + stamp + ".xls";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        if (exportExcelBtn) {
+            exportExcelBtn.addEventListener("click", exportCurrentTableToExcel);
+        }
+
+        /* Đồng bộ Avatar + Tên + Vai trò + Dropdown */
+        const usernameKey = /*[[${currentUser != null ? currentUser : 'admin'}]]*/ "admin";
+        const initialName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "minh111";
+        const rawRole = /*[[${currentUserRole != null ? currentUserRole : 'ADMIN'}]]*/ "ADMIN";
+        const roleMap = {
+            "ADMIN": "Quản trị viên",
+            "ACADEMIC_STAFF": "Cán bộ đào tạo",
+            "ACADEMIC": "Cán bộ đào tạo",
+            "TEACHER": "Giáo viên",
+            "STUDENT": "Học viên"
+        };
+        const serverRoleLabel = /*[[${currentUserRoleLabel}]]*/ null;
+        const initialRole = (serverRoleLabel && String(serverRoleLabel).trim() !== "")
+            ? String(serverRoleLabel)
+            : (roleMap[String(rawRole).toUpperCase()] || rawRole || "Quản trị viên");
+        const initialAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
+
+        let savedProfile = {};
+        try {
+            savedProfile = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}");
+        } catch (e) {
+            savedProfile = {};
+        }
+
+        const finalName = (savedProfile && savedProfile.fullName) ? savedProfile.fullName : (initialName || "Người dùng");
+        const finalAvatar = (savedProfile && savedProfile.avatarUrl && String(savedProfile.avatarUrl).length < 1500000)
+            ? savedProfile.avatarUrl
+            : (initialAvatar || "");
+
+        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
+        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
+        const topbarUserName = document.getElementById("topbarUserName");
+        const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
+
+        const parts = String(finalName).trim().split(/\s+/).filter(Boolean);
+        const initials = parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : ((parts[0][0] || "A") + (parts[parts.length - 1][0] || "")).toUpperCase();
+        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials || "A";
+        if (topbarAvatarImg && finalAvatar) {
+            topbarAvatarImg.src = finalAvatar;
+            topbarAvatarImg.style.display = "inline-flex";
+            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+        }
+        if (topbarUserName) topbarUserName.textContent = finalName;
+        if (topbarUserRole) topbarUserRole.textContent = initialRole;
+        if (menuUserName) menuUserName.textContent = finalName;
+        if (menuUserRole) menuUserRole.textContent = initialRole;
+
+        const dropdownWrapper = document.getElementById("profileDropdownWrapper");
+        const profileTriggerBtn = document.getElementById("profileTriggerBtn");
+        if (profileTriggerBtn && dropdownWrapper) {
+            profileTriggerBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                const isOpen = dropdownWrapper.classList.toggle("open");
+                profileTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+            document.addEventListener("click", (e) => {
+                if (!dropdownWrapper.contains(e.target)) {
+                    dropdownWrapper.classList.remove("open");
+                    profileTriggerBtn.setAttribute("aria-expanded", "false");
+                }
+            });
+        }
     })();
 </script>
 </body>

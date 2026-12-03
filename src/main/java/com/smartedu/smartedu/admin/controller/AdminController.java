@@ -7,13 +7,13 @@ import com.smartedu.smartedu.auth.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -22,17 +22,21 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Controller
-@RequestMapping("/admin")
 public class AdminController {
+
+    private static final int DEFAULT_TOAST_SECONDS = 4;
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -42,7 +46,6 @@ public class AdminController {
     private EntityManager entityManager;
 
     private volatile boolean systemLogsTableEnsured = false;
-    private volatile boolean systemSettingsTableEnsured = false;
 
     public AdminController(UserRepository userRepository,
                            RoleRepository roleRepository,
@@ -61,16 +64,140 @@ public class AdminController {
     public record UserRoleOption(Long id, String username, String fullName, String email, String currentRole, int status) {
     }
 
+    private String resolvePrimaryRole(Authentication authentication) {
+        if (authentication != null && authentication.getAuthorities() != null) {
+            for (GrantedAuthority auth : authentication.getAuthorities()) {
+                String r = auth.getAuthority().replace("ROLE_", "").trim().toUpperCase();
+                if (!r.isEmpty()) {
+                    return r;
+                }
+            }
+        }
+        return "ADMIN";
+    }
+
+    private String resolveRoleLabel(String roleCode) {
+        return switch (roleCode.toUpperCase()) {
+            case "ADMIN" -> "Quản trị viên";
+            case "ACADEMIC_STAFF", "ACADEMIC" -> "Cán bộ đào tạo";
+            case "TEACHER" -> "Giáo viên";
+            case "STUDENT" -> "Học viên";
+            default -> roleCode;
+        };
+    }
+
+    private String resolveHomeUrlByRole(String roleCode) {
+        return switch (roleCode.toUpperCase()) {
+            case "ACADEMIC_STAFF", "ACADEMIC" -> "/academic/dashboard";
+            case "TEACHER" -> "/teacher/dashboard";
+            case "STUDENT" -> "/student/dashboard";
+            default -> "/admin/dashboard";
+        };
+    }
+
+    private void populateCurrentUserProfileModel(Authentication authentication, Model model) {
+        String username = (authentication != null && authentication.getName() != null)
+                ? authentication.getName()
+                : "admin";
+        String roleCode = resolvePrimaryRole(authentication);
+        String roleLabel = resolveRoleLabel(roleCode);
+        String homeUrl = resolveHomeUrlByRole(roleCode);
+
+        String fullName = username;
+        String email = "";
+        String phone = "";
+        String gender = "Nam";
+        String avatar = "";
+
+        List<Object[]> rows = safeNativeQueryList(
+                "SELECT COALESCE(full_name, username), COALESCE(email, ''), COALESCE(phone, ''), " +
+                        "COALESCE(gender, 'Nam'), COALESCE(avatar, '') " +
+                        "FROM users WHERE username = '" + username.replace("'", "''") + "' LIMIT 1"
+        );
+        if (!rows.isEmpty()) {
+            Object[] r = rows.get(0);
+            if (r[0] != null && !r[0].toString().isBlank()) fullName = r[0].toString();
+            if (r.length > 1 && r[1] != null) email = r[1].toString();
+            if (r.length > 2 && r[2] != null) phone = r[2].toString();
+            if (r.length > 3 && r[3] != null && !r[3].toString().isBlank()) gender = r[3].toString();
+            if (r.length > 4 && r[4] != null) avatar = r[4].toString();
+        }
+
+        model.addAttribute("currentUser", username);
+        model.addAttribute("currentUserFullName", fullName);
+        model.addAttribute("currentUserRole", roleCode);
+        model.addAttribute("currentUserRoleLabel", roleLabel);
+        model.addAttribute("currentUserEmail", email);
+        model.addAttribute("currentUserPhone", phone);
+        model.addAttribute("currentUserGender", gender);
+        model.addAttribute("currentUserAvatar", avatar);
+        model.addAttribute("homeUrl", homeUrl);
+    }
+
     private void populateCommonAdminModel(Authentication authentication, Model model, String activeMenu) {
-        model.addAttribute("currentUser", authentication != null ? authentication.getName() : "admin");
+        populateCurrentUserProfileModel(authentication, model);
         model.addAttribute("activeMenu", activeMenu);
-        int configuredToastSeconds = getConfiguredToastSeconds();
         if (!model.containsAttribute("toastAutoHideSeconds")) {
-            model.addAttribute("toastAutoHideSeconds", configuredToastSeconds);
+            model.addAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
         }
     }
 
-    @GetMapping({"", "/", "/dashboard"})
+    @GetMapping("/profile")
+    public String profilePage(Authentication authentication, Model model) {
+        populateCurrentUserProfileModel(authentication, model);
+        if (!model.containsAttribute("toastAutoHideSeconds")) {
+            model.addAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+        }
+        return "profile";
+    }
+
+    @PostMapping("/profile/update")
+    @Transactional
+    public String updateProfile(Authentication authentication,
+                                @RequestParam(required = false, defaultValue = "") String fullName,
+                                @RequestParam(required = false, defaultValue = "") String email,
+                                @RequestParam(required = false, defaultValue = "") String phone,
+                                @RequestParam(required = false, defaultValue = "Nam") String gender,
+                                @RequestParam(required = false, defaultValue = "") String avatarUrl,
+                                RedirectAttributes redirectAttributes) {
+        String username = (authentication != null && authentication.getName() != null)
+                ? authentication.getName()
+                : "";
+        if (username.isBlank()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không xác định được tài khoản đang đăng nhập.");
+            return "redirect:/profile";
+        }
+
+        String cleanFullName = fullName.trim();
+        String cleanEmail = email.trim();
+        String cleanPhone = phone.trim();
+        String cleanGender = gender.trim().isEmpty() ? "Nam" : gender.trim();
+        String cleanAvatar = avatarUrl != null ? avatarUrl.trim() : "";
+
+        if (cleanFullName.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Họ và tên không được để trống.");
+            return "redirect:/profile";
+        }
+
+        entityManager.createNativeQuery(
+                        "UPDATE users SET full_name = :fullName, email = :email, phone = :phone, gender = :gender, avatar = :avatar " +
+                                "WHERE username = :username"
+                )
+                .setParameter("fullName", cleanFullName)
+                .setParameter("email", cleanEmail)
+                .setParameter("phone", cleanPhone)
+                .setParameter("gender", cleanGender)
+                .setParameter("avatar", cleanAvatar)
+                .setParameter("username", username)
+                .executeUpdate();
+
+        recordSystemLog("Tài khoản " + username + " cập nhật thông tin cá nhân");
+        redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật thông tin cá nhân thành công.");
+        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+        return "redirect:/profile";
+    }
+
+    @GetMapping({"/admin", "/admin/", "/admin/dashboard"})
     public String dashboard(Authentication authentication, Model model) {
         populateCommonAdminModel(authentication, model, "dashboard");
 
@@ -100,12 +227,13 @@ public class AdminController {
         long staffCount = roleCounts.getOrDefault("ACADEMIC_STAFF", 0L);
         long studentCount = roleCounts.getOrDefault("STUDENT", 0L);
 
-        long activeExams = countActiveExamsFromDb();
+        long activeUsersCount = countActiveUsersFromDb();
         List<AlertItem> systemAlerts = loadSystemAlertsFromDb();
 
         List<String> trafficLabels = new ArrayList<>();
-        List<Long> trafficValues = new ArrayList<>();
-        load7DayTrafficFromDb(trafficLabels, trafficValues);
+        List<Long> userTrafficValues = new ArrayList<>();
+        List<Long> userRegisteredValues = new ArrayList<>();
+        load7DayUserTrafficSeriesFromDb(trafficLabels, userTrafficValues, userRegisteredValues);
 
         List<ActivityItem> recentActivities = loadSystemLogsFromDb(15);
         List<UserRoleOption> userRoleOptions = loadUserRoleOptionsFromDb();
@@ -115,100 +243,33 @@ public class AdminController {
         model.addAttribute("teacherCount", teacherCount);
         model.addAttribute("staffCount", staffCount);
         model.addAttribute("studentCount", studentCount);
-        model.addAttribute("activeExams", activeExams);
+        model.addAttribute("activeUsersCount", activeUsersCount);
         model.addAttribute("studentsDisplay", studentCount);
+        model.addAttribute("teachersDisplay", teacherCount);
         model.addAttribute("systemAlerts", systemAlerts);
         model.addAttribute("trafficLabels", trafficLabels);
-        model.addAttribute("trafficValues", trafficValues);
+        model.addAttribute("userTrafficValues", userTrafficValues);
+        model.addAttribute("userRegisteredValues", userRegisteredValues);
         model.addAttribute("recentActivities", recentActivities);
         model.addAttribute("userRoleOptions", userRoleOptions);
         return "admin/dashboard";
     }
 
-    @GetMapping("/users")
+    @GetMapping("/admin/users")
     public String usersPage(Authentication authentication, Model model) {
         populateCommonAdminModel(authentication, model, "users");
         model.addAttribute("userRoleOptions", loadUserRoleOptionsFromDb());
         return "admin/users";
     }
 
-    @GetMapping("/logs")
+    @GetMapping("/admin/logs")
     public String logsPage(Authentication authentication, Model model) {
         populateCommonAdminModel(authentication, model, "logs");
         model.addAttribute("systemLogs", loadSystemLogsFromDb(100));
         return "admin/logs";
     }
 
-    @GetMapping("/permissions")
-    public String permissionsPage(Authentication authentication, Model model) {
-        populateCommonAdminModel(authentication, model, "permissions");
-        model.addAttribute("userRoleOptions", loadUserRoleOptionsFromDb());
-
-        Map<String, String> roleDescriptions = new HashMap<>();
-        if (columnExistsInCurrentDb("roles", "description")) {
-            List<Object[]> descRows = safeNativeQueryList(
-                    "SELECT UPPER(role_name), COALESCE(description, '') FROM roles"
-            );
-            for (Object[] r : descRows) {
-                if (r[0] != null) {
-                    roleDescriptions.put(
-                            r[0].toString().trim().toUpperCase(),
-                            r[1] != null ? r[1].toString() : ""
-                    );
-                }
-            }
-        }
-        model.addAttribute("roleDescriptions", roleDescriptions);
-        return "admin/permissions";
-    }
-
-    @GetMapping("/settings")
-    public String settingsPage(Authentication authentication, Model model) {
-        populateCommonAdminModel(authentication, model, "settings");
-        Map<String, String> settingsMap = loadSystemSettingsMap();
-
-        int configuredToast = getConfiguredToastSeconds();
-        int logsCount = loadSystemLogsFromDb(100).size();
-
-        model.addAttribute("systemName", settingsMap.getOrDefault("system_name", "SmartEdu"));
-        model.addAttribute("toastAutoHideSeconds", configuredToast);
-        model.addAttribute("toastSecondsSetting", configuredToast);
-        model.addAttribute("maintenanceMode", settingsMap.getOrDefault("maintenance_mode", "OFF"));
-        model.addAttribute("timezone", "Asia/Ho_Chi_Minh (UTC+7)");
-        model.addAttribute("totalUsers", userRepository.count());
-        model.addAttribute("totalLogs", logsCount);
-        model.addAttribute("systemLogsCount", logsCount);
-        return "admin/settings";
-    }
-
-    @PostMapping("/settings/save")
-    @Transactional
-    public String saveSettingsByAdmin(@RequestParam(required = false, defaultValue = "SmartEdu") String systemName,
-                                      @RequestParam(name = "toastAutoHideSeconds", required = false) Integer toastAutoHideSeconds,
-                                      @RequestParam(name = "toastSeconds", required = false) Integer toastSecondsFallback,
-                                      @RequestParam(required = false, defaultValue = "OFF") String maintenanceMode,
-                                      RedirectAttributes redirectAttributes) {
-        ensureSystemSettingsTable();
-        String cleanName = systemName.trim().isEmpty() ? "SmartEdu" : systemName.trim();
-        Integer rawToast = toastAutoHideSeconds != null ? toastAutoHideSeconds : toastSecondsFallback;
-        int safeToast = Math.max(2, Math.min(15, rawToast != null ? rawToast : 4));
-        String safeMaintenance = "ON".equalsIgnoreCase(maintenanceMode.trim()) ? "ON" : "OFF";
-
-        upsertSystemSetting("system_name", cleanName);
-        upsertSystemSetting("toast_auto_hide_seconds", String.valueOf(safeToast));
-        upsertSystemSetting("maintenance_mode", safeMaintenance);
-
-        recordSystemLog("Cập nhật cấu hình hệ thống (tên: " + cleanName + ", thông báo: " + safeToast + "s, bảo trì: " + safeMaintenance + ")");
-
-        redirectAttributes.addFlashAttribute(
-                "successMessage",
-                "Đã lưu cấu hình hệ thống thành công (tự ẩn thông báo: " + safeToast + "s, bảo trì: " + safeMaintenance + ")."
-        );
-        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", safeToast);
-        return "redirect:/admin/settings";
-    }
-
-    @GetMapping("/statistics")
+    @GetMapping("/admin/statistics")
     public String statisticsPage(Authentication authentication, Model model) {
         populateCommonAdminModel(authentication, model, "statistics");
 
@@ -235,62 +296,78 @@ public class AdminController {
         List<Long> trafficValues = new ArrayList<>();
         load7DayRegistrationsFromDb(trafficLabels, trafficValues);
 
+        LocalDate today = LocalDate.now();
+        String monthRegMonthTitle = "Số lượng đăng ký tháng " + today.getMonthValue() + "/" + today.getYear();
+        List<String> monthRegLabels = new ArrayList<>();
+        List<Long> monthStudentRegValues = new ArrayList<>();
+        List<Long> monthTeacherRegValues = new ArrayList<>();
+        loadCurrentMonthStudentAndTeacherRegistrationsFromDb(today, monthRegLabels, monthStudentRegValues, monthTeacherRegValues);
+
         model.addAttribute("totalUsers", totalUsers);
         model.addAttribute("adminCount", roleCounts.getOrDefault("ADMIN", 0L));
         model.addAttribute("staffCount", roleCounts.getOrDefault("ACADEMIC_STAFF", 0L));
         model.addAttribute("teacherCount", roleCounts.getOrDefault("TEACHER", 0L));
         model.addAttribute("studentCount", roleCounts.getOrDefault("STUDENT", 0L));
-        model.addAttribute("activeExams", countActiveExamsFromDb());
+        model.addAttribute("activeUsersCount", countActiveUsersFromDb());
         model.addAttribute("trafficLabels", trafficLabels);
         model.addAttribute("trafficValues", trafficValues);
+        model.addAttribute("monthRegMonthTitle", monthRegMonthTitle);
+        model.addAttribute("monthRegLabels", monthRegLabels);
+        model.addAttribute("monthStudentRegValues", monthStudentRegValues);
+        model.addAttribute("monthTeacherRegValues", monthTeacherRegValues);
+        model.addAttribute("userRoleOptions", loadUserRoleOptionsFromDb());
         return "admin/statistics";
     }
 
-    @GetMapping("/academic")
-    public String academicPage(Authentication authentication, Model model) {
-        populateCommonAdminModel(authentication, model, "academic");
+    private void loadCurrentMonthStudentAndTeacherRegistrationsFromDb(LocalDate referenceDate,
+                                                                      List<String> labels,
+                                                                      List<Long> studentSeries,
+                                                                      List<Long> teacherSeries) {
+        LocalDate firstDayOfMonth = referenceDate.withDayOfMonth(1);
+        int daysInMonth = referenceDate.lengthOfMonth();
+        LocalDate lastDayOfMonth = referenceDate.withDayOfMonth(daysInMonth);
 
-        long staffCount = 0L;
-        long teacherCount = 0L;
-        long studentCount = 0L;
+        Map<LocalDate, Long> studentByDay = new LinkedHashMap<>();
+        Map<LocalDate, Long> teacherByDay = new LinkedHashMap<>();
 
-        List<Object[]> roleRows = safeNativeQueryList(
-                "SELECT UPPER(r.role_name), COUNT(DISTINCT ur.users_id_user) " +
-                        "FROM roles r " +
-                        "LEFT JOIN user_roles ur ON ur.roles_id_roles = r.id_roles " +
-                        "GROUP BY UPPER(r.role_name)"
-        );
-        for (Object[] row : roleRows) {
-            if (row[0] != null && row[1] != null) {
-                String key = row[0].toString().trim().toUpperCase();
-                long val = ((Number) row[1]).longValue();
-                if ("ACADEMIC_STAFF".equals(key)) staffCount = val;
-                else if ("TEACHER".equals(key)) teacherCount = val;
-                else if ("STUDENT".equals(key)) studentCount = val;
+        for (int dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+            LocalDate d = referenceDate.withDayOfMonth(dayNum);
+            labels.add(String.format("%02d", dayNum));
+            studentByDay.put(d, 0L);
+            teacherByDay.put(d, 0L);
+        }
+
+        if (columnExistsInCurrentDb("users", "created_at")) {
+            List<Object[]> rows = safeNativeQueryList(
+                    "SELECT DATE(u.created_at), UPPER(r.role_name), COUNT(DISTINCT u.id_user) " +
+                            "FROM users u " +
+                            "JOIN user_roles ur ON ur.users_id_user = u.id_user " +
+                            "JOIN roles r ON r.id_roles = ur.roles_id_roles " +
+                            "WHERE u.created_at IS NOT NULL " +
+                            "  AND DATE(u.created_at) >= '" + firstDayOfMonth + "' " +
+                            "  AND DATE(u.created_at) <= '" + lastDayOfMonth + "' " +
+                            "  AND UPPER(r.role_name) IN ('STUDENT', 'TEACHER') " +
+                            "GROUP BY DATE(u.created_at), UPPER(r.role_name)"
+            );
+            for (Object[] r : rows) {
+                LocalDate day = toLocalDateSafe(r[0]);
+                String role = r.length > 1 && r[1] != null ? r[1].toString().trim().toUpperCase() : "";
+                long cnt = r.length > 2 && r[2] != null ? ((Number) r[2]).longValue() : 0L;
+                if (day != null) {
+                    if ("STUDENT".equals(role) && studentByDay.containsKey(day)) {
+                        studentByDay.put(day, cnt);
+                    } else if ("TEACHER".equals(role) && teacherByDay.containsKey(day)) {
+                        teacherByDay.put(day, cnt);
+                    }
+                }
             }
         }
 
-        Object allExamsObj = safeSingleResult("SELECT COUNT(*) FROM exams");
-        long totalExams = allExamsObj != null ? ((Number) allExamsObj).longValue() : 0L;
-
-        Object allCoursesObj = safeSingleResult("SELECT COUNT(*) FROM courses");
-        long totalCourses = allCoursesObj != null ? ((Number) allCoursesObj).longValue() : 0L;
-
-        List<Object[]> courseRows = safeNativeQueryList("SELECT * FROM courses LIMIT 50");
-        List<Object[]> examRows = safeNativeQueryList("SELECT * FROM exams LIMIT 50");
-
-        model.addAttribute("staffCount", staffCount);
-        model.addAttribute("teacherCount", teacherCount);
-        model.addAttribute("studentCount", studentCount);
-        model.addAttribute("courseCount", totalCourses);
-        model.addAttribute("examCount", totalExams);
-        model.addAttribute("activeExams", countActiveExamsFromDb());
-        model.addAttribute("courseRows", courseRows);
-        model.addAttribute("examRows", examRows);
-        return "admin/academic";
+        studentSeries.addAll(studentByDay.values());
+        teacherSeries.addAll(teacherByDay.values());
     }
 
-    @PostMapping("/users/create")
+    @PostMapping("/admin/users/create")
     @Transactional
     public String createUserByAdmin(@RequestParam String username,
                                     @RequestParam String password,
@@ -309,7 +386,7 @@ public class AdminController {
 
         if (cleanUsername.isEmpty() || password.isBlank() || cleanFullName.isEmpty() || cleanEmail.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng nhập đầy đủ tên đăng nhập, mật khẩu, họ tên và email.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
@@ -318,7 +395,7 @@ public class AdminController {
         );
         if (existsUsername != null && ((Number) existsUsername).longValue() > 0) {
             redirectAttributes.addFlashAttribute("errorMessage", "Tên đăng nhập '" + cleanUsername + "' đã tồn tại.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
@@ -327,7 +404,7 @@ public class AdminController {
         );
         if (existsEmail != null && ((Number) existsEmail).longValue() > 0) {
             redirectAttributes.addFlashAttribute("errorMessage", "Email '" + cleanEmail + "' đã được sử dụng.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
@@ -335,7 +412,7 @@ public class AdminController {
                 .orElseGet(() -> roleRepository.findByRoleName("STUDENT").orElse(null));
         if (role == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy vai trò " + normalizedRole + " trong cơ sở dữ liệu.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
@@ -369,11 +446,11 @@ public class AdminController {
 
         redirectAttributes.addFlashAttribute("successMessage",
                 "Đã tạo tài khoản '" + cleanUsername + "' với vai trò " + normalizedRole + ".");
-        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
         return safeRedirect;
     }
 
-    @PostMapping("/users/manage")
+    @PostMapping("/admin/users/manage")
     @Transactional
     public String manageUserByAdmin(@RequestParam Long userId,
                                     @RequestParam String roleName,
@@ -389,14 +466,14 @@ public class AdminController {
         );
         if (usernameObj == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy tài khoản với ID " + userId + ".");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
         Role role = roleRepository.findByRoleName(normalizedRole).orElse(null);
         if (role == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Vai trò " + normalizedRole + " không tồn tại.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
             return safeRedirect;
         }
 
@@ -421,124 +498,8 @@ public class AdminController {
 
         redirectAttributes.addFlashAttribute("successMessage",
                 "Đã cập nhật tài khoản '" + usernameObj + "' -> vai trò " + normalizedRole + ", trạng thái: " + statusLabel + ".");
-        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
+        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
         return safeRedirect;
-    }
-
-    @PostMapping("/permissions/update")
-    @Transactional
-    public String updatePermissionsByAdmin(@RequestParam Long userId,
-                                           @RequestParam String roleName,
-                                           @RequestParam(required = false, defaultValue = "") String roleDescription,
-                                           @RequestParam(required = false, defaultValue = "/admin/permissions") String redirectTo,
-                                           RedirectAttributes redirectAttributes) {
-        String safeRedirect = normalizeAdminRedirect(redirectTo);
-        String normalizedRole = roleName != null ? roleName.trim().toUpperCase() : "";
-        if (userId == null || normalizedRole.isEmpty()) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng chọn tài khoản và vai trò cần phân quyền.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
-            return safeRedirect;
-        }
-
-        Object userExists = safeSingleResult(
-                "SELECT username FROM users WHERE id_user = " + userId + " LIMIT 1"
-        );
-        if (userExists == null) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy tài khoản người dùng với ID " + userId + ".");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
-            return safeRedirect;
-        }
-
-        Role role = roleRepository.findByRoleName(normalizedRole).orElse(null);
-        if (role == null) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Vai trò " + normalizedRole + " không tồn tại trong hệ thống.");
-            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
-            return safeRedirect;
-        }
-
-        entityManager.createNativeQuery("DELETE FROM user_roles WHERE users_id_user = :userId")
-                .setParameter("userId", userId)
-                .executeUpdate();
-
-        entityManager.createNativeQuery(
-                        "INSERT IGNORE INTO user_roles (users_id_user, roles_id_roles) VALUES (:userId, :roleId)"
-                )
-                .setParameter("userId", userId)
-                .setParameter("roleId", role.getIdRoles())
-                .executeUpdate();
-
-        if (!roleDescription.isBlank() && columnExistsInCurrentDb("roles", "description")) {
-            entityManager.createNativeQuery("UPDATE roles SET description = :desc WHERE id_roles = :roleId")
-                    .setParameter("desc", roleDescription.trim())
-                    .setParameter("roleId", role.getIdRoles())
-                    .executeUpdate();
-        }
-
-        recordSystemLog("Phân quyền tài khoản " + userExists + " thành vai trò " + normalizedRole);
-
-        redirectAttributes.addFlashAttribute("successMessage",
-                "Đã cập nhật phân quyền cho tài khoản '" + userExists + "' thành " + normalizedRole + ".");
-        redirectAttributes.addFlashAttribute("toastAutoHideSeconds", getConfiguredToastSeconds());
-        return safeRedirect;
-    }
-
-    private void ensureSystemSettingsTable() {
-        if (systemSettingsTableEnsured) {
-            return;
-        }
-        try {
-            entityManager.createNativeQuery(
-                    "CREATE TABLE IF NOT EXISTS system_settings (" +
-                            "setting_key VARCHAR(100) PRIMARY KEY, " +
-                            "setting_value VARCHAR(500) NOT NULL" +
-                            ")"
-            ).executeUpdate();
-            systemSettingsTableEnsured = true;
-        } catch (Exception ignored) {
-        }
-    }
-
-    private void upsertSystemSetting(String key, String value) {
-        try {
-            ensureSystemSettingsTable();
-            entityManager.createNativeQuery(
-                            "INSERT INTO system_settings (setting_key, setting_value) VALUES (:k, :v) " +
-                                    "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
-                    )
-                    .setParameter("k", key)
-                    .setParameter("v", value)
-                    .executeUpdate();
-        } catch (Exception ignored) {
-        }
-    }
-
-    private Map<String, String> loadSystemSettingsMap() {
-        Map<String, String> map = new HashMap<>();
-        if (!columnExistsInCurrentDb("system_settings", "setting_key") || !columnExistsInCurrentDb("system_settings", "setting_value")) {
-            return map;
-        }
-        List<Object[]> rows = safeNativeQueryList("SELECT setting_key, setting_value FROM system_settings");
-        for (Object[] r : rows) {
-            if (r[0] != null) {
-                map.put(r[0].toString(), r[1] != null ? r[1].toString() : "");
-            }
-        }
-        return map;
-    }
-
-    private int getConfiguredToastSeconds() {
-        Map<String, String> map = loadSystemSettingsMap();
-        String raw = map.get("toast_auto_hide_seconds");
-        if (raw != null) {
-            try {
-                int v = Integer.parseInt(raw.trim());
-                if (v >= 2 && v <= 15) {
-                    return v;
-                }
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return 4;
     }
 
     private void ensureSystemLogsTable() {
@@ -633,22 +594,12 @@ public class AdminController {
         }
     }
 
-    private long countActiveExamsFromDb() {
-        Object cntExams = safeSingleResult(
-                "SELECT COUNT(*) FROM exams " +
-                        "WHERE LOWER(COALESCE(status, '')) IN ('active', 'ongoing', 'open', 'running', '1', 'dang dien ra', 'đang diễn ra')"
-        );
-        if (cntExams != null) {
-            return ((Number) cntExams).longValue();
+    private long countActiveUsersFromDb() {
+        Object activeObj = safeSingleResult("SELECT COUNT(*) FROM users WHERE status = 1");
+        if (activeObj != null) {
+            return ((Number) activeObj).longValue();
         }
-
-        Object cntAllExams = safeSingleResult("SELECT COUNT(*) FROM exams");
-        if (cntAllExams != null) {
-            return ((Number) cntAllExams).longValue();
-        }
-
-        Object cntCourses = safeSingleResult("SELECT COUNT(*) FROM courses");
-        return cntCourses != null ? ((Number) cntCourses).longValue() : 0L;
+        return userRepository.count();
     }
 
     private List<AlertItem> loadSystemAlertsFromDb() {
@@ -664,6 +615,36 @@ public class AdminController {
             alerts.add(new AlertItem("danger", "Không có cảnh báo hệ thống mới trong cơ sở dữ liệu"));
         }
         return alerts;
+    }
+
+    private LocalDate toLocalDateSafe(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof LocalDate ld) {
+            return ld;
+        }
+        if (raw instanceof LocalDateTime ldt) {
+            return ldt.toLocalDate();
+        }
+        if (raw instanceof Timestamp ts) {
+            return ts.toLocalDateTime().toLocalDate();
+        }
+        if (raw instanceof java.sql.Date sqlDate) {
+            return sqlDate.toLocalDate();
+        }
+        if (raw instanceof Date d) {
+            return d.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        }
+        String s = raw.toString().trim();
+        if (s.length() >= 10) {
+            s = s.substring(0, 10);
+        }
+        try {
+            return LocalDate.parse(s);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void load7DayRegistrationsFromDb(List<String> labels, List<Long> values) {
@@ -686,11 +667,9 @@ public class AdminController {
             );
 
             for (Object[] r : regRows) {
-                if (r[0] != null && r[1] != null) {
-                    LocalDate day = LocalDate.parse(r[0].toString());
-                    if (countsByDay.containsKey(day)) {
-                        countsByDay.put(day, ((Number) r[1]).longValue());
-                    }
+                LocalDate day = toLocalDateSafe(r[0]);
+                if (day != null && r[1] != null && countsByDay.containsKey(day)) {
+                    countsByDay.put(day, ((Number) r[1]).longValue());
                 }
             }
         }
@@ -698,67 +677,135 @@ public class AdminController {
         values.addAll(countsByDay.values());
     }
 
-    private void load7DayTrafficFromDb(List<String> labels, List<Long> values) {
+    private void load7DayUserTrafficSeriesFromDb(List<String> labels,
+                                                 List<Long> allUsersSeries,
+                                                 List<Long> registeredUsersSeries) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM");
         LocalDate today = LocalDate.now();
-        Map<LocalDate, Long> countsByDay = new LinkedHashMap<>();
+
+        Map<LocalDate, Long> registeredAdminOrStudentByDay = new LinkedHashMap<>();
+        Map<LocalDate, Set<String>> loggedInNonAdminUsersByDay = new LinkedHashMap<>();
+
         for (int i = 6; i >= 0; i--) {
             LocalDate d = today.minusDays(i);
-            countsByDay.put(d, 0L);
             labels.add(d.format(fmt));
+            registeredAdminOrStudentByDay.put(d, 0L);
+            loggedInNonAdminUsersByDay.put(d, new HashSet<>());
         }
 
-        String[] candidateTables = {
-                "student_submissions",
-                "exam_submissions",
-                "exam_attempts",
-                "submissions",
-                "exams"
-        };
-        String[] candidateDateCols = {
-                "submitted_at",
-                "created_at",
-                "start_time",
-                "started_at",
-                "updated_at"
-        };
-
-        String targetTable = null;
-        String targetCol = null;
-
-        for (String tbl : candidateTables) {
-            for (String col : candidateDateCols) {
-                if (columnExistsInCurrentDb(tbl, col)) {
-                    targetTable = tbl;
-                    targetCol = col;
-                    break;
+        Set<String> adminUsernames = new HashSet<>();
+        Set<String> nonAdminUsernames = new HashSet<>();
+        List<Object[]> userRoleRows = safeNativeQueryList(
+                "SELECT LOWER(u.username), UPPER(COALESCE(r.role_name, '')) " +
+                        "FROM users u " +
+                        "LEFT JOIN user_roles ur ON ur.users_id_user = u.id_user " +
+                        "LEFT JOIN roles r ON r.id_roles = ur.roles_id_roles " +
+                        "WHERE u.username IS NOT NULL"
+        );
+        for (Object[] r : userRoleRows) {
+            if (r[0] != null && !r[0].toString().isBlank()) {
+                String uname = r[0].toString().trim().toLowerCase();
+                String role = r.length > 1 && r[1] != null ? r[1].toString().trim().toUpperCase() : "";
+                if ("ADMIN".equals(role)) {
+                    adminUsernames.add(uname);
+                } else {
+                    nonAdminUsernames.add(uname);
                 }
             }
-            if (targetTable != null) {
-                break;
+        }
+
+        if (columnExistsInCurrentDb("users", "created_at")) {
+            List<Object[]> regRows = safeNativeQueryList(
+                    "SELECT DATE(u.created_at), COUNT(DISTINCT u.id_user) " +
+                            "FROM users u " +
+                            "JOIN user_roles ur ON ur.users_id_user = u.id_user " +
+                            "JOIN roles r ON r.id_roles = ur.roles_id_roles " +
+                            "WHERE u.created_at IS NOT NULL " +
+                            "  AND DATE(u.created_at) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) " +
+                            "  AND UPPER(r.role_name) IN ('ADMIN', 'STUDENT') " +
+                            "GROUP BY DATE(u.created_at)"
+            );
+            for (Object[] r : regRows) {
+                LocalDate day = toLocalDateSafe(r[0]);
+                if (day != null && r[1] != null && registeredAdminOrStudentByDay.containsKey(day)) {
+                    registeredAdminOrStudentByDay.put(day, ((Number) r[1]).longValue());
+                }
             }
         }
 
-        if (targetTable != null && targetCol != null) {
-            List<Object[]> examRows = safeNativeQueryList(
-                    "SELECT DATE(" + targetCol + "), COUNT(*) " +
-                            "FROM " + targetTable + " " +
-                            "WHERE " + targetCol + " IS NOT NULL " +
-                            "  AND " + targetCol + " >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) " +
-                            "GROUP BY DATE(" + targetCol + ")"
+        if (columnExistsInCurrentDb("users", "last_login_at")) {
+            List<Object[]> loginColRows = safeNativeQueryList(
+                    "SELECT DATE(u.last_login_at), LOWER(u.username), UPPER(COALESCE(r.role_name, '')) " +
+                            "FROM users u " +
+                            "LEFT JOIN user_roles ur ON ur.users_id_user = u.id_user " +
+                            "LEFT JOIN roles r ON r.id_roles = ur.roles_id_roles " +
+                            "WHERE u.last_login_at IS NOT NULL " +
+                            "  AND DATE(u.last_login_at) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)"
             );
-
-            for (Object[] r : examRows) {
-                if (r[0] != null && r[1] != null) {
-                    LocalDate day = LocalDate.parse(r[0].toString());
-                    if (countsByDay.containsKey(day)) {
-                        countsByDay.put(day, ((Number) r[1]).longValue());
+            for (Object[] r : loginColRows) {
+                LocalDate day = toLocalDateSafe(r[0]);
+                if (day != null && r[1] != null && loggedInNonAdminUsersByDay.containsKey(day)) {
+                    String uname = r[1].toString().trim().toLowerCase();
+                    String role = r.length > 2 && r[2] != null ? r[2].toString().trim().toUpperCase() : "";
+                    if (!"ADMIN".equals(role) && !adminUsernames.contains(uname) && !uname.isBlank()) {
+                        loggedInNonAdminUsersByDay.get(day).add(uname);
                     }
                 }
             }
         }
 
-        values.addAll(countsByDay.values());
+        if (columnExistsInCurrentDb("system_logs", "action") && columnExistsInCurrentDb("system_logs", "created_at")) {
+            List<Object[]> logRows = safeNativeQueryList(
+                    "SELECT DATE(created_at), action " +
+                            "FROM system_logs " +
+                            "WHERE created_at IS NOT NULL " +
+                            "  AND DATE(created_at) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)"
+            );
+            for (Object[] r : logRows) {
+                LocalDate day = toLocalDateSafe(r[0]);
+                if (day != null && r.length > 1 && r[1] != null && loggedInNonAdminUsersByDay.containsKey(day)) {
+                    String actionLower = r[1].toString().toLowerCase();
+                    boolean isLoginAction = actionLower.contains("đăng nhập") || actionLower.contains("login");
+                    if (!isLoginAction) {
+                        continue;
+                    }
+                    for (String uname : nonAdminUsernames) {
+                        if (!adminUsernames.contains(uname) && matchesUsernameInAction(actionLower, uname)) {
+                            loggedInNonAdminUsersByDay.get(day).add(uname);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (LocalDate d : registeredAdminOrStudentByDay.keySet()) {
+            long regCount = registeredAdminOrStudentByDay.get(d);
+            long loginNonAdminCount = loggedInNonAdminUsersByDay.get(d).size();
+
+            registeredUsersSeries.add(regCount);
+            allUsersSeries.add(loginNonAdminCount);
+        }
+    }
+
+    private boolean matchesUsernameInAction(String actionLower, String usernameLower) {
+        if (actionLower == null || usernameLower == null || usernameLower.isBlank()) {
+            return false;
+        }
+        int idx = actionLower.indexOf(usernameLower);
+        while (idx >= 0) {
+            boolean leftOk = (idx == 0) || !isWordChar(actionLower.charAt(idx - 1));
+            int endIdx = idx + usernameLower.length();
+            boolean rightOk = (endIdx >= actionLower.length()) || !isWordChar(actionLower.charAt(endIdx));
+            if (leftOk && rightOk) {
+                return true;
+            }
+            idx = actionLower.indexOf(usernameLower, idx + 1);
+        }
+        return false;
+    }
+
+    private boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
     }
 
     private boolean columnExistsInCurrentDb(String tableName, String columnName) {
