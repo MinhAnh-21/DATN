@@ -52,10 +52,18 @@ public class AuthService {
         String cleanEmail = (email != null && !email.isBlank()) ? email.trim().toLowerCase() : null;
 
         if (userRepository.existsByUsername(cleanUsername)) {
-            throw new IllegalArgumentException("Tên đăng nhập đã tồn tại!");
+            throw new IllegalArgumentException("Tên đăng nhập đã tồn tại trong hệ thống!");
         }
-        if (cleanEmail != null && (userRepository.existsByEmail(cleanEmail) || userRepository.existsByEmail(email.trim()))) {
+        if (cleanEmail == null || !cleanEmail.matches("^[A-Za-z0-9._%+-]+@gmail\\.com$")) {
+            throw new IllegalArgumentException("Email phải có định dạng @gmail.com!");
+        }
+        if (userRepository.existsByEmail(cleanEmail) || (email != null && userRepository.existsByEmail(email.trim()))) {
             throw new IllegalArgumentException("Email đã được sử dụng!");
+        }
+        if (rawPassword.length() < 6
+                || !rawPassword.matches(".*[A-Z].*")
+                || !rawPassword.matches(".*[^A-Za-z0-9].*")) {
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự, gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt!");
         }
 
         String targetRoleName = DEFAULT_ROLE;

@@ -52,6 +52,27 @@
             font-weight: 700;
             color: #111827;
         }
+
+        .alert-banner {
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            text-align: left;
+            margin-bottom: 14px;
+            line-height: 1.4;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .alert-banner.is-hiding {
+            opacity: 0;
+            transform: translateY(-4px);
+        }
+        .alert-success {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
         .form-group {
             margin-bottom: 14px;
             text-align: left;
@@ -71,7 +92,10 @@
             border: 1px solid #d1d5db;
             border-radius: 8px;
             outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+        }
+        .form-control.no-icon {
+            padding-right: 14px;
         }
         .form-control::placeholder {
             color: #9ca3af;
@@ -80,6 +104,43 @@
             border-color: #3b82f6;
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
         }
+
+        .form-control.input-error {
+            border-color: #ef4444;
+            background: #fff5f5;
+        }
+        .form-control.input-error:focus {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
+        }
+        .field-error-msg {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #dc2626;
+            line-height: 1.35;
+        }
+        .field-error-msg.visible {
+            display: flex;
+        }
+        .field-error-icon {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.4px solid #dc2626;
+            color: #dc2626;
+            font-size: 10px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
         .toggle-password {
             position: absolute;
             right: 12px;
@@ -148,15 +209,24 @@
 
     <h1 class="page-heading">Đăng nhập</h1>
 
-    <form th:action="@{/login}" method="post">
+    <div id="successAlert" th:if="${successMsg != null}" class="alert-banner alert-success" role="status">
+        <span th:text="${successMsg}">Thành công</span>
+    </div>
+
+    <form id="loginForm" th:action="@{/login}" method="post" novalidate>
         <div class="form-group">
             <input type="text"
                    id="username"
                    name="username"
-                   class="form-control"
+                   th:value="${lastUsername != null ? lastUsername : ''}"
+                   th:classappend="${errorMsg != null} ? 'input-error'"
+                   class="form-control no-icon"
                    placeholder="Tên đăng nhập"
-                   required
                    autofocus>
+            <div id="usernameError" class="field-error-msg" role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text">Vui lòng nhập tên đăng nhập</span>
+            </div>
         </div>
 
         <div class="form-group">
@@ -164,9 +234,9 @@
                 <input type="password"
                        id="password"
                        name="password"
+                       th:classappend="${errorMsg != null} ? 'input-error'"
                        class="form-control"
-                       placeholder="Mật khẩu"
-                       required>
+                       placeholder="Mật khẩu">
                 <button type="button"
                         class="toggle-password"
                         id="togglePasswordBtn"
@@ -178,6 +248,13 @@
                         <line x1="1" y1="1" x2="23" y2="23"/>
                     </svg>
                 </button>
+            </div>
+            <div id="passwordError"
+                 class="field-error-msg"
+                 th:classappend="${errorMsg != null} ? 'visible'"
+                 role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text" th:text="${errorMsg != null ? errorMsg : 'Vui lòng nhập mật khẩu'}">Vui lòng nhập mật khẩu</span>
             </div>
         </div>
 
@@ -196,7 +273,27 @@
 
 <script>
     (function () {
+        const successAlert = document.getElementById("successAlert");
+        if (successAlert) {
+            if (window.history && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("registered");
+                url.searchParams.delete("resetSuccess");
+                window.history.replaceState({}, document.title, url.pathname + url.search);
+            }
+            setTimeout(() => {
+                successAlert.classList.add("is-hiding");
+                setTimeout(() => {
+                    successAlert.style.display = "none";
+                }, 350);
+            }, 2000);
+        }
+
+        const loginForm = document.getElementById("loginForm");
+        const usernameInput = document.getElementById("username");
         const pwdInput = document.getElementById("password");
+        const usernameError = document.getElementById("usernameError");
+        const passwordError = document.getElementById("passwordError");
         const toggleBtn = document.getElementById("togglePasswordBtn");
         const eyeIcon = document.getElementById("eyeIcon");
 
@@ -208,11 +305,64 @@
             '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>' +
             '<circle cx="12" cy="12" r="3"/>';
 
+        function setFieldError(inputEl, errorEl, message) {
+            if (inputEl) inputEl.classList.add("input-error");
+            if (errorEl) {
+                const textEl = errorEl.querySelector(".field-error-text");
+                if (textEl) textEl.textContent = message;
+                errorEl.classList.add("visible");
+            }
+        }
+
+        function clearFieldError(inputEl, errorEl) {
+            if (inputEl) inputEl.classList.remove("input-error");
+            if (errorEl) errorEl.classList.remove("visible");
+        }
+
         toggleBtn.addEventListener("click", function () {
             const isHidden = pwdInput.type === "password";
             pwdInput.type = isHidden ? "text" : "password";
             eyeIcon.innerHTML = isHidden ? eyeOpenSvg : eyeSlashSvg;
         });
+
+        if (usernameInput) {
+            usernameInput.addEventListener("input", function () {
+                clearFieldError(usernameInput, usernameError);
+            });
+            usernameInput.addEventListener("blur", function () {
+                if (!usernameInput.value.trim()) {
+                    setFieldError(usernameInput, usernameError, "Vui lòng nhập tên đăng nhập");
+                }
+            });
+        }
+
+        if (pwdInput) {
+            pwdInput.addEventListener("input", function () {
+                clearFieldError(pwdInput, passwordError);
+            });
+            pwdInput.addEventListener("blur", function () {
+                if (!pwdInput.value) {
+                    setFieldError(pwdInput, passwordError, "Vui lòng nhập mật khẩu");
+                }
+            });
+        }
+
+        if (loginForm) {
+            loginForm.addEventListener("submit", function (e) {
+                let valid = true;
+                if (!usernameInput.value.trim()) {
+                    setFieldError(usernameInput, usernameError, "Vui lòng nhập tên đăng nhập");
+                    valid = false;
+                }
+                if (!pwdInput.value) {
+                    setFieldError(pwdInput, passwordError, "Vui lòng nhập mật khẩu");
+                    valid = false;
+                }
+                if (!valid) {
+                    e.preventDefault();
+                }
+            });
+        }
     })();
 </script>
 </body>

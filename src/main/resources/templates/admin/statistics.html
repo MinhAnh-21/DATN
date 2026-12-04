@@ -11,8 +11,8 @@
             font-family: "Segoe UI", Roboto, Arial, sans-serif;
             background: #eef2f7;
             color: #1e293b;
-            min-height: 100vh;
-            overflow-x: hidden;
+            height: 100vh;
+            overflow: hidden;
             display: flex;
         }
 
@@ -91,7 +91,8 @@
             display: flex;
             flex-direction: column;
             min-width: 0;
-            min-height: 100vh;
+            height: 100vh;
+            overflow: hidden;
         }
 
         /* Topbar xanh dương */
@@ -349,14 +350,16 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            padding: 12px 18px 18px;
-            gap: 12px;
+            padding: 12px 18px 14px;
+            gap: 10px;
+            overflow: hidden;
         }
         .content-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-shrink: 0;
         }
         .page-title {
             font-size: 19px;
@@ -369,6 +372,7 @@
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 12px;
+            flex-shrink: 0;
         }
         .kpi-card {
             background: #ffffff;
@@ -435,7 +439,7 @@
          */
         .charts-split-grid {
             flex: 1;
-            min-height: 390px;
+            min-height: 0;
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
             gap: 12px;
@@ -447,7 +451,7 @@
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 14px 16px;
+            padding: 12px 16px;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
             display: flex;
             flex-direction: column;
@@ -460,7 +464,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             flex-shrink: 0;
             min-width: 0;
         }
@@ -482,7 +486,7 @@
         /* Biểu đồ tròn trên, chú thích 4 màu xếp theo hàng dọc 4 hàng bên dưới */
         .pie-body {
             flex: 1;
-            min-height: 290px;
+            min-height: 0;
             position: relative;
             display: flex;
             flex-direction: column;
@@ -556,7 +560,7 @@
 
         .line-body {
             flex: 1;
-            min-height: 290px;
+            min-height: 0;
             width: 100%;
             min-width: 0;
             position: relative;
@@ -605,7 +609,7 @@
             flex-shrink: 0;
         }
 
-        /* Bảng danh sách người dùng: ẩn mặc định, khi hiện chiếm toàn vùng 2 biểu đồ */
+        /* Bảng danh sách người dùng: ẩn mặc định, khi hiện chiếm gọn phần còn lại của màn hình */
         .users-section {
             display: none;
         }
@@ -615,6 +619,12 @@
         body.users-panel-open .users-section {
             display: flex;
             flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        body.users-panel-open .users-section > .card {
+            flex: 1;
+            min-height: 0;
         }
         .close-list-btn {
             border: 1px solid #cbd5e1;
@@ -631,9 +641,11 @@
             color: #0f172a;
         }
 
-        /* Tối đa 10 hàng hiển thị trên màn hình (thead ~38px + 10 dòng * ~37px) */
+        /* Tối đa 10 hàng hiển thị trên khung nhìn + cuộn dọc ngay trong bảng */
         .table-wrap {
-            max-height: 412px;
+            flex: 1;
+            max-height: 378px;
+            min-height: 0;
             overflow-y: auto;
             overflow-x: auto;
             border: 1px solid #e2e8f0;
@@ -646,7 +658,8 @@
         }
         .data-table th,
         .data-table td {
-            padding: 8px 12px;
+            padding: 6px 12px;
+            line-height: 1.35;
             border-bottom: 1px solid #e2e8f0;
             text-align: left;
             color: #334155;
@@ -684,18 +697,14 @@
 
         /* Chân bảng chứa nút Xuất Excel */
         .table-footer {
-            margin-top: 10px;
-            padding-top: 10px;
+            margin-top: 8px;
+            padding-top: 8px;
             border-top: 1px solid #f1f5f9;
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-end;
             gap: 12px;
-            flex-wrap: wrap;
-        }
-        .table-footer-hint {
-            font-size: 12px;
-            color: #64748b;
+            flex-shrink: 0;
         }
         .export-excel-btn {
             display: inline-flex;
@@ -723,11 +732,16 @@
         }
 
         @media (max-width: 1100px) {
+            body { height: auto; min-height: 100vh; overflow: auto; }
+            .main-wrapper { height: auto; min-height: 100vh; overflow: visible; }
+            .content { overflow: visible; }
             .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .charts-split-grid { grid-template-columns: minmax(0, 1fr); }
         }
         @media (max-width: 768px) {
-            body { flex-direction: column; }
+            body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
+            .main-wrapper { height: auto; min-height: 100vh; overflow: visible; }
+            .content { overflow: visible; }
             .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
             .kpi-grid { grid-template-columns: 1fr; }
         }
@@ -803,7 +817,7 @@
                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</div>
                     </div>
 
-                    <a th:href="@{/profile}" class="profile-menu-item" role="menuitem">
+                    <a th:href="@{/admin/profile}" class="profile-menu-item" role="menuitem">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                         </svg>
@@ -937,7 +951,7 @@
             </div>
         </section>
 
-        <!-- Bảng danh sách người dùng: tối đa 10 dòng hiển thị + cuộn dọc + xuất Excel -->
+        <!-- Bảng danh sách người dùng: tối đa 10 dòng hiển thị + cuộn dọc ngay trong bảng + xuất Excel -->
         <section class="users-section" id="usersListSection">
             <div class="card">
                 <div class="card-header-flex">
@@ -970,7 +984,7 @@
                                 <td class="col-name" th:text="${u.fullName}">-</td>
                                 <td class="col-email" th:text="${u.email}">-</td>
                                 <td class="col-phone"
-                                    th:text="${u.phone != null && !#strings.isEmpty(u.phone) ? u.phone : (u.phoneNumber != null && !#strings.isEmpty(u.phoneNumber) ? u.phoneNumber : '-')}">-</td>
+                                    th:text="${u.phone != null && !#strings.isEmpty(#strings.trim(u.phone)) ? #strings.trim(u.phone) : '-'}">-</td>
                                 <td class="col-role"><span class="role-pill" th:text="${u.currentRole}">-</span></td>
                             </tr>
                         </th:block>
@@ -982,7 +996,6 @@
                 </div>
 
                 <div class="table-footer">
-                    <span class="table-footer-hint" id="tableScrollHint">Hiển thị tối đa 10 dòng/khung nhìn — cuộn dọc để xem thêm.</span>
                     <button type="button" class="export-excel-btn" id="exportExcelBtn">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16h-2v-3h-3v-2h3v-3h2v3h3v2h-3v3zm-3-9V3.5L18.5 9H13z"/>
@@ -1602,7 +1615,7 @@
             });
         }
 
-        /* Xuất file Excel cho từng bảng/nhóm đang chọn */
+        /* Xuất file Excel cho từng bảng/nhóm đang chọn (kèm tên bảng ở dòng 1) */
         function collectCurrentTableRows() {
             const includeRole = activeRoleFilter === "ALL";
             const headers = includeRole
@@ -1642,9 +1655,24 @@
                 String(now.getMonth() + 1).padStart(2, "0") +
                 String(now.getDate()).padStart(2, "0");
             const fileName = activeFilePrefix + "-" + stamp + ".xlsx";
+            const sheetTitle = activeListTitle || "Danh sách người dùng";
 
             if (typeof XLSX !== "undefined") {
-                const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+                const aoa = [
+                    [sheetTitle],
+                    headers,
+                    ...rows.map(r => headers.map(h => r[h] ?? ""))
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws["!merges"] = [
+                    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, headers.length - 1) } }
+                ];
+                if (ws["A1"]) {
+                    ws["A1"].s = {
+                        font: { bold: true, sz: 14 },
+                        alignment: { horizontal: "center", vertical: "center" }
+                    };
+                }
                 ws["!cols"] = headers.map(h => {
                     if (h === "STT" || h === "ID") return { wch: 8 };
                     if (h === "Email") return { wch: 28 };
@@ -1658,13 +1686,14 @@
                 return;
             }
 
-            /* Dự phòng xuất Excel (.xls) nếu không tải được CDN */
             const escapeHtml = (v) => String(v ?? "")
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;");
 
-            let htmlTable = "<table border='1'><thead><tr>";
+            let htmlTable = "<table border='1'><thead>";
+            htmlTable += "<tr><th colspan='" + headers.length + "' style='font-size:14pt;text-align:center;'>" + escapeHtml(sheetTitle) + "</th></tr>";
+            htmlTable += "<tr>";
             headers.forEach(h => { htmlTable += "<th>" + escapeHtml(h) + "</th>"; });
             htmlTable += "</tr></thead><tbody>";
             rows.forEach(r => {

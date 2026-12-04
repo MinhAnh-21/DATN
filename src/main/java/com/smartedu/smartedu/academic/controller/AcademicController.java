@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +18,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 @Controller
 @RequestMapping("/academic")
 public class AcademicController {
+
+    private static final int DEFAULT_TOAST_SECONDS = 4;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -43,6 +47,9 @@ public class AcademicController {
     }
 
     public record CourseOption(Long id, String label) {
+    }
+
+    public record NotificationItem(Long id, String title, String time, boolean unread) {
     }
 
     @GetMapping({"", "/"})
@@ -75,6 +82,12 @@ public class AcademicController {
         return "academic/dashboard";
     }
 
+    @GetMapping("/profile")
+    public String academicProfilePage(Authentication authentication, Model model) {
+        populateCommonModel(authentication, model, "profile");
+        return "academic/profile";
+    }
+
     @GetMapping("/subjects")
     public String subjectsPage(Authentication authentication, Model model) {
         populateCommonModel(authentication, model, "subjects");
@@ -105,9 +118,174 @@ public class AcademicController {
         return "academic/assignments";
     }
 
+    private String resolvePrimaryRole(Authentication authentication) {
+        if (authentication != null && authentication.getAuthorities() != null) {
+            for (GrantedAuthority auth : authentication.getAuthorities()) {
+                String r = auth.getAuthority().replace("ROLE_", "").trim().toUpperCase();
+                if (!r.isEmpty()) {
+                    return r;
+                }
+            }
+        }
+        return "ACADEMIC_STAFF";
+    }
+
+    private String resolveRoleLabel(String roleCode) {
+        return switch (roleCode.toUpperCase()) {
+            case "ADMIN" -> "Quản trị viên";
+            case "ACADEMIC_STAFF", "ACADEMIC" -> "Cán bộ đào tạo";
+            case "TEACHER" -> "Giáo viên";
+            case "STUDENT" -> "Học viên";
+            default -> roleCode;
+        };
+    }
+
+    private void populateCurrentUserProfileModel(Authentication authentication, Model model) {
+        String username = (authentication != null && authentication.getName() != null && !authentication.getName().isBlank())
+                ? authentication.getName().trim()
+                : "academic";
+        String roleCode = resolvePrimaryRole(authentication);
+        String roleLabel = resolveRoleLabel(roleCode);
+
+        Long userId = null;
+        String fullName = username;
+        String email = "";
+        String phone = "";
+        String gender = "Nam";
+        String avatar = "";
+
+        if (tableExists("users") && columnExistsInCurrentDb("users", "username")) {
+            String idCol = firstExistingColumn("users", "id_user", "id");
+            String nameCol = firstExistingColumn("users", "full_name");
+            String emailCol = firstExistingColumn("users", "email");
+            String phoneCol = firstExistingColumn("users", "phone");
+            String genderCol = firstExistingColumn("users", "gender");
+            String avatarCol = firstExistingColumn("users", "avatar");
+
+            String selectSql = "SELECT " +
+                    (idCol != null ? idCol : "NULL") + ", " +
+                    (nameCol != null ? "COALESCE(" + nameCol + ", username)" : "username") + ", " +
+                    (emailCol != null ? "COALESCE(" + emailCol + ", '')" : "''") + ", " +
+                    (phoneCol != null ? "COALESCE(" + phoneCol + ", '')" : "''") + ", " +
+                    (genderCol != null ? "COALESCE(" + genderCol + ", 'Nam')" : "'Nam'") + ", " +
+                    (avatarCol != null ? "COALESCE(" + avatarCol + ", '')" : "''") +
+                    " FROM users WHERE username = '" + username.replace("'", "''") + "' LIMIT 1";
+
+            List<Object[]> rows = safeNativeQueryList(selectSql);
+            if (!rows.isEmpty()) {
+                Object[] r = rows.get(0);
+                if (r[0] != null) userId = ((Number) r[0]).longValue();
+                if (r.length > 1 && r[1] != null && !r[1].toString().isBlank()) fullName = r[1].toString();
+                if (r.length > 2 && r[2] != null) email = r[2].toString();
+                if (r.length > 3 && r[3] != null) phone = r[3].toString();
+                if (r.length > 4 && r[4] != null && !r[4].toString().isBlank()) gender = r[4].toString();
+                if (r.length > 5 && r[5] != null) avatar = r[5].toString();
+            }
+        }
+
+        String avatarInitial = !fullName.isBlank()
+                ? fullName.trim().substring(0, 1).toUpperCase()
+                : username.substring(0, 1).toUpperCase();
+
+        model.addAttribute("currentUserId", userId);
+        model.addAttribute("currentUser", username);
+        model.addAttribute("currentUserFullName", fullName);
+        model.addAttribute("currentUserRole", roleCode);
+        model.addAttribute("currentUserRoleLabel", roleLabel);
+        model.addAttribute("currentUserEmail", email);
+        model.addAttribute("currentUserPhone", phone);
+        model.addAttribute("currentUserGender", gender);
+        model.addAttribute("currentUserAvatar", avatar);
+        model.addAttribute("currentUserAvatarInitial", avatarInitial);
+    }
+
+    private void populateNotificationsModel(Model model) {
+        List<NotificationItem> notifications = new ArrayList<>();
+        long unreadCount = 0L;
+
+        String notifTable = firstExistingTable("notifications", "notification");
+        if (notifTable != null) {
+            String idCol = firstExistingColumn(notifTable, "id_notification", "notification_id", "id");
+            String titleCol = firstExistingColumn(notifTable, "title", "message", "content", "description");
+            String timeCol = firstExistingColumn(notifTable, "created_at", "updated_at", "time");
+            String readCol = firstExistingColumn(notifTable, "is_read", "read_status", "seen");
+
+            if (titleCol != null) {
+                DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM HH:mm");
+                String orderBy = idCol != null ? " ORDER BY " + idCol + " DESC" : "";
+                String sql = "SELECT " +
+                        (idCol != null ? idCol : "0") + ", " +
+                        titleCol + ", " +
+                        (timeCol != null ? timeCol : "NULL") + ", " +
+                        (readCol != null ? readCol : "0") +
+                        " FROM " + notifTable + orderBy + " LIMIT 8";
+
+                List<Object[]> rows = safeNativeQueryList(sql);
+                long idx = 1L;
+                for (Object[] r : rows) {
+                    long idVal = r[0] instanceof Number num ? num.longValue() : idx++;
+                    String title = r.length > 1 && r[1] != null ? r[1].toString() : "Thông báo hệ thống";
+                    String timeStr = formatShortTime(r.length > 2 ? r[2] : null, fmt);
+                    boolean isRead = false;
+                    if (r.length > 3 && r[3] != null) {
+                        String rawRead = r[3].toString().trim().toLowerCase();
+                        isRead = "1".equals(rawRead) || "true".equals(rawRead) || "read".equals(rawRead);
+                    }
+                    if (!isRead) {
+                        unreadCount++;
+                    }
+                    notifications.add(new NotificationItem(idVal, title, timeStr, !isRead));
+                }
+            }
+        }
+
+        if (notifications.isEmpty()) {
+            notifications.add(new NotificationItem(1L, "Chưa có thông báo mới cho bộ phận đào tạo.", "Hôm nay", false));
+        }
+
+        model.addAttribute("headerNotifications", notifications);
+        model.addAttribute("unreadNotificationsCount", unreadCount);
+    }
+
+    private String formatShortTime(Object raw, DateTimeFormatter fmt) {
+        if (raw == null) {
+            return "Vừa xong";
+        }
+        if (raw instanceof Timestamp ts) {
+            return ts.toLocalDateTime().format(fmt);
+        }
+        if (raw instanceof LocalDateTime ldt) {
+            return ldt.format(fmt);
+        }
+        return raw.toString();
+    }
+
+    private String firstExistingTable(String... candidates) {
+        for (String tbl : candidates) {
+            if (tableExists(tbl)) {
+                return tbl;
+            }
+        }
+        return null;
+    }
+
+    private boolean columnExistsInCurrentDb(String tableName, String columnName) {
+        Object cnt = safeSingleResult(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS " +
+                        "WHERE TABLE_SCHEMA = DATABASE() " +
+                        "  AND TABLE_NAME = '" + tableName.replace("'", "''") + "' " +
+                        "  AND COLUMN_NAME = '" + columnName.replace("'", "''") + "'"
+        );
+        return cnt != null && ((Number) cnt).longValue() > 0;
+    }
+
     private void populateCommonModel(Authentication authentication, Model model, String activeMenu) {
-        model.addAttribute("currentUser", authentication != null ? authentication.getName() : "academic");
+        populateCurrentUserProfileModel(authentication, model);
+        populateNotificationsModel(model);
         model.addAttribute("activeMenu", activeMenu);
+        if (!model.containsAttribute("toastAutoHideSeconds")) {
+            model.addAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+        }
 
         long staffCount = countByRole("ACADEMIC_STAFF");
         long teacherCount = countByRole("TEACHER");

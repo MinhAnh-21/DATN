@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trang chủ Quản trị - SmartEdu</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -845,7 +846,7 @@
                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Quản trị viên'}">Quản trị viên</div>
                     </div>
 
-                    <a th:href="@{/profile}" class="profile-menu-item" role="menuitem">
+                    <a th:href="@{/admin/profile}" class="profile-menu-item" role="menuitem">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                         </svg>
@@ -979,7 +980,7 @@
                 <div class="card-title">Thao tác nhanh</div>
                 <div class="quick-actions">
                     <button type="button" id="openCreateUserModalBtn" class="btn-action">Tạo tài khoản mới</button>
-                    <a th:href="@{/admin/statistics}" class="btn-action">Xuất báo cáo hệ thống</a>
+                    <button type="button" id="exportAllSystemReportsBtn" class="btn-action">Xuất toàn bộ báo cáo hệ thống</button>
                 </div>
             </div>
         </section>
@@ -1113,6 +1114,141 @@
                 }, 400);
             }, toastSeconds * 1000);
         });
+
+        /* Xuất 4 file Excel tương ứng với 4 KPI bên Thống kê */
+        const allUsersData = /*[[${userRoleOptions != null ? userRoleOptions : {}}]]*/ [];
+        const exportAllBtn = document.getElementById("exportAllSystemReportsBtn");
+
+        const kpiExportConfigs = [
+            {
+                roleFilter: "ALL",
+                sheetTitle: "Danh sách người dùng",
+                filePrefix: "tong-nguoi-dung",
+                includeRole: true
+            },
+            {
+                roleFilter: "TEACHER",
+                sheetTitle: "Danh sách giáo viên",
+                filePrefix: "danh-sach-giao-vien",
+                includeRole: false
+            },
+            {
+                roleFilter: "ACADEMIC_STAFF",
+                sheetTitle: "Danh sách cán bộ đào tạo",
+                filePrefix: "danh-sach-can-bo-dao-tao",
+                includeRole: false
+            },
+            {
+                roleFilter: "STUDENT",
+                sheetTitle: "Danh sách học viên",
+                filePrefix: "danh-sach-hoc-vien",
+                includeRole: false
+            }
+        ];
+
+        function buildSingleKpiExcel(cfg, stamp) {
+            const list = Array.isArray(allUsersData) ? allUsersData : [];
+            const filtered = list.filter(u => {
+                if (cfg.roleFilter === "ALL") return true;
+                const r = String(u && u.currentRole ? u.currentRole : "").trim().toUpperCase();
+                return r === cfg.roleFilter;
+            });
+
+            const headers = cfg.includeRole
+                ? ["STT", "ID", "Họ và tên", "Email", "Số điện thoại", "Vai trò"]
+                : ["STT", "ID", "Họ và tên", "Email", "Số điện thoại"];
+
+            const rows = filtered.map((u, idx) => {
+                const phoneRaw = u && u.phone != null ? String(u.phone).trim() : "";
+                const item = {
+                    "STT": idx + 1,
+                    "ID": u && u.id != null ? String(u.id) : "",
+                    "Họ và tên": u && u.fullName != null ? String(u.fullName) : "-",
+                    "Email": u && u.email != null ? String(u.email) : "-",
+                    "Số điện thoại": phoneRaw !== "" ? phoneRaw : "-"
+                };
+                if (cfg.includeRole) {
+                    item["Vai trò"] = u && u.currentRole != null ? String(u.currentRole) : "-";
+                }
+                return item;
+            });
+
+            const fileName = cfg.filePrefix + "-" + stamp + ".xlsx";
+
+            if (typeof XLSX !== "undefined") {
+                const aoa = [
+                    [cfg.sheetTitle],
+                    headers,
+                    ...rows.map(r => headers.map(h => r[h] ?? ""))
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws["!merges"] = [
+                    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, headers.length - 1) } }
+                ];
+                if (ws["A1"]) {
+                    ws["A1"].s = {
+                        font: { bold: true, sz: 14 },
+                        alignment: { horizontal: "center", vertical: "center" }
+                    };
+                }
+                ws["!cols"] = headers.map(h => {
+                    if (h === "STT" || h === "ID") return { wch: 8 };
+                    if (h === "Email") return { wch: 28 };
+                    if (h === "Họ và tên") return { wch: 24 };
+                    if (h === "Số điện thoại") return { wch: 18 };
+                    return { wch: 20 };
+                });
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "ThongKe");
+                XLSX.writeFile(wb, fileName);
+                return;
+            }
+
+            const escapeHtml = (v) => String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            let htmlTable = "<table border='1'><thead>";
+            htmlTable += "<tr><th colspan='" + headers.length + "' style='font-size:14pt;text-align:center;'>" + escapeHtml(cfg.sheetTitle) + "</th></tr>";
+            htmlTable += "<tr>";
+            headers.forEach(h => { htmlTable += "<th>" + escapeHtml(h) + "</th>"; });
+            htmlTable += "</tr></thead><tbody>";
+            rows.forEach(r => {
+                htmlTable += "<tr>";
+                headers.forEach(h => { htmlTable += "<td>" + escapeHtml(r[h]) + "</td>"; });
+                htmlTable += "</tr>";
+            });
+            htmlTable += "</tbody></table>";
+
+            const blob = new Blob(
+                ["\ufeff<html><head><meta charset='UTF-8'></head><body>" + htmlTable + "</body></html>"],
+                { type: "application/vnd.ms-excel;charset=utf-8;" }
+            );
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = cfg.filePrefix + "-" + stamp + ".xls";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        if (exportAllBtn) {
+            exportAllBtn.addEventListener("click", () => {
+                const now = new Date();
+                const stamp = now.getFullYear() +
+                    String(now.getMonth() + 1).padStart(2, "0") +
+                    String(now.getDate()).padStart(2, "0");
+
+                kpiExportConfigs.forEach((cfg, index) => {
+                    setTimeout(() => {
+                        buildSingleKpiExcel(cfg, stamp);
+                    }, index * 220);
+                });
+            });
+        }
 
         /* Đồng bộ Avatar + Tên + Vai trò */
         const usernameKey = /*[[${currentUser != null ? currentUser : 'admin'}]]*/ "admin";

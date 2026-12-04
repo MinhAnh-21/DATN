@@ -38,9 +38,6 @@ public class AuthController {
         if (error != null) {
             model.addAttribute("errorMsg", "Sai tên đăng nhập hoặc mật khẩu!");
         }
-        if (logout != null) {
-            model.addAttribute("logoutMsg", "Bạn đã đăng xuất khỏi hệ thống.");
-        }
         if (registered != null) {
             model.addAttribute("successMsg", "Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
         }
@@ -68,7 +65,16 @@ public class AuthController {
             authService.register(username, password, fullName, email, phone, gender, roleType);
             return "redirect:/login?registered";
         } catch (IllegalArgumentException ex) {
-            model.addAttribute("errorMsg", ex.getMessage());
+            String msg = ex.getMessage();
+            if (msg != null && msg.toLowerCase().contains("email")) {
+                model.addAttribute("emailError", msg);
+            } else if (msg != null && (msg.toLowerCase().contains("tên đăng nhập") || msg.toLowerCase().contains("username"))) {
+                model.addAttribute("usernameError", msg);
+            } else if (msg != null && (msg.toLowerCase().contains("mật khẩu") || msg.toLowerCase().contains("password"))) {
+                model.addAttribute("passwordError", msg);
+            } else {
+                model.addAttribute("errorMsg", msg);
+            }
             model.addAttribute("username", username);
             model.addAttribute("fullName", fullName);
             model.addAttribute("email", email);

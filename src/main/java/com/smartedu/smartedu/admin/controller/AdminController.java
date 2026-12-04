@@ -6,14 +6,17 @@ import com.smartedu.smartedu.auth.repository.RoleRepository;
 import com.smartedu.smartedu.auth.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -46,6 +49,7 @@ public class AdminController {
     private EntityManager entityManager;
 
     private volatile boolean systemLogsTableEnsured = false;
+    private volatile boolean avatarColumnEnsured = false;
 
     public AdminController(UserRepository userRepository,
                            RoleRepository roleRepository,
@@ -61,7 +65,13 @@ public class AdminController {
     public record ActivityItem(String timestamp, String action) {
     }
 
-    public record UserRoleOption(Long id, String username, String fullName, String email, String currentRole, int status) {
+    public record UserRoleOption(Long id,
+                                 String username,
+                                 String fullName,
+                                 String email,
+                                 String phone,
+                                 String currentRole,
+                                 int status) {
     }
 
     private String resolvePrimaryRole(Authentication authentication) {
@@ -95,6 +105,16 @@ public class AdminController {
         };
     }
 
+    private String resolveProfileUrlByRole(String roleCode) {
+        return switch (roleCode.toUpperCase()) {
+            case "ADMIN" -> "/admin/profile";
+            case "ACADEMIC_STAFF", "ACADEMIC" -> "/academic/profile";
+            case "TEACHER" -> "/teacher/profile";
+            case "STUDENT" -> "/student/profile";
+            default -> "/admin/profile";
+        };
+    }
+
     private void populateCurrentUserProfileModel(Authentication authentication, Model model) {
         String username = (authentication != null && authentication.getName() != null)
                 ? authentication.getName()
@@ -103,6 +123,7 @@ public class AdminController {
         String roleLabel = resolveRoleLabel(roleCode);
         String homeUrl = resolveHomeUrlByRole(roleCode);
 
+        Long userId = null;
         String fullName = username;
         String email = "";
         String phone = "";
@@ -110,19 +131,21 @@ public class AdminController {
         String avatar = "";
 
         List<Object[]> rows = safeNativeQueryList(
-                "SELECT COALESCE(full_name, username), COALESCE(email, ''), COALESCE(phone, ''), " +
+                "SELECT id_user, COALESCE(full_name, username), COALESCE(email, ''), COALESCE(phone, ''), " +
                         "COALESCE(gender, 'Nam'), COALESCE(avatar, '') " +
                         "FROM users WHERE username = '" + username.replace("'", "''") + "' LIMIT 1"
         );
         if (!rows.isEmpty()) {
             Object[] r = rows.get(0);
-            if (r[0] != null && !r[0].toString().isBlank()) fullName = r[0].toString();
-            if (r.length > 1 && r[1] != null) email = r[1].toString();
-            if (r.length > 2 && r[2] != null) phone = r[2].toString();
-            if (r.length > 3 && r[3] != null && !r[3].toString().isBlank()) gender = r[3].toString();
-            if (r.length > 4 && r[4] != null) avatar = r[4].toString();
+            if (r[0] != null) userId = ((Number) r[0]).longValue();
+            if (r.length > 1 && r[1] != null && !r[1].toString().isBlank()) fullName = r[1].toString();
+            if (r.length > 2 && r[2] != null) email = r[2].toString();
+            if (r.length > 3 && r[3] != null) phone = r[3].toString();
+            if (r.length > 4 && r[4] != null && !r[4].toString().isBlank()) gender = r[4].toString();
+            if (r.length > 5 && r[5] != null) avatar = r[5].toString();
         }
 
+        model.addAttribute("currentUserId", userId);
         model.addAttribute("currentUser", username);
         model.addAttribute("currentUserFullName", fullName);
         model.addAttribute("currentUserRole", roleCode);
@@ -142,13 +165,10 @@ public class AdminController {
         }
     }
 
-    @GetMapping("/profile")
-    public String profilePage(Authentication authentication, Model model) {
-        populateCurrentUserProfileModel(authentication, model);
-        if (!model.containsAttribute("toastAutoHideSeconds")) {
-            model.addAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
-        }
-        return "profile";
+    @GetMapping("/admin/profile")
+    public String adminProfilePage(Authentication authentication, Model model) {
+        populateCommonAdminModel(authentication, model, "profile");
+        return "admin/profile";
     }
 
     @PostMapping("/profile/update")
@@ -160,41 +180,211 @@ public class AdminController {
                                 @RequestParam(required = false, defaultValue = "Nam") String gender,
                                 @RequestParam(required = false, defaultValue = "") String avatarUrl,
                                 RedirectAttributes redirectAttributes) {
+        String profileRedirect = "redirect:" + resolveProfileUrlByRole(resolvePrimaryRole(authentication));
         String username = (authentication != null && authentication.getName() != null)
                 ? authentication.getName()
                 : "";
         if (username.isBlank()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không xác định được tài khoản đang đăng nhập.");
-            return "redirect:/profile";
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+            return profileRedirect;
         }
 
         String cleanFullName = fullName.trim();
-        String cleanEmail = email.trim();
+        String cleanEmail = email.trim().toLowerCase();
         String cleanPhone = phone.trim();
         String cleanGender = gender.trim().isEmpty() ? "Nam" : gender.trim();
         String cleanAvatar = avatarUrl != null ? avatarUrl.trim() : "";
 
         if (cleanFullName.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Họ và tên không được để trống.");
-            return "redirect:/profile";
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+            return profileRedirect;
         }
 
-        entityManager.createNativeQuery(
-                        "UPDATE users SET full_name = :fullName, email = :email, phone = :phone, gender = :gender, avatar = :avatar " +
-                                "WHERE username = :username"
-                )
-                .setParameter("fullName", cleanFullName)
-                .setParameter("email", cleanEmail)
-                .setParameter("phone", cleanPhone)
-                .setParameter("gender", cleanGender)
-                .setParameter("avatar", cleanAvatar)
-                .setParameter("username", username)
-                .executeUpdate();
+        if (!cleanEmail.isEmpty() && !cleanEmail.matches("^[A-Za-z0-9._%+-]+@gmail\\.com$")) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Email phải có định dạng @gmail.com.");
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+            return profileRedirect;
+        }
 
-        recordSystemLog("Tài khoản " + username + " cập nhật thông tin cá nhân");
-        redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật thông tin cá nhân thành công.");
+        if (!cleanPhone.isEmpty() && !cleanPhone.matches("^0\\d{9,11}$")) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Số điện thoại phải là chữ số, bắt đầu từ 0 và dài từ 10 đến 12 ký tự.");
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+            return profileRedirect;
+        }
+
+        try {
+            ensureAvatarColumnLongText();
+            entityManager.createNativeQuery(
+                            "UPDATE users SET full_name = :fullName, email = :email, phone = :phone, gender = :gender, avatar = :avatar " +
+                                    "WHERE username = :username"
+                    )
+                    .setParameter("fullName", cleanFullName)
+                    .setParameter("email", cleanEmail)
+                    .setParameter("phone", cleanPhone)
+                    .setParameter("gender", cleanGender)
+                    .setParameter("avatar", cleanAvatar)
+                    .setParameter("username", username)
+                    .executeUpdate();
+
+            recordSystemLog("Tài khoản " + username + " cập nhật thông tin cá nhân");
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật thông tin cá nhân thành công.");
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+        } catch (Exception ex) {
+            Throwable root = ex;
+            while (root.getCause() != null && root.getCause() != root) {
+                root = root.getCause();
+            }
+            String errMsg = root.getMessage() != null ? root.getMessage() : String.valueOf(ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể lưu thông tin cá nhân: " + errMsg);
+            redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
+        }
+        return profileRedirect;
+    }
+
+    private boolean isStoredPasswordValid(String rawCurrentPassword, String storedPassword) {
+        if (rawCurrentPassword == null || storedPassword == null || storedPassword.isBlank()) {
+            return false;
+        }
+        try {
+            if (passwordEncoder.matches(rawCurrentPassword, storedPassword)) {
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+
+        String trimmedStored = storedPassword.trim();
+        boolean looksLikeBcrypt = trimmedStored.startsWith("$2a$")
+                || trimmedStored.startsWith("$2b$")
+                || trimmedStored.startsWith("$2y$");
+        if (!looksLikeBcrypt && storedPassword.equals(rawCurrentPassword)) {
+            return true;
+        }
+        if (trimmedStored.startsWith("{noop}") && trimmedStored.substring(6).equals(rawCurrentPassword)) {
+            return true;
+        }
+        return false;
+    }
+
+    @PostMapping("/profile/change-password")
+    @Transactional
+    public Object changePassword(Authentication authentication,
+                                 @RequestHeader(value = "X-Requested-With", required = false) String requestedWith,
+                                 @RequestHeader(value = "Accept", required = false) String acceptHeader,
+                                 @RequestParam(required = false, defaultValue = "") String currentPassword,
+                                 @RequestParam(required = false, defaultValue = "") String newPassword,
+                                 @RequestParam(required = false, defaultValue = "") String confirmPassword,
+                                 RedirectAttributes redirectAttributes) {
+        boolean isAjax = "XMLHttpRequest".equalsIgnoreCase(requestedWith)
+                || (acceptHeader != null && acceptHeader.contains("application/json"));
+
+        String profileRedirect = "redirect:" + resolveProfileUrlByRole(resolvePrimaryRole(authentication));
+        String username = (authentication != null && authentication.getName() != null)
+                ? authentication.getName()
+                : "";
+        if (username.isBlank()) {
+            String msg = "Không xác định được tài khoản đang đăng nhập.";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "currentPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (currentPassword.isBlank()) {
+            String msg = "Vui lòng nhập mật khẩu hiện tại";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "currentPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (newPassword.isBlank()) {
+            String msg = "Vui lòng nhập mật khẩu mới";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "newPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (newPassword.length() < 6) {
+            String msg = "Mật khẩu mới phải có ít nhất 6 ký tự";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "newPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (!newPassword.matches(".*[A-Z].*")) {
+            String msg = "Mật khẩu mới phải có ít nhất 1 chữ hoa (A-Z)";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "newPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (!newPassword.matches(".*[^A-Za-z0-9].*")) {
+            String msg = "Mật khẩu mới phải có ít nhất 1 ký tự đặc biệt";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "newPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (confirmPassword.isBlank()) {
+            String msg = "Vui lòng nhập lại mật khẩu mới";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "confirmPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (!newPassword.equals(confirmPassword)) {
+            String msg = "Mật khẩu mới và xác nhận mật khẩu không khớp";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "confirmPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        User user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) {
+            String msg = "Không tìm thấy tài khoản trong cơ sở dữ liệu";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "currentPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        if (!isStoredPasswordValid(currentPassword, user.getPassword())) {
+            String msg = "Mật khẩu hiện tại không đúng";
+            if (isAjax) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "field", "currentPassword", "message", msg));
+            }
+            redirectAttributes.addFlashAttribute("errorMessage", msg);
+            return profileRedirect;
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.saveAndFlush(user);
+
+        recordSystemLog("Tài khoản " + username + " đã đổi mật khẩu");
+        String successMsg = "Đổi mật khẩu thành công.";
+        if (isAjax) {
+            return ResponseEntity.ok(Map.of("success", true, "message", successMsg));
+        }
+        redirectAttributes.addFlashAttribute("successMessage", successMsg);
         redirectAttributes.addFlashAttribute("toastAutoHideSeconds", DEFAULT_TOAST_SECONDS);
-        return "redirect:/profile";
+        return profileRedirect;
     }
 
     @GetMapping({"/admin", "/admin/", "/admin/dashboard"})
@@ -502,6 +692,19 @@ public class AdminController {
         return safeRedirect;
     }
 
+    private void ensureAvatarColumnLongText() {
+        if (avatarColumnEnsured) {
+            return;
+        }
+        try {
+            if (columnExistsInCurrentDb("users", "avatar")) {
+                entityManager.createNativeQuery("ALTER TABLE users MODIFY COLUMN avatar LONGTEXT").executeUpdate();
+            }
+            avatarColumnEnsured = true;
+        } catch (Exception ignored) {
+        }
+    }
+
     private void ensureSystemLogsTable() {
         if (systemLogsTableEnsured) {
             return;
@@ -519,7 +722,8 @@ public class AdminController {
         }
     }
 
-    private void recordSystemLog(String action) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    protected void recordSystemLog(String action) {
         if (action == null || action.isBlank()) {
             return;
         }
@@ -546,7 +750,7 @@ public class AdminController {
         List<UserRoleOption> options = new ArrayList<>();
         List<Object[]> rows = safeNativeQueryList(
                 "SELECT u.id_user, u.username, COALESCE(u.full_name, u.username), COALESCE(u.email, ''), " +
-                        "COALESCE(UPPER(r.role_name), 'CHƯA GÁN'), COALESCE(u.status, 1) " +
+                        "COALESCE(u.phone, ''), COALESCE(UPPER(r.role_name), 'CHƯA GÁN'), COALESCE(u.status, 1) " +
                         "FROM users u " +
                         "LEFT JOIN user_roles ur ON ur.users_id_user = u.id_user " +
                         "LEFT JOIN roles r ON r.id_roles = ur.roles_id_roles " +
@@ -559,8 +763,9 @@ public class AdminController {
                         r[1].toString(),
                         r[2] != null ? r[2].toString() : r[1].toString(),
                         r[3] != null ? r[3].toString() : "",
-                        r[4] != null ? r[4].toString() : "CHƯA GÁN",
-                        r[5] != null ? ((Number) r[5]).intValue() : 1
+                        r[4] != null ? r[4].toString() : "",
+                        r[5] != null ? r[5].toString() : "CHƯA GÁN",
+                        r[6] != null ? ((Number) r[6]).intValue() : 1
                 ));
             }
         }
@@ -833,22 +1038,6 @@ public class AdminController {
                 list.add(new ActivityItem(
                         formatTimestamp(r[0], outFmt),
                         r[1] != null ? r[1].toString() : "Hoạt động hệ thống"
-                ));
-            }
-        }
-
-        if (columnExistsInCurrentDb("users", "created_at")) {
-            List<Object[]> userRows = safeNativeQueryList(
-                    "SELECT created_at, CONCAT('Tài khoản ', username, ' được tạo') " +
-                            "FROM users " +
-                            "WHERE created_at IS NOT NULL " +
-                            "ORDER BY created_at DESC " +
-                            "LIMIT " + limit
-            );
-            for (Object[] r : userRows) {
-                list.add(new ActivityItem(
-                        formatTimestamp(r[0], outFmt),
-                        r[1] != null ? r[1].toString() : "Tạo tài khoản"
                 ));
             }
         }

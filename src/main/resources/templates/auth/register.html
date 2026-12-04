@@ -100,7 +100,7 @@
             border: 1px solid #d1d5db;
             border-radius: 8px;
             outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
         }
         .form-control.no-icon {
             padding-right: 14px;
@@ -112,6 +112,43 @@
             border-color: #3b82f6;
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
         }
+
+        .form-control.input-error {
+            border-color: #ef4444;
+            background: #fff5f5;
+        }
+        .form-control.input-error:focus {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
+        }
+        .field-error-msg {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #dc2626;
+            line-height: 1.35;
+        }
+        .field-error-msg.visible {
+            display: flex;
+        }
+        .field-error-icon {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.4px solid #dc2626;
+            color: #dc2626;
+            font-size: 10px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
         .toggle-password {
             position: absolute;
             right: 12px;
@@ -198,7 +235,7 @@
         </button>
     </div>
 
-    <form th:action="@{/register}" method="post">
+    <form id="registerForm" th:action="@{/register}" method="post" novalidate>
         <input type="hidden" id="roleType" name="roleType" th:value="${roleType != null ? roleType : 'STUDENT'}">
 
         <div class="form-group">
@@ -208,6 +245,10 @@
                    class="form-control no-icon"
                    th:value="${fullName}"
                    placeholder="Họ và tên">
+            <div id="fullNameError" class="field-error-msg" role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text">Vui lòng nhập họ và tên</span>
+            </div>
         </div>
 
         <div class="form-group">
@@ -216,7 +257,15 @@
                    name="email"
                    class="form-control no-icon"
                    th:value="${email}"
-                   placeholder="Email">
+                   th:classappend="${emailError != null} ? 'input-error'"
+                   placeholder="Email (ví dụ: nguyenvana@gmail.com)">
+            <div id="emailError"
+                 class="field-error-msg"
+                 th:classappend="${emailError != null} ? 'visible'"
+                 role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text" th:text="${emailError != null ? emailError : 'Email phải có định dạng @gmail.com'}">Email phải có định dạng @gmail.com</span>
+            </div>
         </div>
 
         <div class="form-group">
@@ -225,8 +274,15 @@
                    name="username"
                    class="form-control no-icon"
                    th:value="${username}"
-                   placeholder="Tên đăng nhập"
-                   required>
+                   th:classappend="${usernameError != null} ? 'input-error'"
+                   placeholder="Tên đăng nhập">
+            <div id="usernameError"
+                 class="field-error-msg"
+                 th:classappend="${usernameError != null} ? 'visible'"
+                 role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text" th:text="${usernameError != null ? usernameError : 'Tên đăng nhập đã tồn tại trong hệ thống'}">Tên đăng nhập đã tồn tại trong hệ thống</span>
+            </div>
         </div>
 
         <div class="form-group">
@@ -235,8 +291,8 @@
                        id="password"
                        name="password"
                        class="form-control"
-                       placeholder="Mật khẩu"
-                       required>
+                       th:classappend="${passwordError != null} ? 'input-error'"
+                       placeholder="Mật khẩu (ít nhất 6 ký tự, 1 chữ hoa, 1 ký tự đặc biệt)">
                 <button type="button"
                         class="toggle-password"
                         id="togglePasswordBtn"
@@ -248,6 +304,13 @@
                         <line x1="1" y1="1" x2="23" y2="23"/>
                     </svg>
                 </button>
+            </div>
+            <div id="passwordError"
+                 class="field-error-msg"
+                 th:classappend="${passwordError != null} ? 'visible'"
+                 role="alert">
+                <span class="field-error-icon">!</span>
+                <span class="field-error-text" th:text="${passwordError != null ? passwordError : 'Mật khẩu phải có ít nhất 6 ký tự, gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt'}">Mật khẩu phải có ít nhất 6 ký tự, gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt</span>
             </div>
         </div>
 
@@ -303,6 +366,124 @@
             const isHidden = pwdInput.type === "password";
             pwdInput.type = isHidden ? "text" : "password";
             eyeIcon.innerHTML = isHidden ? eyeOpenSvg : eyeSlashSvg;
+        });
+
+        const registerForm = document.getElementById("registerForm");
+        const fullNameInput = document.getElementById("fullName");
+        const emailInput = document.getElementById("email");
+        const usernameInput = document.getElementById("username");
+
+        const fullNameError = document.getElementById("fullNameError");
+        const emailError = document.getElementById("emailError");
+        const usernameError = document.getElementById("usernameError");
+        const passwordError = document.getElementById("passwordError");
+
+        const gmailRegex = /^[A-Za-z0-9._%+-]+@gmail\.com$/i;
+        const upperCaseRegex = /[A-Z]/;
+        const specialCharRegex = /[^A-Za-z0-9]/;
+
+        function setFieldError(inputEl, errorEl, message) {
+            if (inputEl) inputEl.classList.add("input-error");
+            if (errorEl) {
+                const textEl = errorEl.querySelector(".field-error-text");
+                if (textEl) textEl.textContent = message;
+                errorEl.classList.add("visible");
+            }
+        }
+
+        function clearFieldError(inputEl, errorEl) {
+            if (inputEl) inputEl.classList.remove("input-error");
+            if (errorEl) errorEl.classList.remove("visible");
+        }
+
+        function validateFullName() {
+            const val = fullNameInput.value.trim();
+            if (!val) {
+                setFieldError(fullNameInput, fullNameError, "Vui lòng nhập họ và tên");
+                return false;
+            }
+            clearFieldError(fullNameInput, fullNameError);
+            return true;
+        }
+
+        function validateEmail() {
+            const val = emailInput.value.trim();
+            if (!val) {
+                setFieldError(emailInput, emailError, "Vui lòng nhập email (@gmail.com)");
+                return false;
+            }
+            if (!gmailRegex.test(val)) {
+                setFieldError(emailInput, emailError, "Email phải có định dạng @gmail.com (ví dụ: tenban@gmail.com)");
+                return false;
+            }
+            clearFieldError(emailInput, emailError);
+            return true;
+        }
+
+        function validateUsernameFormat() {
+            const val = usernameInput.value.trim();
+            if (!val) {
+                setFieldError(usernameInput, usernameError, "Vui lòng nhập tên đăng nhập");
+                return false;
+            }
+            clearFieldError(usernameInput, usernameError);
+            return true;
+        }
+
+        function validatePassword() {
+            const val = pwdInput.value;
+            if (!val) {
+                setFieldError(pwdInput, passwordError, "Vui lòng nhập mật khẩu");
+                return false;
+            }
+            if (val.length < 6 || !upperCaseRegex.test(val) || !specialCharRegex.test(val)) {
+                setFieldError(pwdInput, passwordError, "Mật khẩu phải có ít nhất 6 ký tự, gồm ít nhất 1 chữ hoa và 1 ký tự đặc biệt");
+                return false;
+            }
+            clearFieldError(pwdInput, passwordError);
+            return true;
+        }
+
+        async function checkUsernameAvailability() {
+            if (!validateUsernameFormat()) return false;
+            const val = usernameInput.value.trim();
+            try {
+                const res = await fetch("/api/check-username?username=" + encodeURIComponent(val));
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.exists === true) {
+                        setFieldError(usernameInput, usernameError, "Tên đăng nhập đã tồn tại trong hệ thống");
+                        return false;
+                    }
+                }
+            } catch (e) {
+            }
+            clearFieldError(usernameInput, usernameError);
+            return true;
+        }
+
+        fullNameInput.addEventListener("input", () => clearFieldError(fullNameInput, fullNameError));
+        fullNameInput.addEventListener("blur", validateFullName);
+
+        emailInput.addEventListener("input", () => clearFieldError(emailInput, emailError));
+        emailInput.addEventListener("blur", validateEmail);
+
+        usernameInput.addEventListener("input", () => clearFieldError(usernameInput, usernameError));
+        usernameInput.addEventListener("blur", checkUsernameAvailability);
+
+        pwdInput.addEventListener("input", () => clearFieldError(pwdInput, passwordError));
+        pwdInput.addEventListener("blur", validatePassword);
+
+        registerForm.addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const okName = validateFullName();
+            const okEmail = validateEmail();
+            const okUser = await checkUsernameAvailability();
+            const okPass = validatePassword();
+
+            if (okName && okEmail && okUser && okPass) {
+                registerForm.submit();
+            }
         });
     })();
 </script>
