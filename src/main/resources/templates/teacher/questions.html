@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ngân hàng câu hỏi - SmartEdu</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            background: #eef2f7;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+        }
+        .sidebar {
+            width: 225px;
+            min-width: 225px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s ease, min-width 0.2s ease;
+        }
+        body.sidebar-collapsed .sidebar {
+            width: 0;
+            min-width: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+        .sidebar-brand {
+            height: 52px;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e40af;
+            white-space: nowrap;
+        }
+        .sidebar-brand svg { width: 24px; height: 24px; fill: #2563eb; flex-shrink: 0; }
+        .sidebar-menu { padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #334155;
+            white-space: nowrap;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .nav-item svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+        .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+        .nav-item.active { background: #1976d2; color: #ffffff; font-weight: 600; }
+
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
+        .topbar {
+            height: 52px;
+            background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
+            color: #ffffff;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            position: relative;
+            z-index: 50;
+            flex-shrink: 0;
+        }
+        .topbar-title { font-size: 15.5px; font-weight: 600; white-space: nowrap; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+        .notif-wrapper { position: relative; display: inline-flex; align-items: center; }
+        .notif-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            transition: background-color 0.15s ease;
+        }
+        .notif-btn:hover { background: rgba(255, 255, 255, 0.22); }
+        .notif-badge {
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3px;
+            background: #ef4444;
+            color: #ffffff;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .notif-popover {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 280px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 10px 12px;
+            z-index: 210;
+        }
+        .notif-wrapper.open .notif-popover { display: block; }
+        .notif-popover-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 8px;
+        }
+        .notif-empty { font-size: 12px; color: #64748b; padding: 10px 4px; text-align: center; }
+
+        .profile-dropdown-wrapper { position: relative; display: inline-flex; align-items: center; }
+        .profile-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px 3px 4px;
+            color: #ffffff;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease;
+        }
+        .profile-trigger:hover,
+        .profile-dropdown-wrapper.open .profile-trigger { background: rgba(255, 255, 255, 0.24); }
+        .profile-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            color: #1565c0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            flex-shrink: 0;
+        }
+        .profile-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            max-width: 165px;
+        }
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-role {
+            font-size: 10.5px;
+            color: #dbeafe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-caret { width: 14px; height: 14px; fill: currentColor; opacity: 0.9; flex-shrink: 0; }
+        .profile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            z-index: 200;
+        }
+        .profile-menu::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 8px;
+        }
+        .profile-dropdown-wrapper:hover .profile-menu,
+        .profile-dropdown-wrapper.open .profile-menu { display: block; }
+        .profile-menu-header {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .profile-menu-name { font-size: 13px; font-weight: 700; color: #0f172a; }
+        .profile-menu-role { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .profile-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .profile-menu-item svg { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+        .profile-menu-item:hover { background: #f1f5f9; color: #0f172a; }
+        .profile-menu-item.danger { color: #b91c1c; }
+        .profile-menu-item.danger:hover { background: #fef2f2; color: #991b1b; }
+        .profile-menu-divider { height: 1px; background: #f1f5f9; margin: 4px 0; }
+
+        .sub-toolbar {
+            height: 40px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .hamburger-btn {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .search-box { position: relative; width: 300px; }
+        .search-box input {
+            width: 100%;
+            height: 30px;
+            padding: 4px 12px 4px 28px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            outline: none;
+        }
+        .search-box input:focus { border-color: #2563eb; }
+        .search-box svg {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            fill: #64748b;
+        }
+
+        .content { padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        .page-title { font-size: 20px; font-weight: 700; color: #0f172a; }
+
+        .alert { padding: 11px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .alert-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .table-inline-alert { margin-bottom: 12px; }
+
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; }
+        .card-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .card-subtitle { font-size: 12.5px; color: #64748b; margin-bottom: 12px; }
+
+        .subject-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+        }
+        .subject-card {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 13px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            text-decoration: none;
+            color: #1e293b;
+            transition: all 0.15s ease;
+        }
+        .subject-card:hover {
+            border-color: #2563eb;
+            background: #eff6ff;
+            transform: translateY(-1px);
+        }
+        .subject-card.selected {
+            border-color: #1976d2;
+            background: #e3f2fd;
+            box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.18);
+        }
+        .subject-name { font-size: 14px; font-weight: 700; color: #0f172a; }
+        .subject-badge-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 2px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1d4ed8;
+        }
+
+        .prepare-stack { position: relative; }
+        .bank-cover-section {
+            position: relative;
+            z-index: 15;
+            min-height: 280px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+            border-color: #93c5fd;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        @media (max-width: 768px) {
+            .form-grid { grid-template-columns: 1fr; }
+            body { flex-direction: column; }
+            .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
+        }
+        .form-full { grid-column: 1 / -1; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-label { font-size: 12.5px; font-weight: 600; color: #334155; }
+        .form-control, .form-select {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 13px;
+            color: #0f172a;
+            background: #ffffff;
+            font-family: inherit;
+        }
+        .form-select-compact {
+            width: auto;
+            min-width: 240px;
+            max-width: 340px;
+        }
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+
+        .export-inline-box {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .export-inline-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s ease;
+        }
+        .btn-primary { background: #1976d2; color: #ffffff; }
+        .btn-primary:hover { background: #1565c0; }
+        .btn-success { background: #0f766e; color: #ffffff; }
+        .btn-success:hover { background: #115e59; }
+        .btn-danger { background: #dc2626; color: #ffffff; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-outline { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+        .btn-outline:hover { background: #f8fafc; }
+
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .filter-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .filter-pill {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .filter-pill.active {
+            background: #1976d2;
+            color: #ffffff;
+            border-color: #1976d2;
+        }
+
+        .table-wrap {
+            width: 100%;
+            max-height: 540px;
+            overflow-y: auto;
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+        table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; vertical-align: top; }
+        .data-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .data-table tbody tr:nth-child(even) { background: #f8fafc; }
+        .empty-box { text-align: center; color: #64748b; padding: 24px 14px; font-size: 13px; }
+        .badge-type {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+        .table-footer-actions {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .footer-action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .selected-counter {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .stream-warning-inline {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #b91c1c;
+        }
+    </style>
+</head>
+<body>
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.7 8 12 11.7 5.3 8 12 4.3zM5 10.1l6 3.3v6.2l-6-3.3v-6.2zm8 9.5v-6.2l6-3.3v6.2l-6 3.3z"/></svg>
+        <span>SmartEdu</span>
+    </div>
+    <nav class="sidebar-menu">
+        <a th:href="@{/teacher/dashboard}" th:classappend="${activeMenu == 'dashboard'} ? ' active'" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            <span>Trang chủ Giáo viên</span>
+        </a>
+        <a th:href="@{/teacher/classes}" th:classappend="${activeMenu == 'classes'} ? ' active'" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+            <span>Lớp học &amp; Học viên</span>
+        </a>
+        <a th:href="@{/teacher/assessments}" th:classappend="${activeMenu == 'assessments'} ? ' active'" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+            <span>Giảng dạy</span>
+        </a>
+        <a th:href="@{/teacher/questions}" th:classappend="${activeMenu == 'questions'} ? ' active'" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg>
+            <span>Ngân hàng câu hỏi</span>
+        </a>
+    </nav>
+</aside>
+
+<div class="main-wrapper">
+    <header class="topbar">
+        <div class="topbar-title">Cổng Giảng dạy - SmartEdu</div>
+        <div class="topbar-right">
+            <div class="notif-wrapper" id="notifWrapper">
+                <button type="button" class="notif-btn" id="notifBtn" aria-label="Thông báo" aria-expanded="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                    </svg>
+                    <span class="notif-badge" th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}"
+                          th:text="${unreadNotificationsCount}">1</span>
+                </button>
+                <div class="notif-popover">
+                    <div class="notif-popover-title">Thông báo</div>
+                    <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
+                        Không có thông báo mới.
+                    </div>
+                    <div th:if="${headerNotifications != null and !headerNotifications.isEmpty()}">
+                        <div th:each="n : ${headerNotifications}" style="padding:6px 4px;border-bottom:1px solid #f1f5f9;font-size:12px;" th:text="${n}"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
+                <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
+                    <span id="topbarAvatarFallback" class="profile-avatar"
+                          th:text="${currentUserAvatarInitial != null ? currentUserAvatarInitial : 'G'}">G</span>
+                    <span class="profile-meta">
+                        <span class="profile-name" id="topbarUserName"
+                              th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">Giáo viên</span>
+                        <span class="profile-role" id="topbarUserRole"
+                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}">Giáo viên</span>
+                    </span>
+                    <svg class="profile-caret" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5z"/>
+                    </svg>
+                </button>
+
+                <div class="profile-menu" role="menu">
+                    <div class="profile-menu-header">
+                        <div class="profile-menu-name" id="menuUserName"
+                             th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">Giáo viên</div>
+                        <div class="profile-menu-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}">Giáo viên</div>
+                    </div>
+                    <a th:href="@{/teacher/profile}" class="profile-menu-item" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span>Trang cá nhân</span>
+                    </a>
+                    <div class="profile-menu-divider"></div>
+                    <form th:action="@{/logout}" method="post" style="margin:0;">
+                        <button type="submit" class="profile-menu-item danger" role="menuitem">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="sub-toolbar">
+        <button type="button" id="sidebarToggleBtn" class="hamburger-btn" aria-label="Ẩn hoặc hiện menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+        </button>
+        <div class="search-box">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="text" id="questionSearchInput" placeholder="Tìm nội dung câu hỏi, đáp án...">
+        </div>
+    </div>
+
+    <main class="content">
+        <div class="page-header">
+            <h1 class="page-title">Ngân hàng câu hỏi</h1>
+        </div>
+
+        <div id="flashMessageBox">
+            <div th:if="${flashSuccess}" class="alert alert-success" id="flashSuccessBox" th:text="${flashSuccess}"></div>
+            <div th:if="${flashError}" class="alert alert-error" id="flashErrorBox" th:text="${flashError}"></div>
+        </div>
+
+        <!-- 1. Danh sách môn học -->
+        <section class="card" th:if="${isSelectForExamMode != true}">
+            <div class="card-title">
+                <span>Danh sách môn học đảm nhận</span>
+                <button type="button" id="btnViewQuestionBank" class="btn btn-outline">Xem ngân hàng câu hỏi</button>
+            </div>
+            <p class="card-subtitle">Nhấn vào một môn học rồi nhấn "Xem ngân hàng câu hỏi" để xem ngân hàng câu hỏi của môn đó.</p>
+
+            <div class="subject-grid" th:if="${subjectOptions != null and !#lists.isEmpty(subjectOptions)}">
+                <a th:each="sub : ${subjectOptions}"
+                   th:href="@{/teacher/questions(subjectId=${sub['subjectId']})}"
+                   th:attr="data-subject-id=${sub['subjectId']}"
+                   th:classappend="${selectedSubjectId != null and selectedSubjectId == sub['subjectId']} ? ' selected'"
+                   class="subject-card">
+                    <div class="subject-name" th:text="${sub['subjectName']}">Tên môn học</div>
+                    <div class="subject-badge-row">
+                        <span th:text="${sub['questionCount']} + ' câu hỏi'">0 câu hỏi</span>
+                        <span>Chọn môn →</span>
+                    </div>
+                </a>
+            </div>
+            <div th:if="${subjectOptions == null or #lists.isEmpty(subjectOptions)}" class="empty-box">
+                Hiện chưa có môn học nào được phân công cho tài khoản giáo viên này.
+            </div>
+        </section>
+
+        <!-- 2. Khung tạo & tải tệp câu hỏi / đáp án (hoặc danh sách ngân hàng câu hỏi) -->
+        <div class="prepare-stack">
+            <section class="card bank-cover-section" id="questionBankCoverSection" th:if="${isBankMode == true}">
+                <div class="card-title">
+                    <span th:text="${isSelectForExamMode == true ? ('Chọn câu hỏi từ ngân hàng cho ' + examCategoryLabel + ' - ' + selectedSubjectName) : ('Ngân hàng câu hỏi - ' + selectedSubjectName)}">Ngân hàng câu hỏi</span>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="font-size:12.5px;font-weight:500;color:#64748b;"
+                              th:text="'Tổng: ' + ${bankQuestions != null ? #lists.size(bankQuestions) : 0} + ' câu'">Tổng: 0 câu</span>
+                        <button type="button" id="btnCloseQuestionBank" class="btn btn-outline"
+                                th:text="${isSelectForExamMode == true ? 'Quay lại bài kiểm tra' : 'Đóng'}">Đóng</button>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning" th:if="${isSelectForExamMode == true}" style="margin-bottom:12px;">
+                    <span th:text="'Giới hạn luồng ' + ${examCategoryLabel} + ': tối đa ' + ${maxMcqAllowed} + ' câu trắc nghiệm' + (${maxFillAllowed > 0} ? (' và tối đa ' + ${maxFillAllowed} + ' câu điền từ') : '') + '.'"></span>
+                </div>
+
+                <div id="liveStreamLimitWarning" class="alert alert-error" style="display:none;margin-bottom:12px;"></div>
+
+                <div id="bankTableInlineAlertBox" class="table-inline-alert">
+                    <div th:if="${tableInlineSuccess}" class="alert alert-success" th:text="${tableInlineSuccess}"></div>
+                    <div th:if="${tableInlineError}" class="alert alert-error" th:text="${tableInlineError}"></div>
+                </div>
+
+                <div class="filter-bar">
+                    <div class="filter-group">
+                        <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
+                        <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
+                        <button type="button" class="filter-pill" data-type-filter="FILL_BLANK">Điền từ</button>
+                    </div>
+                </div>
+
+                <form id="bankQuestionsActionForm"
+                      th:action="${isSelectForExamMode == true ? '/teacher/questions/add-to-exam' : '/teacher/questions/delete-selected'}"
+                      method="post">
+                    <input type="hidden" name="subjectId" th:value="${selectedSubjectId}">
+                    <input type="hidden" name="classId" th:if="${isSelectForExamMode == true}" th:value="${examClassId}">
+                    <input type="hidden" name="examCategory" th:if="${isSelectForExamMode == true}" th:value="${examCategory}">
+
+                    <div class="table-wrap">
+                        <table class="data-table" id="bankQuestionsTable">
+                            <thead>
+                            <tr>
+                                <th style="width:36px;"><input type="checkbox" id="selectAllBankQuestions" title="Chọn tất cả"></th>
+                                <th style="width:46px;">#</th>
+                                <th>Nội dung câu hỏi</th>
+                                <th>Loại câu hỏi</th>
+                                <th>Độ khó</th>
+                                <th>Đáp án đúng</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr class="filter-row"
+                                th:each="q, iter : ${bankQuestions}"
+                                th:if="${bankQuestions != null and !#lists.isEmpty(bankQuestions)}"
+                                th:attr="data-type=${q['questionType']}">
+                                <td>
+                                    <input type="checkbox"
+                                           class="bank-row-check"
+                                           name="questionIds"
+                                           th:value="${q['idQuestion']}"
+                                           th:attr="data-qtype=${q['questionType']}"
+                                           th:checked="${isSelectForExamMode == true and q['preselected'] == true}">
+                                </td>
+                                <td th:text="${iter.index + 1}">1</td>
+                                <td><strong th:text="${q['content']}">-</strong></td>
+                                <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
+                                <td th:text="${q['difficultyLevel']}">-</td>
+                                <td th:text="${q['correctAnswer']}">-</td>
+                            </tr>
+                            <tr th:if="${bankQuestions == null or #lists.isEmpty(bankQuestions)}">
+                                <td colspan="6" class="empty-box">Chưa có câu hỏi nào trong ngân hàng câu hỏi cho môn học này.</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="table-footer-actions" th:if="${bankQuestions != null and !#lists.isEmpty(bankQuestions)}">
+                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                            <span class="selected-counter" id="bankSelectedCounter">Đã chọn: 0 câu</span>
+                            <span class="stream-warning-inline" id="bankFooterWarning" style="display:none;"></span>
+                        </div>
+                        <div class="footer-action-buttons">
+                            <button type="submit"
+                                    id="btnAddToExamSubmit"
+                                    th:if="${isSelectForExamMode == true}"
+                                    class="btn btn-primary">Thêm vào bài kiểm tra</button>
+                            <button type="submit"
+                                    id="btnDeleteFromBankSubmit"
+                                    th:if="${isSelectForExamMode != true}"
+                                    class="btn btn-danger">Xóa khỏi ngân hàng</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card" id="prepareSection" th:if="${isBankMode != true}">
+                <div class="card-title">Tạo &amp; tải tệp câu hỏi / đáp án</div>
+                <form id="questionPrepareForm" th:action="@{/teacher/questions/generate}" method="post" enctype="multipart/form-data" class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="uploadSubjectId">Môn học</label>
+                        <select id="uploadSubjectId" name="subjectId" class="form-select" required>
+                            <option th:each="sub : ${subjectOptions}"
+                                    th:value="${sub['subjectId']}"
+                                    th:selected="${(uploadSubjectId != null and uploadSubjectId == sub['subjectId']) or (uploadSubjectId == null and selectedSubjectId != null and selectedSubjectId == sub['subjectId'])}"
+                                    th:text="${sub['subjectName']}">Môn học</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="difficultyLevel">Độ khó mặc định</label>
+                        <select id="difficultyLevel" name="difficultyLevel" class="form-select">
+                            <option value="EASY">Dễ (EASY)</option>
+                            <option value="MEDIUM" selected>Trung bình (MEDIUM)</option>
+                            <option value="HARD">Khó (HARD)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="questionFile">Tệp câu hỏi (.pdf, .docx, .doc, .txt)</label>
+                        <input type="file" id="questionFile" name="questionFile" accept=".pdf,.doc,.docx,.txt" class="form-control">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="answerFile">Tệp đáp án (.pdf, .docx, .doc, .txt)</label>
+                        <input type="file" id="answerFile" name="answerFile" accept=".pdf,.doc,.docx,.txt" class="form-control">
+                    </div>
+
+                    <div class="export-inline-box form-full">
+                        <div class="card-title" style="margin-bottom:8px;">Tạo bản xuất theo dạng câu hỏi</div>
+                        <div class="export-inline-row">
+                            <select id="exportQuestionType" name="exportQuestionType" class="form-select form-select-compact">
+                                <option value="MULTIPLE_CHOICE">Dạng câu hỏi Trắc nghiệm (A/B/C/D)</option>
+                                <option value="FILL_BLANK">Dạng câu hỏi Điền từ (Chỗ trống ____)</option>
+                            </select>
+                            <button type="submit" id="btnGenerateExport" class="btn btn-success">Tạo bản xuất</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <!-- 3. Danh sách câu hỏi bản xuất hiển thị bên dưới sau khi nhấn Tạo bản xuất -->
+        <section class="card" id="generatedQuestionsSection" th:if="${isBankMode != true and (showGeneratedList == true or tableInlineSuccess != null or tableInlineError != null)}">
+            <div class="card-title">
+                <span th:text="'Danh sách câu hỏi bản xuất - ' + ${selectedSubjectName}">Danh sách câu hỏi bản xuất</span>
+                <span style="font-size:12.5px;font-weight:500;color:#64748b;"
+                      th:text="'Tổng: ' + ${questions != null ? #lists.size(questions) : 0} + ' câu'">Tổng: 0 câu</span>
+            </div>
+
+            <div id="draftTableInlineAlertBox" class="table-inline-alert">
+                <div th:if="${tableInlineSuccess}" class="alert alert-success" th:text="${tableInlineSuccess}"></div>
+                <div th:if="${tableInlineError}" class="alert alert-error" th:text="${tableInlineError}"></div>
+            </div>
+
+            <div class="filter-bar" th:if="${questions != null and !#lists.isEmpty(questions)}">
+                <div class="filter-group">
+                    <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
+                    <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
+                    <button type="button" class="filter-pill" data-type-filter="FILL_BLANK">Điền từ</button>
+                </div>
+            </div>
+
+            <form id="saveSelectedQuestionsForm" th:action="@{/teacher/questions/save-selected}" method="post">
+                <input type="hidden" name="subjectId" th:value="${uploadSubjectId != null ? uploadSubjectId : selectedSubjectId}">
+                <input type="hidden" name="difficultyLevel" th:value="${difficultyLevel != null ? difficultyLevel : 'MEDIUM'}">
+
+                <div class="table-wrap" id="generatedTableWrap" th:if="${questions != null and !#lists.isEmpty(questions)}">
+                    <table class="data-table" id="questionsTable">
+                        <thead>
+                        <tr>
+                            <th style="width:36px;"><input type="checkbox" id="selectAllQuestions" title="Chọn tất cả"></th>
+                            <th style="width:46px;">#</th>
+                            <th>Nội dung câu hỏi</th>
+                            <th>Loại câu hỏi</th>
+                            <th>Độ khó</th>
+                            <th>Đáp án đúng</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr class="filter-row"
+                            th:each="q, iter : ${questions}"
+                            th:attr="data-type=${q['questionType']}">
+                            <td>
+                                <input type="checkbox"
+                                       class="row-check"
+                                       name="selectedIndices"
+                                       th:value="${iter.index}">
+                            </td>
+                            <td th:text="${iter.index + 1}">1</td>
+                            <td><strong th:text="${q['content']}">-</strong></td>
+                            <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
+                            <td th:text="${q['difficultyLevel']}">-</td>
+                            <td th:text="${q['correctAnswer']}">-</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-footer-actions" th:if="${questions != null and !#lists.isEmpty(questions)}">
+                    <span class="selected-counter" id="generatedSelectedCounter">Đã chọn: 0 câu</span>
+                    <div class="footer-action-buttons">
+                        <button type="submit"
+                                id="btnRemoveFromDraft"
+                                th:formaction="@{/teacher/questions/remove-draft}"
+                                formmethod="post"
+                                class="btn btn-danger">Xóa khỏi bản xuất</button>
+                        <button type="submit" id="btnAddToBank" class="btn btn-primary">Thêm vào ngân hàng câu hỏi</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    (function () {
+        let activeTypeFilter = "ALL";
+        let searchKeyword = "";
+        let draftActionIntent = "SAVE";
+
+        const isSelectForExamMode = /*[[${isSelectForExamMode == true}]]*/ false;
+        const examClassId = /*[[${examClassId}]]*/ null;
+        const examCategory = /*[[${examCategory != null ? examCategory : 'QUIZ_15M'}]]*/ "QUIZ_15M";
+        const examCategoryLabel = /*[[${examCategoryLabel != null ? examCategoryLabel : 'Kiểm tra 15 phút'}]]*/ "Kiểm tra 15 phút";
+        const maxMcqAllowed = /*[[${maxMcqAllowed != null ? maxMcqAllowed : 10}]]*/ 10;
+        const maxFillAllowed = /*[[${maxFillAllowed != null ? maxFillAllowed : 0}]]*/ 0;
+
+        function syncTenRowScrollHeight() {
+            document.querySelectorAll(".table-wrap").forEach(wrap => {
+                const table = wrap.querySelector("table.data-table");
+                if (!table) return;
+                const thead = table.querySelector("thead");
+                const visibleRows = Array.from(table.querySelectorAll("tbody tr")).filter(r => r.style.display !== "none");
+                if (visibleRows.length <= 10) {
+                    wrap.style.maxHeight = "";
+                    return;
+                }
+                const headerH = thead ? thead.getBoundingClientRect().height : 38;
+                let tenRowsH = 0;
+                for (let i = 0; i < 10; i++) {
+                    tenRowsH += visibleRows[i].getBoundingClientRect().height;
+                }
+                wrap.style.maxHeight = Math.ceil(headerH + tenRowsH + 2) + "px";
+            });
+        }
+
+        function showOneSecondAlert(message, isError) {
+            const targetBox = document.getElementById("draftTableInlineAlertBox")
+                || document.getElementById("bankTableInlineAlertBox")
+                || document.getElementById("flashMessageBox");
+            if (!targetBox) return;
+            targetBox.innerHTML = "";
+            const div = document.createElement("div");
+            div.className = "alert " + (isError ? "alert-error" : "alert-success");
+            div.textContent = message;
+            targetBox.appendChild(div);
+            setTimeout(() => {
+                if (div.parentNode) {
+                    div.parentNode.removeChild(div);
+                }
+            }, 3500);
+        }
+
+        const toggleBtn = document.getElementById("sidebarToggleBtn");
+        if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => {
+                document.body.classList.toggle("sidebar-collapsed");
+                setTimeout(syncTenRowScrollHeight, 220);
+            });
+        }
+
+        const notifWrapper = document.getElementById("notifWrapper");
+        const notifBtn = document.getElementById("notifBtn");
+        const dropdownWrapper = document.getElementById("profileDropdownWrapper");
+        const profileTriggerBtn = document.getElementById("profileTriggerBtn");
+
+        if (notifBtn && notifWrapper) {
+            notifBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (dropdownWrapper) dropdownWrapper.classList.remove("open");
+                const isOpen = notifWrapper.classList.toggle("open");
+                notifBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+        }
+
+        if (profileTriggerBtn && dropdownWrapper) {
+            profileTriggerBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (notifWrapper) notifWrapper.classList.remove("open");
+                const isOpen = dropdownWrapper.classList.toggle("open");
+                profileTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+        }
+
+        document.addEventListener("click", (e) => {
+            if (notifWrapper && !notifWrapper.contains(e.target)) {
+                notifWrapper.classList.remove("open");
+                if (notifBtn) notifBtn.setAttribute("aria-expanded", "false");
+            }
+            if (dropdownWrapper && !dropdownWrapper.contains(e.target)) {
+                dropdownWrapper.classList.remove("open");
+                if (profileTriggerBtn) profileTriggerBtn.setAttribute("aria-expanded", "false");
+            }
+        });
+
+        const usernameKey = /*[[${currentUser != null ? currentUser : 'teacher'}]]*/ "teacher";
+        const dbFullName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "Giáo viên";
+        const dbRoleLabel = /*[[${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}]]*/ "Giáo viên";
+        const dbAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
+
+        let saved = {};
+        try {
+            saved = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}");
+        } catch (err) {
+            saved = {};
+        }
+
+        const displayName = (saved.fullName && String(saved.fullName).trim() !== "") ? String(saved.fullName).trim() : dbFullName;
+        const avatarUrl = dbAvatar || (saved.avatarUrl || "");
+
+        const topbarUserName = document.getElementById("topbarUserName");
+        const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
+        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
+        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
+
+        if (topbarUserName) topbarUserName.textContent = displayName;
+        if (topbarUserRole) topbarUserRole.textContent = dbRoleLabel;
+        if (menuUserName) menuUserName.textContent = displayName;
+        if (menuUserRole) menuUserRole.textContent = dbRoleLabel;
+
+        const parts = String(displayName || "G").trim().split(/\s+/).filter(Boolean);
+        const initials = parts.length > 1
+            ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+            : (parts[0] ? parts[0].slice(0, 2).toUpperCase() : "G");
+
+        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials;
+        if (topbarAvatarImg && avatarUrl && String(avatarUrl).trim() !== "") {
+            topbarAvatarImg.src = avatarUrl;
+            topbarAvatarImg.style.display = "inline-flex";
+            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+        }
+
+        const prepareForm = document.getElementById("questionPrepareForm");
+        const questionFileInput = document.getElementById("questionFile");
+        const answerFileInput = document.getElementById("answerFile");
+
+        if (prepareForm) {
+            prepareForm.addEventListener("submit", function (e) {
+                const hasQ = questionFileInput && questionFileInput.files && questionFileInput.files.length > 0;
+                const hasA = answerFileInput && answerFileInput.files && answerFileInput.files.length > 0;
+                if (!hasQ && !hasA) {
+                    e.preventDefault();
+                    showOneSecondAlert("Vui lòng đăng tải cả tệp câu hỏi và tệp đáp án trước khi tạo bản xuất.", true);
+                    return;
+                }
+                if (!hasQ) {
+                    e.preventDefault();
+                    showOneSecondAlert("Chưa đăng tải tệp câu hỏi.", true);
+                    return;
+                }
+                if (!hasA) {
+                    e.preventDefault();
+                    showOneSecondAlert("Chưa đăng tải tệp đáp án.", true);
+                }
+            });
+        }
+
+        const btnViewBank = document.getElementById("btnViewQuestionBank");
+        const uploadSubjectSelect = document.getElementById("uploadSubjectId");
+        const questionsBaseUrl = /*[[@{/teacher/questions}]]*/ "/teacher/questions";
+
+        if (btnViewBank) {
+            btnViewBank.addEventListener("click", () => {
+                let targetSubjectId = "";
+                const selectedCard = document.querySelector(".subject-card.selected");
+                if (selectedCard && selectedCard.getAttribute("data-subject-id")) {
+                    targetSubjectId = selectedCard.getAttribute("data-subject-id");
+                } else if (uploadSubjectSelect && uploadSubjectSelect.value) {
+                    targetSubjectId = uploadSubjectSelect.value;
+                }
+
+                const sep = questionsBaseUrl.includes("?") ? "&" : "?";
+                let url = questionsBaseUrl + sep + "viewBank=1";
+                if (targetSubjectId) {
+                    url += "&subjectId=" + encodeURIComponent(targetSubjectId);
+                }
+                window.location.href = url;
+            });
+        }
+
+        const btnCloseBank = document.getElementById("btnCloseQuestionBank");
+        if (btnCloseBank) {
+            btnCloseBank.addEventListener("click", () => {
+                let targetSubjectId = "";
+                const selectedCard = document.querySelector(".subject-card.selected");
+                if (selectedCard && selectedCard.getAttribute("data-subject-id")) {
+                    targetSubjectId = selectedCard.getAttribute("data-subject-id");
+                }
+
+                if (isSelectForExamMode && examClassId) {
+                    const viewParam = examCategory === "MIDTERM"
+                        ? "create-midterm"
+                        : (examCategory === "FINAL" ? "create-final" : "create-quiz15");
+                    let backUrl = "/teacher/class-detail?classId=" + encodeURIComponent(examClassId) + "&view=" + viewParam;
+                    if (targetSubjectId) {
+                        backUrl += "&subjectId=" + encodeURIComponent(targetSubjectId);
+                    }
+                    if (examCategory) {
+                        backUrl += "&examCategory=" + encodeURIComponent(examCategory);
+                    }
+                    window.location.href = backUrl;
+                    return;
+                }
+
+                let url = questionsBaseUrl;
+                if (targetSubjectId) {
+                    const sep = url.includes("?") ? "&" : "?";
+                    url += sep + "subjectId=" + encodeURIComponent(targetSubjectId);
+                }
+                window.location.href = url;
+            });
+        }
+
+        function applyFilters() {
+            document.querySelectorAll(".filter-row").forEach(row => {
+                const rowType = (row.getAttribute("data-type") || "").toUpperCase();
+                const matchesType = activeTypeFilter === "ALL" || rowType.includes(activeTypeFilter);
+                const matchesSearch = !searchKeyword || row.textContent.toLowerCase().includes(searchKeyword);
+                row.style.display = (matchesType && matchesSearch) ? "" : "none";
+            });
+            syncTenRowScrollHeight();
+        }
+
+        document.querySelectorAll(".filter-pill").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                activeTypeFilter = btn.getAttribute("data-type-filter") || "ALL";
+                applyFilters();
+            });
+        });
+
+        const searchInput = document.getElementById("questionSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                searchKeyword = this.value.trim().toLowerCase();
+                applyFilters();
+            });
+        }
+
+        function updateGeneratedCounter() {
+            const counter = document.getElementById("generatedSelectedCounter");
+            if (!counter) return;
+            const checkedCount = document.querySelectorAll(".row-check:checked").length;
+            counter.textContent = "Đã chọn: " + checkedCount + " câu";
+        }
+
+        const selectAll = document.getElementById("selectAllQuestions");
+        if (selectAll) {
+            selectAll.addEventListener("change", () => {
+                document.querySelectorAll(".row-check").forEach(cb => {
+                    const tr = cb.closest("tr");
+                    if (!tr || tr.style.display !== "none") {
+                        cb.checked = selectAll.checked;
+                    }
+                });
+                updateGeneratedCounter();
+            });
+        }
+
+        document.querySelectorAll(".row-check").forEach(cb => {
+            cb.addEventListener("change", updateGeneratedCounter);
+        });
+
+        const btnRemoveDraft = document.getElementById("btnRemoveFromDraft");
+        const btnAddToBank = document.getElementById("btnAddToBank");
+        if (btnRemoveDraft) {
+            btnRemoveDraft.addEventListener("click", () => {
+                draftActionIntent = "REMOVE";
+            });
+        }
+        if (btnAddToBank) {
+            btnAddToBank.addEventListener("click", () => {
+                draftActionIntent = "SAVE";
+            });
+        }
+
+        const saveForm = document.getElementById("saveSelectedQuestionsForm");
+        if (saveForm) {
+            saveForm.addEventListener("submit", function (e) {
+                const checkedCount = document.querySelectorAll(".row-check:checked").length;
+                if (draftActionIntent === "REMOVE") {
+                    if (checkedCount === 0) {
+                        e.preventDefault();
+                        showOneSecondAlert("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi bản xuất.", true);
+                        return;
+                    }
+                    const ok = window.confirm("Xóa " + checkedCount + " câu hỏi đã chọn khỏi danh sách bản xuất?");
+                    if (!ok) {
+                        e.preventDefault();
+                    }
+                    draftActionIntent = "SAVE";
+                    return;
+                }
+
+                if (checkedCount === 0) {
+                    e.preventDefault();
+                    showOneSecondAlert("Thêm thất bại: vui lòng chọn ít nhất một câu hỏi.", true);
+                }
+            });
+        }
+
+        function updateBankCounter() {
+            const counter = document.getElementById("bankSelectedCounter");
+            const topWarn = document.getElementById("liveStreamLimitWarning");
+            const footWarn = document.getElementById("bankFooterWarning");
+
+            const checkedBoxes = Array.from(document.querySelectorAll(".bank-row-check:checked"));
+            const checkedCount = checkedBoxes.length;
+            if (counter) {
+                counter.textContent = "Đã chọn: " + checkedCount + " câu";
+            }
+
+            if (isSelectForExamMode) {
+                let mcqCount = 0;
+                let fillCount = 0;
+                checkedBoxes.forEach(cb => {
+                    const qt = (cb.getAttribute("data-qtype") || "MULTIPLE_CHOICE").toUpperCase();
+                    if (qt === "FILL_BLANK") fillCount++;
+                    else mcqCount++;
+                });
+
+                let warnMsg = "";
+                if (mcqCount > maxMcqAllowed) {
+                    warnMsg = "Cảnh báo: đã chọn " + mcqCount + " câu trắc nghiệm, vượt mức tối đa " + maxMcqAllowed + " câu cho luồng " + examCategoryLabel + "!";
+                } else if (fillCount > maxFillAllowed) {
+                    warnMsg = "Cảnh báo: đã chọn " + fillCount + " câu điền từ, vượt mức tối đa " + maxFillAllowed + " câu cho luồng " + examCategoryLabel + "!";
+                }
+
+                if (topWarn) {
+                    if (warnMsg) {
+                        topWarn.style.display = "";
+                        topWarn.textContent = warnMsg;
+                    } else {
+                        topWarn.style.display = "none";
+                        topWarn.textContent = "";
+                    }
+                }
+                if (footWarn) {
+                    if (warnMsg) {
+                        footWarn.style.display = "";
+                        footWarn.textContent = warnMsg;
+                    } else {
+                        footWarn.style.display = "none";
+                        footWarn.textContent = "";
+                    }
+                }
+            }
+
+            const allBankBoxes = Array.from(document.querySelectorAll(".bank-row-check"));
+            const selectAllBank = document.getElementById("selectAllBankQuestions");
+            if (selectAllBank) {
+                selectAllBank.checked = allBankBoxes.length > 0 && checkedCount === allBankBoxes.length;
+            }
+        }
+
+        const selectAllBank = document.getElementById("selectAllBankQuestions");
+        if (selectAllBank) {
+            selectAllBank.addEventListener("change", () => {
+                document.querySelectorAll(".bank-row-check").forEach(cb => {
+                    const tr = cb.closest("tr");
+                    if (!tr || tr.style.display !== "none") {
+                        cb.checked = selectAllBank.checked;
+                    }
+                });
+                updateBankCounter();
+            });
+        }
+
+        document.querySelectorAll(".bank-row-check").forEach(cb => {
+            cb.addEventListener("change", updateBankCounter);
+        });
+
+        const bankActionForm = document.getElementById("bankQuestionsActionForm");
+        if (bankActionForm) {
+            bankActionForm.addEventListener("submit", function (e) {
+                const checkedCount = document.querySelectorAll(".bank-row-check:checked").length;
+                if (!isSelectForExamMode && checkedCount === 0) {
+                    e.preventDefault();
+                    showOneSecondAlert("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi ngân hàng.", true);
+                    return;
+                }
+                if (!isSelectForExamMode) {
+                    const ok = window.confirm("Bạn có chắc chắn muốn xóa " + checkedCount + " câu hỏi đã chọn khỏi ngân hàng câu hỏi?");
+                    if (!ok) {
+                        e.preventDefault();
+                    }
+                }
+            });
+        }
+
+        window.addEventListener("load", () => {
+            updateBankCounter();
+            syncTenRowScrollHeight();
+        });
+        window.addEventListener("resize", syncTenRowScrollHeight);
+        updateBankCounter();
+        syncTenRowScrollHeight();
+    })();
+    /*]]>*/
+</script>
+</body>
+</html>

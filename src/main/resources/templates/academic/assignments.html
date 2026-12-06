@@ -6,66 +6,742 @@
     <title>Phân công giảng dạy - SmartEdu</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: "Segoe UI", Roboto, Arial, sans-serif; background: #eef2f7; color: #1e293b; min-height: 100vh; display: flex; }
-        .sidebar { width: 235px; min-width: 235px; background: #ffffff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; transition: width 0.2s ease, min-width 0.2s ease; }
-        body.sidebar-collapsed .sidebar { width: 0; min-width: 0; overflow: hidden; border-right: none; }
-        .sidebar-brand { height: 54px; padding: 0 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f1f5f9; font-size: 20px; font-weight: 700; color: #1e40af; white-space: nowrap; }
+        body {
+            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            background: #eef2f7;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+        }
+        .sidebar {
+            width: 235px;
+            min-width: 235px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s ease, min-width 0.2s ease;
+        }
+        body.sidebar-collapsed .sidebar {
+            width: 0;
+            min-width: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+        .sidebar-brand {
+            height: 54px;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e40af;
+            white-space: nowrap;
+        }
         .sidebar-brand svg { width: 24px; height: 24px; fill: #2563eb; flex-shrink: 0; }
         .sidebar-menu { padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
-        .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 6px; text-decoration: none; font-size: 13.5px; font-weight: 500; color: #334155; white-space: nowrap; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #334155;
+            white-space: nowrap;
+            transition: background-color 0.15s, color 0.15s;
+        }
         .nav-item:hover { background: #f1f5f9; color: #0f172a; }
         .nav-item.active { background: #1976d2; color: #ffffff; font-weight: 600; }
         .main-wrapper { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-        .topbar { height: 54px; background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%); color: #ffffff; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; }
-        .topbar-title { font-size: 16px; font-weight: 600; }
-        .topbar-right { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-        .logout-inline-btn { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 5px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
-        .logout-inline-btn:hover { background: rgba(255, 255, 255, 0.28); }
-        .sub-toolbar { height: 44px; background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .hamburger-btn { width: 32px; height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+
+        .topbar {
+            height: 54px;
+            background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
+            color: #ffffff;
+            padding: 0 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            position: relative;
+            z-index: 50;
+        }
+        .topbar-title {
+            font-size: 15.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+        }
+        .notif-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .notif-btn {
+            position: relative;
+            background: none;
+            border: none;
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            padding: 4px;
+        }
+        .notif-badge {
+            position: absolute;
+            top: 1px;
+            right: 1px;
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+        }
+        .notif-panel {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 300px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            z-index: 200;
+            overflow: hidden;
+        }
+        .notif-panel.open { display: block; }
+        .notif-panel-header {
+            padding: 9px 14px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .notif-list { max-height: 240px; overflow-y: auto; }
+        .notif-item { padding: 9px 14px; border-bottom: 1px solid #f1f5f9; font-size: 12px; }
+        .notif-item.unread { background: #eff6ff; }
+        .notif-item:last-child { border-bottom: none; }
+        .notif-time { margin-top: 3px; font-size: 11px; color: #64748b; }
+
+        .profile-dropdown-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .profile-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px 3px 4px;
+            color: #ffffff;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease;
+        }
+        .profile-trigger:hover,
+        .profile-dropdown-wrapper.open .profile-trigger {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        .profile-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            color: #1565c0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12.5px;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            flex-shrink: 0;
+        }
+        .profile-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            max-width: 170px;
+        }
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-role {
+            font-size: 10.5px;
+            color: #dbeafe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-caret {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            opacity: 0.9;
+            flex-shrink: 0;
+        }
+        .profile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            z-index: 200;
+        }
+        .profile-menu::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 8px;
+        }
+        .profile-dropdown-wrapper:hover .profile-menu,
+        .profile-dropdown-wrapper.open .profile-menu {
+            display: block;
+        }
+        .profile-menu-header {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .profile-menu-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .profile-menu-role {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .profile-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .profile-menu-item svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            flex-shrink: 0;
+        }
+        .profile-menu-item:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .profile-menu-item.danger {
+            color: #b91c1c;
+        }
+        .profile-menu-item.danger:hover {
+            background: #fef2f2;
+            color: #991b1b;
+        }
+        .profile-menu-divider {
+            height: 1px;
+            background: #f1f5f9;
+            margin: 4px 0;
+        }
+
+        .sub-toolbar {
+            height: 44px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .hamburger-btn {
+            width: 32px;
+            height: 32px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .hamburger-btn:hover { background: #eef2f7; color: #0f172a; }
         .search-box { position: relative; width: 280px; }
-        .search-box input { width: 100%; height: 30px; padding: 5px 12px 5px 30px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; color: #1e293b; outline: none; }
+        .search-box input {
+            width: 100%;
+            height: 30px;
+            padding: 5px 12px 5px 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            color: #1e293b;
+            outline: none;
+        }
         .search-box input:focus { border-color: #2563eb; }
-        .search-box svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: #64748b; }
+        .search-box svg {
+            position: absolute;
+            left: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            fill: #64748b;
+        }
         .content { padding: 16px 20px 24px; }
-        .content-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+        .content-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
         .page-title { font-size: 20px; font-weight: 700; color: #0f172a; }
         .page-subtitle { font-size: 12.5px; color: #64748b; margin-top: 2px; }
-        .flash-msg { padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; margin-bottom: 14px; transition: opacity 0.35s ease, transform 0.35s ease; }
+        .flash-msg {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 14px;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
         .flash-msg.is-hiding { opacity: 0; transform: translateY(-4px); }
         .flash-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
         .flash-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
-        .mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .stat-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; }
+        .mini-stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .stat-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
         .stat-label { font-size: 12px; color: #64748b; font-weight: 600; margin-bottom: 4px; }
         .stat-value { font-size: 19px; font-weight: 700; color: #0f172a; }
-        .stat-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; }
+        .stat-tag {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
         .stat-tag.purple { background: #f5f3ff; color: #6d28d9; }
         .stat-tag.amber { background: #fffbeb; color: #b45309; }
+        .stat-tag.emerald { background: #ecfdf5; color: #047857; }
 
-        .section-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 14px; align-items: stretch; }
-        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; height: 100%; }
-        .card-header-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+        .section-split {
+            display: grid;
+            grid-template-columns: 390px minmax(0, 1fr);
+            gap: 14px;
+            align-items: start;
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-header-flex {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .card-header-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
         .card-title { font-size: 14px; font-weight: 600; color: #0f172a; }
-        .card-count { font-size: 12px; font-weight: 600; color: #1d4ed8; background: #eff6ff; padding: 2px 8px; border-radius: 999px; }
+        .edit-badge {
+            display: none;
+            font-size: 11px;
+            font-weight: 600;
+            color: #b45309;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .edit-badge.active { display: inline-block; }
+        .card-count {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1d4ed8;
+            background: #eff6ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .btn-bulk-delete {
+            display: none;
+            padding: 4px 10px;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .btn-bulk-delete.active {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-bulk-delete:hover {
+            background: #b91c1c;
+        }
+        .btn-delete-all-header {
+            padding: 3px 8px;
+            border: 1px solid #fecaca;
+            border-radius: 5px;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            line-height: 1.2;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .btn-delete-all-header:hover {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #dc2626;
+        }
         .form-group { margin-bottom: 10px; }
-        .form-label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
-        .form-control { width: 100%; height: 34px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; color: #1e293b; background: #ffffff; }
-        .btn-primary { width: 100%; height: 36px; border: none; border-radius: 6px; background: #1976d2; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 6px; }
+        .form-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 4px;
+        }
+        .form-control {
+            width: 100%;
+            height: 34px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            color: #1e293b;
+            background: #ffffff;
+        }
+        .form-control.is-invalid {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+        }
+
+        .multi-select-box {
+            position: relative;
+            width: 100%;
+        }
+        .multi-select-trigger {
+            width: 100%;
+            height: 34px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            color: #1e293b;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.15s ease;
+        }
+        .multi-select-trigger:hover,
+        .multi-select-box.open .multi-select-trigger {
+            border-color: #2563eb;
+        }
+        .multi-select-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+        .multi-select-caret {
+            width: 15px;
+            height: 15px;
+            fill: #475569;
+            flex-shrink: 0;
+            transition: transform 0.15s ease;
+        }
+        .multi-select-box.open .multi-select-caret {
+            transform: rotate(180deg);
+        }
+        .multi-select-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+            z-index: 90;
+            max-height: 136px;
+            overflow-y: auto;
+        }
+        .multi-select-box.open .multi-select-dropdown {
+            display: block;
+        }
+        .multi-check-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 34px;
+            padding: 0 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 12.5px;
+            color: #1e293b;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.12s ease;
+        }
+        .multi-check-item:last-child {
+            border-bottom: none;
+        }
+        .multi-check-item:hover {
+            background: #eff6ff;
+        }
+        .multi-check-item.is-checked {
+            background: #ecfdf5;
+            color: #065f46;
+            font-weight: 600;
+        }
+        .multi-check-item input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            accent-color: #16a34a;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .multi-check-item span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .multi-empty-note {
+            height: 34px;
+            padding: 0 10px;
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            color: #64748b;
+            font-style: italic;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .btn-primary {
+            flex: 1;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            background: #1976d2;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
         .btn-primary:hover { background: #1565c0; }
+        .btn-cancel {
+            display: none;
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-cancel.active { display: inline-flex; align-items: center; justify-content: center; }
+        .btn-cancel:hover { background: #e2e8f0; }
 
-        .table-wrap { flex: 1; display: flex; flex-direction: column; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
-        table.data-table { width: 100%; height: 100%; border-collapse: collapse; font-size: 12.5px; }
-        .data-table th, .data-table td { padding: 9px 11px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; }
-        .data-table th { background: #f8fafc; color: #475569; font-weight: 600; white-space: nowrap; }
+        .table-wrap {
+            width: 100%;
+            max-height: 460px;
+            overflow-x: auto;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+        .data-table th, .data-table td {
+            padding: 9px 11px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            color: #334155;
+            height: 42px;
+        }
+        .data-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: inset 0 -1px 0 #e2e8f0;
+        }
+        .data-table tbody tr.academic-filter-row {
+            cursor: pointer;
+            transition: background-color 0.12s ease;
+        }
         .data-table tbody tr:nth-child(even) { background: #f8fafc; }
+        .data-table tbody tr.academic-filter-row:hover { background: #eff6ff; }
+        .data-table tbody tr.academic-filter-row.selected-row {
+            background: #dbeafe;
+        }
         .data-table tbody tr:last-child td { border-bottom: none; }
-        .empty-row { text-align: center !important; vertical-align: middle !important; color: #64748b !important; padding: 36px 16px !important; line-height: 1.6; }
-        .pill-code { display: inline-block; background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 4px; padding: 1px 6px; font-weight: 600; font-size: 11.5px; }
+        .empty-row {
+            text-align: center !important;
+            vertical-align: middle !important;
+            color: #64748b !important;
+            padding: 36px 16px !important;
+            line-height: 1.6;
+        }
+        .pill-code {
+            display: inline-block;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-weight: 600;
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+        .pill-all-subjects {
+            display: inline-block;
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-weight: 600;
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+        .action-header-flex {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .action-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .row-select-cb {
+            width: 15px;
+            height: 15px;
+            accent-color: #1976d2;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+        .btn-edit-row {
+            padding: 4px 9px;
+            border: 1px solid #bfdbfe;
+            border-radius: 5px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-edit-row:hover { background: #dbeafe; }
+        .btn-delete-row {
+            padding: 4px 9px;
+            border: 1px solid #fecaca;
+            border-radius: 5px;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-delete-row:hover { background: #fee2e2; }
 
-        @media (max-width: 1100px) { .section-split { grid-template-columns: 1fr; } .mini-stats { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) { body { flex-direction: column; } .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; } }
+        @media (max-width: 1100px) {
+            .section-split { grid-template-columns: 1fr; }
+            .mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
+            .mini-stats { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -76,11 +752,12 @@
     </div>
     <nav class="sidebar-menu">
         <a th:href="@{/academic/dashboard}" class="nav-item"><span>Tổng quan Đào tạo</span></a>
-        <a th:href="@{/academic/subjects}" class="nav-item"><span>Môn học</span></a>
         <a th:href="@{/academic/departments}" class="nav-item"><span>Khoa / Bộ môn</span></a>
         <a th:href="@{/academic/courses}" class="nav-item"><span>Khóa học</span></a>
+        <a th:href="@{/academic/subjects}" class="nav-item"><span>Môn học</span></a>
         <a th:href="@{/academic/classes}" class="nav-item"><span>Lớp học</span></a>
         <a th:href="@{/academic/assignments}" class="nav-item active"><span>Phân công giảng dạy</span></a>
+        <a th:href="@{/academic/exams}" class="nav-item"><span>Kỳ thi</span></a>
     </nav>
 </aside>
 
@@ -88,10 +765,70 @@
     <header class="topbar">
         <div class="topbar-title">Cổng Quản lý Đào tạo - SmartEdu</div>
         <div class="topbar-right">
-            <span>Xin chào, <strong th:text="${currentUser}">academic</strong></span>
-            <form th:action="@{/logout}" method="post" style="display:inline;">
-                <button type="submit" class="logout-inline-btn">Đăng xuất</button>
-            </form>
+            <div class="notif-wrap" id="notifDropdownWrapper">
+                <button type="button" id="notifBellBtn" class="notif-btn" aria-label="Thông báo">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                    </svg>
+                    <span class="notif-badge" th:if="${unreadNotificationsCount == null or unreadNotificationsCount > 0}"></span>
+                </button>
+                <div id="notifDropdown" class="notif-panel">
+                    <div class="notif-panel-header">
+                        <span>Thông báo</span>
+                        <span th:text="${(unreadNotificationsCount != null ? unreadNotificationsCount : 0) + ' chưa đọc'}">0 chưa đọc</span>
+                    </div>
+                    <div class="notif-list">
+                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''">
+                            <div th:text="${n.title}">Thông báo</div>
+                            <div class="notif-time" th:text="${n.time}">Hôm nay</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
+                <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
+                    <span id="topbarAvatarFallback" class="profile-avatar"
+                          th:text="${currentUserAvatarInitial != null and !#strings.isEmpty(currentUserAvatarInitial) ? currentUserAvatarInitial : 'A'}">A</span>
+                    <span class="profile-meta">
+                        <span class="profile-name" id="topbarUserName"
+                              th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">academic</span>
+                        <span class="profile-role" id="topbarUserRole"
+                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Cán bộ đào tạo'}">Cán bộ đào tạo</span>
+                    </span>
+                    <svg class="profile-caret" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5z"/>
+                    </svg>
+                </button>
+
+                <div class="profile-menu" id="avatarDropdown" role="menu">
+                    <div class="profile-menu-header">
+                        <div class="profile-menu-name" id="menuUserName"
+                             th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">academic</div>
+                        <div class="profile-menu-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Cán bộ đào tạo'}">Cán bộ đào tạo</div>
+                    </div>
+
+                    <a th:href="@{/academic/profile}" class="profile-menu-item" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span>Trang cá nhân</span>
+                    </a>
+
+                    <div class="profile-menu-divider"></div>
+
+                    <form th:action="@{/logout}" method="post" style="margin:0;">
+                        <button type="submit" class="profile-menu-item danger" role="menuitem">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -109,18 +846,19 @@
         <div class="content-header">
             <div>
                 <h1 class="page-title">Phân công giảng dạy</h1>
-                <p class="page-subtitle">Gán giáo viên phụ trách môn học, khoa / bộ môn hoặc lớp học.</p>
+                <p class="page-subtitle">Gán giáo viên phụ trách môn học theo khóa học hoặc lớp học.</p>
             </div>
         </div>
 
-        <div th:if="${successMessage}" class="flash-msg flash-success" th:text="${successMessage}"></div>
-        <div th:if="${errorMessage}" class="flash-msg flash-error" th:text="${errorMessage}"></div>
+        <div id="clientValidationAlert" class="flash-msg flash-error" style="display:none;"></div>
+        <div th:if="${successMessage}" class="flash-msg flash-success server-flash-msg" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="flash-msg flash-error server-flash-msg" th:text="${errorMessage}"></div>
 
         <section class="mini-stats">
             <div class="stat-box">
                 <div>
                     <div class="stat-label">Tổng phân công</div>
-                    <div class="stat-value" th:text="${assignmentRows != null ? assignmentRows.size() : 0}">0</div>
+                    <div class="stat-value" th:text="${assignmentItems != null ? assignmentItems.size() : 0}">0</div>
                 </div>
                 <span class="stat-tag">Phân công</span>
             </div>
@@ -133,68 +871,155 @@
             </div>
             <div class="stat-box">
                 <div>
-                    <div class="stat-label">Môn học / Khoa khả dụng</div>
-                    <div class="stat-value" th:text="${subjectCount + departmentCount}">0</div>
+                    <div class="stat-label">Khóa học khả dụng</div>
+                    <div class="stat-value" th:text="${courseCount}">0</div>
                 </div>
-                <span class="stat-tag amber">Danh mục</span>
+                <span class="stat-tag amber">Khóa học</span>
+            </div>
+            <div class="stat-box">
+                <div>
+                    <div class="stat-label">Môn học khả dụng</div>
+                    <div class="stat-value" th:text="${subjectCount}">0</div>
+                </div>
+                <span class="stat-tag emerald">Môn học</span>
             </div>
         </section>
 
         <section class="section-split">
             <div class="card">
-                <div class="card-header-flex"><div class="card-title">Phân công giảng dạy</div></div>
-                <form th:action="@{/academic/assignments/assign}" method="post">
+                <div class="card-header-flex">
+                    <div class="card-title" id="assignmentFormTitle">Phân công giảng dạy</div>
+                    <span class="edit-badge" id="assignmentEditBadge">Đang chỉnh sửa</span>
+                </div>
+
+                <form id="assignmentForm" th:action="@{/academic/assignments/assign}" method="post" novalidate>
+                    <input type="hidden" name="oldTeacherId" id="oldTeacherIdInput">
+                    <input type="hidden" name="oldCourseId" id="oldCourseIdInput">
+                    <input type="hidden" name="oldClassId" id="oldClassIdInput">
+                    <input type="hidden" name="oldSubjectId" id="oldSubjectIdInput">
+
                     <div class="form-group">
-                        <label class="form-label">Giáo viên *</label>
-                        <select name="teacherId" class="form-control" required>
+                        <label class="form-label" for="teacherSelect">Giáo viên *</label>
+                        <select name="teacherId" id="teacherSelect" class="form-control">
                             <option value="">-- Chọn giáo viên --</option>
                             <option th:each="t : ${teacherOptions}" th:value="${t.id}" th:text="${t.label}"></option>
                         </select>
                     </div>
+
                     <div class="form-group">
-                        <label class="form-label">Môn học</label>
-                        <select name="subjectId" class="form-control">
-                            <option value="">-- Chọn môn học --</option>
-                            <option th:each="s : ${subjectOptions}" th:value="${s.id}" th:text="${s.label}"></option>
+                        <label class="form-label" for="courseSelect">Khóa học *</label>
+                        <select name="courseId" id="courseSelect" class="form-control">
+                            <option value="">-- Chọn khóa học --</option>
+                            <option th:each="c : ${courseOptions}" th:value="${c.id}" th:text="${c.label}"></option>
                         </select>
                     </div>
+
                     <div class="form-group">
-                        <label class="form-label">Khoa / Bộ môn</label>
-                        <select name="departmentId" class="form-control">
-                            <option value="">-- Chọn khoa / bộ môn --</option>
-                            <option th:each="d : ${departmentOptions}" th:value="${d.id}" th:text="${d.label}"></option>
-                        </select>
+                        <label class="form-label" for="classDropdownTrigger">Lớp học</label>
+                        <div class="multi-select-box" id="classMultiBox">
+                            <button type="button" class="multi-select-trigger" id="classDropdownTrigger" aria-expanded="false">
+                                <span class="multi-select-label" id="classTriggerText">-- Chọn toàn bộ lớp học (mặc định tất cả) --</span>
+                                <svg class="multi-select-caret" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M7 10l5 5 5-5z"/>
+                                </svg>
+                            </button>
+                            <div class="multi-select-dropdown" id="classCheckboxList"></div>
+                        </div>
                     </div>
-                    <div class="form-group" th:if="${classOptions != null and !classOptions.isEmpty()}">
-                        <label class="form-label">Lớp học (tùy chọn)</label>
-                        <select name="classId" class="form-control">
-                            <option value="">-- Chọn lớp học --</option>
-                            <option th:each="cl : ${classOptions}" th:value="${cl.id}" th:text="${cl.label}"></option>
-                        </select>
+
+                    <div class="form-group">
+                        <label class="form-label" for="subjectDropdownTrigger">Môn học</label>
+                        <div class="multi-select-box" id="subjectMultiBox">
+                            <button type="button" class="multi-select-trigger" id="subjectDropdownTrigger" aria-expanded="false">
+                                <span class="multi-select-label" id="subjectTriggerText">-- Chọn môn học (mặc định tất cả) --</span>
+                                <svg class="multi-select-caret" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M7 10l5 5 5-5z"/>
+                                </svg>
+                            </button>
+                            <div class="multi-select-dropdown" id="subjectCheckboxList"></div>
+                        </div>
                     </div>
-                    <button type="submit" class="btn-primary">Lưu phân công</button>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary" id="submitAssignmentBtn">Lưu phân công</button>
+                        <button type="button" class="btn-cancel" id="cancelEditBtn">Hủy</button>
+                    </div>
                 </form>
             </div>
 
             <div class="card">
                 <div class="card-header-flex">
                     <div class="card-title">Danh sách phân công giảng dạy</div>
-                    <span class="card-count" th:text="${assignmentRows.size() + ' phân công'}">0 phân công</span>
+                    <div class="card-header-right">
+                        <form id="bulkDeleteForm" th:action="@{/academic/assignments/delete-bulk}" method="post" style="margin:0;">
+                            <div id="bulkDeleteInputs"></div>
+                            <button type="button" id="bulkDeleteBtn" class="btn-bulk-delete">
+                                Xóa đã chọn (<span id="bulkSelectedCount">0</span>)
+                            </button>
+                        </form>
+                        <span class="card-count" th:text="${(assignmentItems != null ? assignmentItems.size() : 0) + ' phân công'}">0 phân công</span>
+                    </div>
                 </div>
                 <div class="table-wrap">
                     <table class="data-table">
-                        <thead><tr><th>#</th><th>Giáo viên</th><th>Đối tượng</th><th>Loại</th></tr></thead>
-                        <tbody>
-                        <tr class="academic-filter-row" th:each="row, iter : ${assignmentRows}" th:if="${assignmentRows != null and !assignmentRows.isEmpty()}">
-                            <td th:text="${iter.index + 1}">1</td>
-                            <td><strong th:text="${row[0]}">-</strong></td>
-                            <td th:text="${row[1]}">-</td>
-                            <td><span class="pill-code" th:text="${row[2]}">-</span></td>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Giáo viên</th>
+                            <th>Khóa / Lớp</th>
+                            <th>Môn học</th>
+                            <th>Số lượng lớp</th>
+                            <th>
+                                <div class="action-header-flex">
+                                    <span>Thao tác</span>
+                                    <button type="button" id="deleteAllBtn" class="btn-delete-all-header" title="Xóa tất cả phân công">Xóa tất cả</button>
+                                </div>
+                            </th>
                         </tr>
-                        <tr th:if="${assignmentRows == null or assignmentRows.isEmpty()}">
-                            <td colspan="4" class="empty-row">
+                        </thead>
+                        <tbody>
+                        <tr class="academic-filter-row"
+                            th:each="item, iter : ${assignmentItems}"
+                            th:if="${assignmentItems != null and !assignmentItems.isEmpty()}"
+                            th:attr="data-teacher-id=${item.teacherId},
+                                     data-course-id=${item.courseId != null ? item.courseId : ''},
+                                     data-class-id=${item.classId != null ? item.classId : ''},
+                                     data-subject-id=${item.subjectId != null ? item.subjectId : ''}">
+                            <td th:text="${iter.index + 1}">1</td>
+                            <td><strong th:text="${item.teacherName}">-</strong></td>
+                            <td>
+                                <span th:if="${item.className != null and !#strings.isEmpty(item.className)}" th:text="${item.className}">-</span>
+                                <span th:if="${(item.className == null or #strings.isEmpty(item.className)) and item.courseName != null and !#strings.isEmpty(item.courseName)}"
+                                      th:text="${item.courseName}">-</span>
+                                <span th:if="${(item.className == null or #strings.isEmpty(item.className)) and (item.courseName == null or #strings.isEmpty(item.courseName))}">Toàn bộ</span>
+                            </td>
+                            <td>
+                                <span th:if="${item.subjectId != null and item.subjectId == 0}" class="pill-all-subjects" th:text="${item.subjectName}">Toàn bộ môn học</span>
+                                <span th:if="${item.subjectId == null or item.subjectId != 0}" th:text="${item.subjectName}">-</span>
+                            </td>
+                            <td><span class="pill-code" th:text="${item.classCount + ' lớp'}">0 lớp</span></td>
+                            <td onclick="event.stopPropagation();">
+                                <div class="action-group">
+                                    <input type="checkbox"
+                                           class="row-select-cb assignment-row-cb"
+                                           th:value="${item.teacherId + '|' + (item.courseId != null ? item.courseId : 0) + '|' + (item.classId != null ? item.classId : 0) + '|' + (item.subjectId != null ? item.subjectId : 0)}"
+                                           title="Chọn dòng này để xóa">
+                                    <button type="button" class="btn-edit-row" th:attr="data-row-idx=${iter.index}">Sửa</button>
+                                    <form th:action="@{/academic/assignments/delete}" method="post" style="margin:0;"
+                                          onsubmit="return confirm('Xóa phân công giảng dạy này?');">
+                                        <input type="hidden" name="teacherId" th:value="${item.teacherId}">
+                                        <input type="hidden" name="subjectId" th:value="${item.subjectId}">
+                                        <input type="hidden" name="classId" th:value="${item.classId}">
+                                        <input type="hidden" name="courseId" th:value="${item.courseId}">
+                                        <button type="submit" class="btn-delete-row">Xóa</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${assignmentItems == null or assignmentItems.isEmpty()}">
+                            <td colspan="6" class="empty-row">
                                 Chưa có dữ liệu phân công giảng dạy.<br>
-                                Chọn giáo viên và môn học / khoa / lớp ở form bên trái rồi bấm <strong>Lưu phân công</strong>.
+                                Chọn giáo viên, khóa học, lớp học và môn học ở form bên trái rồi bấm <strong>Lưu phân công</strong>.
                             </td>
                         </tr>
                         </tbody>
@@ -205,20 +1030,638 @@
     </main>
 </div>
 
-<script>
+<script th:inline="javascript">
     (function () {
         const toggleBtn = document.getElementById("sidebarToggleBtn");
         if (toggleBtn) toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
-        const searchInput = document.getElementById("academicSearchInput");
+
+        const bellBtn = document.getElementById("notifBellBtn");
+        const notifDropdown = document.getElementById("notifDropdown");
+        const notifWrapper = document.getElementById("notifDropdownWrapper");
+        const avatarWrapper = document.getElementById("profileDropdownWrapper");
+        const avatarBtn = document.getElementById("profileTriggerBtn");
+        const avatarDropdown = document.getElementById("avatarDropdown");
+
+        if (bellBtn && notifDropdown) {
+            bellBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                notifDropdown.classList.toggle("open");
+                if (avatarDropdown) avatarDropdown.classList.remove("open");
+                if (avatarWrapper) avatarWrapper.classList.remove("open");
+                if (avatarBtn) avatarBtn.setAttribute("aria-expanded", "false");
+            });
+        }
+
+        if (avatarBtn && avatarDropdown && avatarWrapper) {
+            avatarBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                const isOpen = avatarDropdown.classList.toggle("open");
+                avatarWrapper.classList.toggle("open", isOpen);
+                avatarBtn.setAttribute("aria-expanded", String(isOpen));
+                if (notifDropdown) notifDropdown.classList.remove("open");
+            });
+        }
+
+        const classMultiBox = document.getElementById("classMultiBox");
+        const classDropdownTrigger = document.getElementById("classDropdownTrigger");
+        const classTriggerText = document.getElementById("classTriggerText");
+        const classCheckboxList = document.getElementById("classCheckboxList");
+
+        const subjectMultiBox = document.getElementById("subjectMultiBox");
+        const subjectDropdownTrigger = document.getElementById("subjectDropdownTrigger");
+        const subjectTriggerText = document.getElementById("subjectTriggerText");
+        const subjectCheckboxList = document.getElementById("subjectCheckboxList");
+
+        function closeAllMultiDropdowns() {
+            if (classMultiBox) {
+                classMultiBox.classList.remove("open");
+                if (classDropdownTrigger) classDropdownTrigger.setAttribute("aria-expanded", "false");
+            }
+            if (subjectMultiBox) {
+                subjectMultiBox.classList.remove("open");
+                if (subjectDropdownTrigger) subjectDropdownTrigger.setAttribute("aria-expanded", "false");
+            }
+        }
+
+        if (classDropdownTrigger && classMultiBox) {
+            classDropdownTrigger.addEventListener("click", function (e) {
+                e.stopPropagation();
+                const willOpen = !classMultiBox.classList.contains("open");
+                closeAllMultiDropdowns();
+                if (willOpen) {
+                    classMultiBox.classList.add("open");
+                    classDropdownTrigger.setAttribute("aria-expanded", "true");
+                }
+            });
+        }
+
+        if (subjectDropdownTrigger && subjectMultiBox) {
+            subjectDropdownTrigger.addEventListener("click", function (e) {
+                e.stopPropagation();
+                const willOpen = !subjectMultiBox.classList.contains("open");
+                closeAllMultiDropdowns();
+                if (willOpen) {
+                    subjectMultiBox.classList.add("open");
+                    subjectDropdownTrigger.setAttribute("aria-expanded", "true");
+                }
+            });
+        }
+
+        if (classCheckboxList) {
+            classCheckboxList.addEventListener("click", function (e) {
+                e.stopPropagation();
+            });
+        }
+        if (subjectCheckboxList) {
+            subjectCheckboxList.addEventListener("click", function (e) {
+                e.stopPropagation();
+            });
+        }
+
+        document.addEventListener("click", function (e) {
+            if (notifDropdown && notifWrapper && !notifWrapper.contains(e.target)) {
+                notifDropdown.classList.remove("open");
+            }
+            if (avatarDropdown && avatarWrapper && !avatarWrapper.contains(e.target)) {
+                avatarDropdown.classList.remove("open");
+                avatarWrapper.classList.remove("open");
+                if (avatarBtn) avatarBtn.setAttribute("aria-expanded", "false");
+            }
+            if ((classMultiBox && !classMultiBox.contains(e.target)) &&
+                (subjectMultiBox && !subjectMultiBox.contains(e.target))) {
+                closeAllMultiDropdowns();
+            }
+        });
+
+        const usernameKey = /*[[${currentUser != null ? currentUser : 'academic'}]]*/ "academic";
+        const initialName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "academic";
+        const rawRole = /*[[${currentUserRole != null ? currentUserRole : 'ACADEMIC_STAFF'}]]*/ "ACADEMIC_STAFF";
+        const roleMap = {
+            "ADMIN": "Quản trị viên",
+            "ACADEMIC_STAFF": "Cán bộ đào tạo",
+            "ACADEMIC": "Cán bộ đào tạo",
+            "TEACHER": "Giáo viên",
+            "STUDENT": "Học viên"
+        };
+        const serverRoleLabel = /*[[${currentUserRoleLabel}]]*/ null;
+        const initialRole = (serverRoleLabel && String(serverRoleLabel).trim() !== "")
+            ? String(serverRoleLabel)
+            : (roleMap[String(rawRole).toUpperCase()] || rawRole || "Cán bộ đào tạo");
+        const initialAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
+
+        let savedProfile = {};
+        try {
+            savedProfile = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}");
+        } catch (e) {
+            savedProfile = {};
+        }
+
+        const finalName = (savedProfile && savedProfile.fullName) ? savedProfile.fullName : (initialName || "Người dùng");
+        const finalAvatar = (savedProfile && savedProfile.avatarUrl && String(savedProfile.avatarUrl).length < 1500000)
+            ? savedProfile.avatarUrl
+            : (initialAvatar || "");
+
+        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
+        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
+        const topbarUserName = document.getElementById("topbarUserName");
+        const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
+
+        const parts = String(finalName).trim().split(/\s+/).filter(Boolean);
+        const initials = parts.length === 1
+            ? parts[0].slice(0, 2).toUpperCase()
+            : ((parts[0][0] || "A") + (parts[parts.length - 1][0] || "")).toUpperCase();
+
+        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials || "A";
+        if (topbarAvatarImg && finalAvatar) {
+            topbarAvatarImg.src = finalAvatar;
+            topbarAvatarImg.style.display = "inline-flex";
+            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+        }
+        if (topbarUserName) topbarUserName.textContent = finalName;
+        if (topbarUserRole) topbarUserRole.textContent = initialRole;
+        if (menuUserName) menuUserName.textContent = finalName;
+        if (menuUserRole) menuUserRole.textContent = initialRole;
+
+        const allClasses = /*[[${classFilterMetaList}]]*/ [];
+        const allSubjects = /*[[${subjectOptions}]]*/ [];
+        const assignedSubjectIdsByClass = /*[[${assignedSubjectIdsByClass}]]*/ {};
+
+        const assignmentForm = document.getElementById("assignmentForm");
+        const clientValidationAlert = document.getElementById("clientValidationAlert");
+        const teacherSelect = document.getElementById("teacherSelect");
+        const courseSelect = document.getElementById("courseSelect");
+
+        const oldTeacherIdInput = document.getElementById("oldTeacherIdInput");
+        const oldCourseIdInput = document.getElementById("oldCourseIdInput");
+        const oldClassIdInput = document.getElementById("oldClassIdInput");
+        const oldSubjectIdInput = document.getElementById("oldSubjectIdInput");
+
+        const assignmentFormTitle = document.getElementById("assignmentFormTitle");
+        const assignmentEditBadge = document.getElementById("assignmentEditBadge");
+        const submitAssignmentBtn = document.getElementById("submitAssignmentBtn");
+        const cancelEditBtn = document.getElementById("cancelEditBtn");
+
+        let editingContext = null;
+        let clientAlertTimer = null;
+
+        function showClientError(message, targetEl) {
+            if (teacherSelect) teacherSelect.classList.remove("is-invalid");
+            if (courseSelect) courseSelect.classList.remove("is-invalid");
+
+            if (targetEl) {
+                targetEl.classList.add("is-invalid");
+                targetEl.focus();
+            }
+
+            if (clientValidationAlert) {
+                if (clientAlertTimer) clearTimeout(clientAlertTimer);
+                clientValidationAlert.textContent = message;
+                clientValidationAlert.classList.remove("is-hiding");
+                clientValidationAlert.style.display = "block";
+                clientAlertTimer = setTimeout(() => {
+                    clientValidationAlert.classList.add("is-hiding");
+                    setTimeout(() => {
+                        clientValidationAlert.style.display = "none";
+                    }, 350);
+                }, 3500);
+            } else {
+                alert(message);
+            }
+        }
+
+        function hideClientError() {
+            if (teacherSelect) teacherSelect.classList.remove("is-invalid");
+            if (courseSelect) courseSelect.classList.remove("is-invalid");
+            if (clientValidationAlert) {
+                clientValidationAlert.style.display = "none";
+                clientValidationAlert.classList.remove("is-hiding");
+            }
+        }
+
+        if (assignmentForm) {
+            assignmentForm.addEventListener("submit", function (e) {
+                const teacherVal = teacherSelect ? String(teacherSelect.value || "").trim() : "";
+                const courseVal = courseSelect ? String(courseSelect.value || "").trim() : "";
+
+                if (!teacherVal) {
+                    e.preventDefault();
+                    showClientError("Vui lòng chọn giáo viên cần phân công.", teacherSelect);
+                    return;
+                }
+
+                if (!courseVal) {
+                    e.preventDefault();
+                    showClientError("Vui lòng chọn khóa học cần phân công.", courseSelect);
+                    return;
+                }
+
+                hideClientError();
+            });
+        }
+
+        function getRequiredSubjectsOfClass(cl) {
+            const raw = (cl && cl.subjectIds && cl.subjectIds.length > 0)
+                ? cl.subjectIds
+                : (allSubjects || []).map(s => s.id);
+            return new Set(raw.map(Number).filter(v => !isNaN(v) && v > 0));
+        }
+
+        function getAssignedSubjectsSetForClass(classId, ignoreEditingSubjects) {
+            const raw = (assignedSubjectIdsByClass && (assignedSubjectIdsByClass[String(classId)] || assignedSubjectIdsByClass[Number(classId)])) || [];
+            const assigned = new Set(raw.map(Number).filter(v => !isNaN(v) && v > 0));
+            if (ignoreEditingSubjects && editingContext && Number(editingContext.classId) === Number(classId)) {
+                (editingContext.subjectIds || []).forEach(sid => assigned.delete(Number(sid)));
+            }
+            return assigned;
+        }
+
+        function isClassFullyAssigned(cl) {
+            const cid = Number(cl.id);
+            if (editingContext && Number(editingContext.classId) === cid) {
+                return false;
+            }
+            const required = getRequiredSubjectsOfClass(cl);
+            if (required.size === 0) return false;
+            const assigned = getAssignedSubjectsSetForClass(cid, false);
+            for (const sid of required) {
+                if (!assigned.has(sid)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function getCheckedClassIds() {
+            if (!classCheckboxList) return [];
+            return Array.from(classCheckboxList.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => Number(cb.value))
+                .filter(v => !isNaN(v) && v > 0);
+        }
+
+        function getCheckedSubjectIds() {
+            if (!subjectCheckboxList) return [];
+            return Array.from(subjectCheckboxList.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => Number(cb.value))
+                .filter(v => !isNaN(v) && v > 0);
+        }
+
+        function syncItemCheckedVisual(checkboxEl) {
+            const labelEl = checkboxEl ? checkboxEl.closest(".multi-check-item") : null;
+            if (labelEl) {
+                labelEl.classList.toggle("is-checked", Boolean(checkboxEl.checked));
+            }
+        }
+
+        function updateClassTriggerLabel() {
+            if (!classTriggerText || !classCheckboxList) return;
+            const checkedBoxes = Array.from(classCheckboxList.querySelectorAll('input[type="checkbox"]:checked'));
+            if (checkedBoxes.length === 0) {
+                const courseNum = courseSelect && courseSelect.value ? Number(courseSelect.value) : null;
+                classTriggerText.textContent = courseNum
+                    ? "-- Tất cả lớp thuộc khóa (mặc định tất cả) --"
+                    : "-- Chọn toàn bộ lớp học (mặc định tất cả) --";
+            } else {
+                const names = checkedBoxes.map(cb => cb.getAttribute("data-label") || "");
+                classTriggerText.textContent = names.join(", ");
+            }
+        }
+
+        function updateSubjectTriggerLabel() {
+            if (!subjectTriggerText || !subjectCheckboxList) return;
+            const checkedBoxes = Array.from(subjectCheckboxList.querySelectorAll('input[type="checkbox"]:checked'));
+            if (checkedBoxes.length === 0) {
+                subjectTriggerText.textContent = "-- Chọn môn học (mặc định tất cả) --";
+            } else {
+                const names = checkedBoxes.map(cb => cb.getAttribute("data-label") || "");
+                subjectTriggerText.textContent = names.join(", ");
+            }
+        }
+
+        function rebuildClassCheckboxes(selectedCourseId, preferredClassIds) {
+            if (!classCheckboxList) return;
+            const courseNum = selectedCourseId ? Number(selectedCourseId) : null;
+            const preferredSet = new Set((preferredClassIds || []).map(Number));
+
+            const matchedClasses = (allClasses || []).filter(cl => {
+                if (isClassFullyAssigned(cl)) return false;
+                if (!courseNum) return true;
+                return cl.courseId !== null && cl.courseId !== undefined && Number(cl.courseId) === courseNum;
+            });
+
+            classCheckboxList.innerHTML = "";
+            if (matchedClasses.length === 0) {
+                const emptyDiv = document.createElement("div");
+                emptyDiv.className = "multi-empty-note";
+                emptyDiv.textContent = "Tất cả lớp học đã được phân công đủ môn";
+                classCheckboxList.appendChild(emptyDiv);
+            } else {
+                matchedClasses.forEach(cl => {
+                    const cid = Number(cl.id);
+                    const lbl = document.createElement("label");
+                    lbl.className = "multi-check-item";
+
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.name = "classIds";
+                    cb.value = String(cid);
+                    cb.setAttribute("data-label", cl.label);
+                    if (preferredSet.has(cid)) {
+                        cb.checked = true;
+                        lbl.classList.add("is-checked");
+                    }
+                    cb.addEventListener("change", function () {
+                        syncItemCheckedVisual(cb);
+                        updateClassTriggerLabel();
+                        const currentCheckedSubs = getCheckedSubjectIds();
+                        rebuildSubjectCheckboxes(courseSelect ? courseSelect.value : null, getCheckedClassIds(), currentCheckedSubs);
+                    });
+
+                    const span = document.createElement("span");
+                    span.textContent = cl.label;
+
+                    lbl.appendChild(cb);
+                    lbl.appendChild(span);
+                    classCheckboxList.appendChild(lbl);
+                });
+            }
+            updateClassTriggerLabel();
+        }
+
+        function rebuildSubjectCheckboxes(selectedCourseId, selectedClassIds, preferredSubjectIds) {
+            if (!subjectCheckboxList) return;
+            const courseNum = selectedCourseId ? Number(selectedCourseId) : null;
+            const classIdList = (selectedClassIds || []).map(Number).filter(v => !isNaN(v) && v > 0);
+            const preferredSet = new Set((preferredSubjectIds || []).map(Number));
+
+            let scopedClasses = (allClasses || []).filter(cl => !isClassFullyAssigned(cl));
+            if (classIdList.length > 0) {
+                const classSet = new Set(classIdList);
+                scopedClasses = scopedClasses.filter(cl => classSet.has(Number(cl.id)));
+            } else if (courseNum) {
+                scopedClasses = scopedClasses.filter(cl => cl.courseId !== null && cl.courseId !== undefined && Number(cl.courseId) === courseNum);
+            }
+
+            const availableSubjectIds = new Set();
+            if (scopedClasses.length > 0) {
+                scopedClasses.forEach(cl => {
+                    const cid = Number(cl.id);
+                    const required = getRequiredSubjectsOfClass(cl);
+                    const assigned = getAssignedSubjectsSetForClass(cid, true);
+                    required.forEach(sid => {
+                        if (!assigned.has(sid) || preferredSet.has(sid)) {
+                            availableSubjectIds.add(sid);
+                        }
+                    });
+                });
+            } else {
+                (allSubjects || []).forEach(s => availableSubjectIds.add(Number(s.id)));
+            }
+
+            const subjectsToShow = (allSubjects || []).filter(s => availableSubjectIds.has(Number(s.id)));
+
+            subjectCheckboxList.innerHTML = "";
+            if (subjectsToShow.length === 0) {
+                const emptyDiv = document.createElement("div");
+                emptyDiv.className = "multi-empty-note";
+                emptyDiv.textContent = "Không còn môn học trống trong lớp này";
+                subjectCheckboxList.appendChild(emptyDiv);
+            } else {
+                subjectsToShow.forEach(s => {
+                    const sid = Number(s.id);
+                    const lbl = document.createElement("label");
+                    lbl.className = "multi-check-item";
+
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.name = "subjectIds";
+                    cb.value = String(sid);
+                    cb.setAttribute("data-label", s.label);
+                    if (preferredSet.has(sid)) {
+                        cb.checked = true;
+                        lbl.classList.add("is-checked");
+                    }
+                    cb.addEventListener("change", function () {
+                        syncItemCheckedVisual(cb);
+                        updateSubjectTriggerLabel();
+                    });
+
+                    const span = document.createElement("span");
+                    span.textContent = s.label;
+
+                    lbl.appendChild(cb);
+                    lbl.appendChild(span);
+                    subjectCheckboxList.appendChild(lbl);
+                });
+            }
+            updateSubjectTriggerLabel();
+        }
+
+        if (teacherSelect) {
+            teacherSelect.addEventListener("change", function () {
+                if (this.value) {
+                    this.classList.remove("is-invalid");
+                    hideClientError();
+                }
+                const currentCheckedClasses = getCheckedClassIds();
+                const currentCheckedSubs = getCheckedSubjectIds();
+                rebuildClassCheckboxes(courseSelect ? courseSelect.value : null, currentCheckedClasses);
+                rebuildSubjectCheckboxes(courseSelect ? courseSelect.value : null, getCheckedClassIds(), currentCheckedSubs);
+            });
+        }
+
+        if (courseSelect) {
+            courseSelect.addEventListener("change", function () {
+                if (this.value) {
+                    this.classList.remove("is-invalid");
+                    hideClientError();
+                }
+                rebuildClassCheckboxes(this.value, []);
+                rebuildSubjectCheckboxes(this.value, [], []);
+            });
+        }
+
         const filterRows = Array.from(document.querySelectorAll(".academic-filter-row"));
+
+        function clearRowSelection() {
+            filterRows.forEach(r => r.classList.remove("selected-row"));
+        }
+
+        function resetFormToCreateMode() {
+            editingContext = null;
+            clearRowSelection();
+            closeAllMultiDropdowns();
+            hideClientError();
+            if (teacherSelect) teacherSelect.value = "";
+            if (courseSelect) courseSelect.value = "";
+
+            if (oldTeacherIdInput) oldTeacherIdInput.value = "";
+            if (oldCourseIdInput) oldCourseIdInput.value = "";
+            if (oldClassIdInput) oldClassIdInput.value = "";
+            if (oldSubjectIdInput) oldSubjectIdInput.value = "";
+
+            rebuildClassCheckboxes(null, []);
+            rebuildSubjectCheckboxes(null, [], []);
+
+            if (assignmentFormTitle) assignmentFormTitle.textContent = "Phân công giảng dạy";
+            if (assignmentEditBadge) assignmentEditBadge.classList.remove("active");
+            if (submitAssignmentBtn) submitAssignmentBtn.textContent = "Lưu phân công";
+            if (cancelEditBtn) cancelEditBtn.classList.remove("active");
+        }
+
+        function populateFormFromRow(row) {
+            if (!row) return;
+            clearRowSelection();
+            closeAllMultiDropdowns();
+            hideClientError();
+            row.classList.add("selected-row");
+
+            const tId = row.getAttribute("data-teacher-id") || "";
+            const coId = row.getAttribute("data-course-id") || "";
+            const clId = row.getAttribute("data-class-id") || "";
+            const sId = row.getAttribute("data-subject-id") || "";
+
+            const classNum = clId ? Number(clId) : null;
+            const subNum = sId ? Number(sId) : 0;
+
+            let initialSubjectIds = [];
+            if (subNum > 0) {
+                initialSubjectIds = [subNum];
+            } else if (classNum) {
+                const targetCl = (allClasses || []).find(c => Number(c.id) === classNum);
+                if (targetCl) {
+                    initialSubjectIds = Array.from(getRequiredSubjectsOfClass(targetCl));
+                } else {
+                    initialSubjectIds = (allSubjects || []).map(s => Number(s.id));
+                }
+            }
+
+            editingContext = {
+                teacherId: tId ? Number(tId) : null,
+                classId: classNum,
+                subjectIds: initialSubjectIds
+            };
+
+            if (teacherSelect) teacherSelect.value = tId;
+            if (courseSelect) courseSelect.value = coId;
+
+            if (oldTeacherIdInput) oldTeacherIdInput.value = tId;
+            if (oldCourseIdInput) oldCourseIdInput.value = coId;
+            if (oldClassIdInput) oldClassIdInput.value = clId;
+            if (oldSubjectIdInput) oldSubjectIdInput.value = sId;
+
+            const classList = classNum ? [classNum] : [];
+            rebuildClassCheckboxes(coId || null, classList);
+
+            const effectiveClassIds = getCheckedClassIds();
+            if (oldClassIdInput) oldClassIdInput.value = effectiveClassIds.length > 0 ? String(effectiveClassIds[0]) : clId;
+
+            rebuildSubjectCheckboxes(coId || null, effectiveClassIds, initialSubjectIds);
+
+            if (assignmentFormTitle) assignmentFormTitle.textContent = "Chỉnh sửa phân công giảng dạy";
+            if (assignmentEditBadge) assignmentEditBadge.classList.add("active");
+            if (submitAssignmentBtn) submitAssignmentBtn.textContent = "Cập nhật phân công";
+            if (cancelEditBtn) cancelEditBtn.classList.add("active");
+
+            if (teacherSelect) teacherSelect.focus();
+        }
+
+        filterRows.forEach(row => {
+            row.addEventListener("click", function () {
+                populateFormFromRow(this);
+            });
+            const editBtn = row.querySelector(".btn-edit-row");
+            if (editBtn) {
+                editBtn.addEventListener("click", function (e) {
+                    e.stopPropagation();
+                    populateFormFromRow(row);
+                });
+            }
+        });
+
+        if (cancelEditBtn) {
+            cancelEditBtn.addEventListener("click", resetFormToCreateMode);
+        }
+
+        const deleteAllBtn = document.getElementById("deleteAllBtn");
+        const rowCheckboxes = Array.from(document.querySelectorAll(".assignment-row-cb"));
+        const bulkDeleteBtn = document.getElementById("bulkDeleteBtn");
+        const bulkSelectedCount = document.getElementById("bulkSelectedCount");
+        const bulkDeleteForm = document.getElementById("bulkDeleteForm");
+        const bulkDeleteInputs = document.getElementById("bulkDeleteInputs");
+
+        function updateBulkDeleteState() {
+            const checked = rowCheckboxes.filter(cb => cb.checked);
+            if (bulkSelectedCount) {
+                bulkSelectedCount.textContent = String(checked.length);
+            }
+            if (bulkDeleteBtn) {
+                bulkDeleteBtn.classList.toggle("active", checked.length > 0);
+            }
+        }
+
+        rowCheckboxes.forEach(cb => {
+            cb.addEventListener("change", updateBulkDeleteState);
+        });
+
+        if (deleteAllBtn && bulkDeleteForm && bulkDeleteInputs) {
+            deleteAllBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (rowCheckboxes.length === 0) {
+                    alert("Hiện không có phân công giảng dạy nào để xóa.");
+                    return;
+                }
+                if (!confirm("Bạn có chắc chắn muốn xóa TẤT CẢ " + rowCheckboxes.length + " phân công giảng dạy?")) {
+                    return;
+                }
+                bulkDeleteInputs.innerHTML = "";
+                rowCheckboxes.forEach(cb => {
+                    const inp = document.createElement("input");
+                    inp.type = "hidden";
+                    inp.name = "selectedKeys";
+                    inp.value = cb.value;
+                    bulkDeleteInputs.appendChild(inp);
+                });
+                bulkDeleteForm.submit();
+            });
+        }
+
+        if (bulkDeleteBtn && bulkDeleteForm && bulkDeleteInputs) {
+            bulkDeleteBtn.addEventListener("click", function () {
+                const checked = rowCheckboxes.filter(cb => cb.checked);
+                if (checked.length === 0) return;
+                if (!confirm("Bạn có chắc chắn muốn xóa " + checked.length + " phân công giảng dạy đã chọn?")) {
+                    return;
+                }
+                bulkDeleteInputs.innerHTML = "";
+                checked.forEach(cb => {
+                    const inp = document.createElement("input");
+                    inp.type = "hidden";
+                    inp.name = "selectedKeys";
+                    inp.value = cb.value;
+                    bulkDeleteInputs.appendChild(inp);
+                });
+                bulkDeleteForm.submit();
+            });
+        }
+
+        rebuildClassCheckboxes(null, []);
+        rebuildSubjectCheckboxes(null, [], []);
+
+        const searchInput = document.getElementById("academicSearchInput");
         if (searchInput) {
             searchInput.addEventListener("input", function () {
                 const kw = this.value.trim().toLowerCase();
-                filterRows.forEach(row => { row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none"; });
+                filterRows.forEach(row => {
+                    row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none";
+                });
+                updateBulkDeleteState();
             });
         }
-        const flashMessages = Array.from(document.querySelectorAll(".flash-msg"));
-        flashMessages.forEach(msg => {
+
+        const serverFlashMessages = Array.from(document.querySelectorAll(".server-flash-msg"));
+        serverFlashMessages.forEach(msg => {
             setTimeout(() => {
                 msg.classList.add("is-hiding");
                 setTimeout(() => {

@@ -333,6 +333,19 @@
         .content { padding: 16px 20px 24px; }
         .content-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
         .page-title { font-size: 20px; font-weight: 700; color: #0f172a; }
+
+        .flash-msg {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 14px;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .flash-msg.is-hiding { opacity: 0; transform: translateY(-4px); }
+        .flash-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .flash-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
         .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
         .kpi-card {
             background: #ffffff;
@@ -351,14 +364,38 @@
         .kpi-badge.green { background: #ecfdf5; color: #047857; }
         .kpi-badge.amber { background: #fffbeb; color: #b45309; }
         .academic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; }
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; min-width: 0; }
         .card-header-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
         .card-title { font-size: 14px; font-weight: 600; color: #0f172a; }
-        .table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+
+        /* Hiển thị tối đa 5 dòng (~36px header + 5 * 39px = 231px), nhiều hơn sẽ cuộn dọc */
+        .table-wrap {
+            max-height: 233px;
+            overflow-x: auto;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
         table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-        .data-table th, .data-table td { padding: 9px 11px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; }
-        .data-table th { background: #f8fafc; color: #475569; font-weight: 600; white-space: nowrap; }
+        .data-table th, .data-table td {
+            padding: 9px 11px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            color: #334155;
+            height: 39px;
+            white-space: nowrap;
+        }
+        .data-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            box-shadow: inset 0 -1px 0 #e2e8f0;
+        }
         .data-table tbody tr:nth-child(even) { background: #f8fafc; }
+        .data-table tbody tr:hover { background: #eff6ff; }
         .data-table tbody tr:last-child td { border-bottom: none; }
         .empty-row { text-align: center !important; color: #64748b !important; padding: 18px 12px !important; }
         .pill-code {
@@ -371,6 +408,32 @@
             font-weight: 600;
             font-size: 11.5px;
         }
+        .exam-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #1d4ed8;
+            font-weight: 600;
+            text-decoration: none;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11.5px;
+        }
+        .exam-link:hover { background: #dbeafe; text-decoration: underline; }
+        .btn-approve {
+            padding: 4px 10px;
+            border: none;
+            border-radius: 5px;
+            background: #16a34a;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+        .btn-approve:hover { background: #15803d; }
         .card-footer-note {
             margin-top: 10px;
             padding-top: 8px;
@@ -405,6 +468,7 @@
         <a th:href="@{/academic/subjects}" class="nav-item"><span>Môn học</span></a>
         <a th:href="@{/academic/classes}" class="nav-item"><span>Lớp học</span></a>
         <a th:href="@{/academic/assignments}" class="nav-item"><span>Phân công giảng dạy</span></a>
+        <a th:href="@{/academic/exams}" class="nav-item"><span>Kỳ thi</span></a>
     </nav>
 </aside>
 
@@ -433,7 +497,6 @@
                 </div>
             </div>
 
-            <!-- Avatar + Tên + Vai trò + Dropdown hover giống hệt Admin -->
             <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
                 <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
                     <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
@@ -495,6 +558,9 @@
             <h1 class="page-title">Tổng quan Đào tạo</h1>
         </div>
 
+        <div th:if="${successMessage}" class="flash-msg flash-success server-flash-msg" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="flash-msg flash-error server-flash-msg" th:text="${errorMessage}"></div>
+
         <section class="kpi-grid">
             <div class="kpi-card"><div><div class="kpi-label">Cán bộ đào tạo</div><div class="kpi-val" th:text="${staffCount}">0</div></div><span class="kpi-badge">Điều phối</span></div>
             <div class="kpi-card"><div><div class="kpi-label">Giáo viên</div><div class="kpi-val" th:text="${teacherCount}">0</div></div><span class="kpi-badge purple">Giảng dạy</span></div>
@@ -503,77 +569,155 @@
         </section>
 
         <section class="academic-grid">
+            <!-- 1. DANH SÁCH KHÓA HỌC: ID, Mã, Tên khóa -->
             <div class="card">
                 <div class="card-header-flex"><div class="card-title">Danh sách khóa học</div></div>
                 <div class="table-wrap">
                     <table class="data-table">
-                        <thead><tr><th>#</th><th>Mã / ID</th><th>Thông tin</th></tr></thead>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>ID</th>
+                            <th>Mã</th>
+                            <th>Tên khóa</th>
+                        </tr>
+                        </thead>
                         <tbody>
                         <tr class="academic-filter-row" th:each="row, iter : ${courseRows}" th:if="${courseRows != null and !courseRows.isEmpty()}">
                             <td th:text="${iter.index + 1}">1</td>
-                            <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
-                            <td><span th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : 'Khóa học'}">Khóa học</span><span th:if="${row != null && row.length > 2 && row[2] != null}" th:text="${' — ' + row[2]}"></span></td>
+                            <td>
+                                <span class="pill-code"
+                                      th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span>
+                            </td>
+                            <td>
+                                <span class="pill-code"
+                                      th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</span>
+                            </td>
+                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : (row != null && row.length > 1 && row[1] != null ? row[1] : '-')}">-</td>
                         </tr>
-                        <tr th:if="${courseRows == null or courseRows.isEmpty()}"><td colspan="3" class="empty-row">Chưa có dữ liệu khóa học.</td></tr>
+                        <tr th:if="${courseRows == null or courseRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu khóa học.</td></tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="card-footer-note"><span>Bảng: <code>courses</code></span><span th:text="${'Tổng: ' + courseCount}">Tổng: 0</span></div>
             </div>
 
+            <!-- 2. DANH SÁCH LỚP HỌC: Tên lớp, Thời gian bắt đầu, Thời gian kết thúc -->
             <div class="card">
                 <div class="card-header-flex"><div class="card-title">Danh sách lớp học</div></div>
                 <div class="table-wrap">
                     <table class="data-table">
-                        <thead><tr><th>#</th><th>Mã / ID</th><th>Thông tin</th></tr></thead>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Mã / ID</th>
+                            <th>Tên lớp</th>
+                            <th>Thời gian bắt đầu</th>
+                            <th>Thời gian kết thúc</th>
+                        </tr>
+                        </thead>
                         <tbody>
                         <tr class="academic-filter-row" th:each="row, iter : ${classRows}" th:if="${classRows != null and !classRows.isEmpty()}">
                             <td th:text="${iter.index + 1}">1</td>
                             <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
-                            <td><span th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : 'Lớp học'}">Lớp học</span><span th:if="${row != null && row.length > 2 && row[2] != null}" th:text="${' — ' + row[2]}"></span></td>
+                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
+                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : '-'}">-</td>
+                            <td th:text="${row != null && row.length > 3 && row[3] != null ? row[3] : '-'}">-</td>
                         </tr>
-                        <tr th:if="${classRows == null or classRows.isEmpty()}"><td colspan="3" class="empty-row">Chưa có dữ liệu lớp học.</td></tr>
+                        <tr th:if="${classRows == null or classRows.isEmpty()}"><td colspan="5" class="empty-row">Chưa có dữ liệu lớp học.</td></tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="card-footer-note"><span>Bảng: <code>classes</code></span><span th:text="${'Tổng: ' + classCount}">Tổng: 0</span></div>
             </div>
 
+            <!-- 3. DANH SÁCH PHÂN CÔNG GIẢNG DẠY: Tên lớp chuẩn theo CSDL -->
             <div class="card">
                 <div class="card-header-flex"><div class="card-title">Danh sách phân công giảng dạy</div></div>
                 <div class="table-wrap">
                     <table class="data-table">
-                        <thead><tr><th>#</th><th>Giáo viên</th><th>Đối tượng</th><th>Loại</th></tr></thead>
-                        <tbody>
-                        <tr class="academic-filter-row" th:each="row, iter : ${assignmentRows}" th:if="${assignmentRows != null and !assignmentRows.isEmpty()}">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Giáo viên</th>
+                            <th>Đối tượng</th>
+                            <th>Tên lớp</th>
+                        </tr>
+                        </thead>
+                        <tbody id="dashboardAssignmentBody">
+                        <tr class="academic-filter-row assignment-row"
+                            th:each="row, iter : ${assignmentRows}"
+                            th:if="${assignmentRows != null and !assignmentRows.isEmpty()}"
+                            th:attr="data-class-id=${row != null && row.length > 3 && row[3] != null ? row[3].toString() : ''}">
                             <td th:text="${iter.index + 1}">1</td>
-                            <td th:text="${row[0]}">-</td>
-                            <td th:text="${row[1]}">-</td>
-                            <td><span class="pill-code" th:text="${row[2]}">-</span></td>
+                            <td th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</td>
+                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
+                            <td>
+                                <span class="pill-code assignment-class-badge"
+                                      th:text="${row != null && row.length > 2 && row[2] != null && !#strings.isEmpty(#strings.trim(row[2].toString())) ? row[2].toString() : '-'}">-</span>
+                            </td>
                         </tr>
                         <tr th:if="${assignmentRows == null or assignmentRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu phân công giảng dạy.</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer-note"><span>Phân công giáo viên</span><span th:text="${'Tổng: ' + assignmentRows.size()}">Tổng: 0</span></div>
+                <div class="card-footer-note"><span>Phân công giáo viên</span><span th:text="${'Tổng: ' + (assignmentRows != null ? assignmentRows.size() : 0)}">Tổng: 0</span></div>
             </div>
 
+            <!-- 4. DANH SÁCH KỲ THI CHỜ DUYỆT -->
             <div class="card">
-                <div class="card-header-flex"><div class="card-title">Danh sách kỳ thi</div></div>
+                <div class="card-header-flex">
+                    <div class="card-title">Danh sách kỳ thi chờ duyệt</div>
+                </div>
                 <div class="table-wrap">
                     <table class="data-table">
-                        <thead><tr><th>#</th><th>Mã / ID</th><th>Thông tin</th></tr></thead>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Mã / ID</th>
+                            <th>Tên kỳ thi</th>
+                            <th>Lớp</th>
+                            <th>Bài thi</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
                         <tbody>
-                        <tr class="academic-filter-row" th:each="row, iter : ${examRows}" th:if="${examRows != null and !examRows.isEmpty()}">
+                        <tr class="academic-filter-row"
+                            th:each="row, iter : ${pendingExamRows != null ? pendingExamRows : examRows}"
+                            th:if="${(pendingExamRows != null and !pendingExamRows.isEmpty()) or (examRows != null and !examRows.isEmpty())}">
                             <td th:text="${iter.index + 1}">1</td>
                             <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
-                            <td><span th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : 'Kỳ thi'}">Kỳ thi</span><span th:if="${row != null && row.length > 2 && row[2] != null}" th:text="${' — ' + row[2]}"></span></td>
+                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
+                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : '-'}">-</td>
+                            <td>
+                                <a th:if="${row != null && row.length > 3 && row[3] != null && !#strings.isEmpty(row[3])}"
+                                   th:href="${row[3]}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="exam-link">
+                                    Xem bài thi
+                                </a>
+                                <span th:unless="${row != null && row.length > 3 && row[3] != null && !#strings.isEmpty(row[3])}"
+                                      style="color:#94a3b8; font-size:12px;">Chưa có link</span>
+                            </td>
+                            <td>
+                                <form th:action="@{/academic/exams/approve}" method="post" style="margin:0;"
+                                      onsubmit="return confirm('Duyệt kỳ thi này để mở cho học sinh thi?');">
+                                    <input type="hidden" name="examId" th:value="${row != null && row.length > 0 ? row[0] : ''}">
+                                    <button type="submit" class="btn-approve">Duyệt</button>
+                                </form>
+                            </td>
                         </tr>
-                        <tr th:if="${examRows == null or examRows.isEmpty()}"><td colspan="3" class="empty-row">Chưa có dữ liệu kỳ thi.</td></tr>
+                        <tr th:if="${(pendingExamRows == null or pendingExamRows.isEmpty()) and (examRows == null or examRows.isEmpty())}">
+                            <td colspan="6" class="empty-row">Không có kỳ thi nào giáo viên đăng tải đang chờ duyệt.</td>
+                        </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer-note"><span>Bảng: <code>exams</code></span><span th:text="${'Đang mở: ' + activeExams}">Đang mở: 0</span></div>
+                <div class="card-footer-note">
+                    <span>Chờ duyệt mở thi</span>
+                    <span th:text="${'Chờ duyệt: ' + (pendingExamRows != null ? pendingExamRows.size() : (examRows != null ? examRows.size() : 0))}">Chờ duyệt: 0</span>
+                </div>
             </div>
         </section>
     </main>
@@ -674,6 +818,28 @@
         if (menuUserName) menuUserName.textContent = finalName;
         if (menuUserRole) menuUserRole.textContent = initialRole;
 
+        /* Đối chiếu tên lớp theo classId từ bảng classes */
+        const classRows = /*[[${classRows}]]*/ [];
+        const classIdToName = {};
+        if (Array.isArray(classRows)) {
+            classRows.forEach(c => {
+                if (Array.isArray(c) && c.length > 1 && c[0] != null && c[1] != null) {
+                    classIdToName[String(c[0]).trim()] = String(c[1]).trim();
+                }
+            });
+        }
+
+        document.querySelectorAll(".assignment-row").forEach(tr => {
+            const cid = String(tr.getAttribute("data-class-id") || "").trim();
+            const badge = tr.querySelector(".assignment-class-badge");
+            if (!badge) return;
+            if (cid && classIdToName[cid]) {
+                badge.textContent = classIdToName[cid];
+            } else if (!badge.textContent || badge.textContent.trim() === "") {
+                badge.textContent = "-";
+            }
+        });
+
         const searchInput = document.getElementById("academicSearchInput");
         const filterRows = Array.from(document.querySelectorAll(".academic-filter-row"));
         if (searchInput) {
@@ -682,6 +848,13 @@
                 filterRows.forEach(row => { row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none"; });
             });
         }
+
+        document.querySelectorAll(".server-flash-msg").forEach(msg => {
+            setTimeout(() => {
+                msg.classList.add("is-hiding");
+                setTimeout(() => { msg.style.display = "none"; }, 350);
+            }, 4000);
+        });
     })();
 </script>
 </body>

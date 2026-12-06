@@ -7,6 +7,7 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
 
 @Controller
 public class AuthController {
@@ -137,11 +139,66 @@ public class AuthController {
 
     @GetMapping("/")
     public String homePage(Authentication authentication, Model model) {
-        if (authentication != null) {
+        if (authentication != null && authentication.isAuthenticated()) {
+            String targetUrl = resolveRedirectUrlByAuthorities(authentication.getAuthorities());
+            if (targetUrl != null) {
+                return "redirect:" + targetUrl;
+            }
             model.addAttribute("username", authentication.getName());
             model.addAttribute("authorities", authentication.getAuthorities());
         }
         return "index";
+    }
+
+    @GetMapping("/dashboard")
+    public String dashboardRedirect(Authentication authentication) {
+        if (authentication != null && authentication.isAuthenticated()) {
+            String targetUrl = resolveRedirectUrlByAuthorities(authentication.getAuthorities());
+            if (targetUrl != null) {
+                return "redirect:" + targetUrl;
+            }
+        }
+        return "redirect:/login";
+    }
+
+    private String resolveRedirectUrlByAuthorities(Collection<? extends GrantedAuthority> authorities) {
+        if (authorities == null) {
+            return null;
+        }
+        boolean isAdmin = false;
+        boolean isAcademic = false;
+        boolean isTeacher = false;
+        boolean isStudent = false;
+
+        for (GrantedAuthority authority : authorities) {
+            if (authority == null || authority.getAuthority() == null) {
+                continue;
+            }
+            String role = authority.getAuthority().trim().toUpperCase();
+            if ("ROLE_ADMIN".equals(role) || "ADMIN".equals(role)) {
+                isAdmin = true;
+            } else if ("ROLE_ACADEMIC".equals(role) || "ACADEMIC".equals(role)) {
+                isAcademic = true;
+            } else if ("ROLE_TEACHER".equals(role) || "TEACHER".equals(role)) {
+                isTeacher = true;
+            } else if ("ROLE_STUDENT".equals(role) || "STUDENT".equals(role)) {
+                isStudent = true;
+            }
+        }
+
+        if (isAdmin) {
+            return "/admin/dashboard";
+        }
+        if (isAcademic) {
+            return "/academic/dashboard";
+        }
+        if (isTeacher) {
+            return "/teacher/dashboard";
+        }
+        if (isStudent) {
+            return "/student/dashboard";
+        }
+        return null;
     }
 
     @Component

@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Chi tiết lớp học - ' + ${classInfo['className']} + ' - SmartEdu'">Chi tiết lớp học - SmartEdu</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            background: #eef2f7;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+        }
+        .sidebar {
+            width: 225px;
+            min-width: 225px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s ease, min-width 0.2s ease;
+        }
+        body.sidebar-collapsed .sidebar {
+            width: 0;
+            min-width: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+        .sidebar-brand {
+            height: 52px;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e40af;
+            white-space: nowrap;
+        }
+        .sidebar-brand svg { width: 24px; height: 24px; fill: #2563eb; flex-shrink: 0; }
+        .sidebar-menu { padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #334155;
+            white-space: nowrap;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .nav-item svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+        .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+        .nav-item.active { background: #1976d2; color: #ffffff; font-weight: 600; }
+
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
+        .topbar {
+            height: 52px;
+            background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
+            color: #ffffff;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            position: relative;
+            z-index: 50;
+            flex-shrink: 0;
+        }
+        .topbar-title { font-size: 15.5px; font-weight: 600; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+        .notif-wrapper { position: relative; display: inline-flex; align-items: center; }
+        .notif-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            transition: background-color 0.15s ease;
+        }
+        .notif-btn:hover { background: rgba(255, 255, 255, 0.22); }
+        .notif-badge {
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3px;
+            background: #ef4444;
+            color: #ffffff;
+            border-radius: 999px;
+            font-size: 9.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .notif-popover {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 280px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 10px 12px;
+            z-index: 210;
+        }
+        .notif-wrapper.open .notif-popover { display: block; }
+        .notif-popover-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 8px;
+        }
+        .notif-empty { font-size: 12px; color: #64748b; padding: 10px 4px; text-align: center; }
+
+        .profile-dropdown-wrapper { position: relative; display: inline-flex; align-items: center; }
+        .profile-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px 3px 4px;
+            color: #ffffff;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease;
+        }
+        .profile-trigger:hover,
+        .profile-dropdown-wrapper.open .profile-trigger { background: rgba(255, 255, 255, 0.24); }
+        .profile-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ffffff;
+            color: #1565c0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            flex-shrink: 0;
+        }
+        .profile-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            max-width: 165px;
+        }
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-role {
+            font-size: 10.5px;
+            color: #dbeafe;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .profile-caret { width: 14px; height: 14px; fill: currentColor; opacity: 0.9; flex-shrink: 0; }
+        .profile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+            padding: 6px;
+            z-index: 200;
+        }
+        .profile-menu::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 8px;
+        }
+        .profile-dropdown-wrapper:hover .profile-menu,
+        .profile-dropdown-wrapper.open .profile-menu { display: block; }
+        .profile-menu-header {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .profile-menu-name { font-size: 13px; font-weight: 700; color: #0f172a; }
+        .profile-menu-role { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .profile-menu-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            text-decoration: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .profile-menu-item svg { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+        .profile-menu-item:hover { background: #f1f5f9; color: #0f172a; }
+        .profile-menu-item.danger { color: #b91c1c; }
+        .profile-menu-item.danger:hover { background: #fef2f2; color: #991b1b; }
+        .profile-menu-divider { height: 1px; background: #f1f5f9; margin: 4px 0; }
+
+        .sub-toolbar {
+            height: 40px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .hamburger-btn {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .search-box { position: relative; width: 260px; }
+        .search-box input {
+            width: 100%;
+            height: 30px;
+            padding: 4px 12px 4px 28px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1e293b;
+            outline: none;
+        }
+        .search-box input:focus { border-color: #2563eb; }
+        .search-box svg {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            fill: #64748b;
+        }
+
+        .content {
+            flex: 1;
+            padding: 12px 18px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .page-title { font-size: 18px; font-weight: 700; color: #0f172a; }
+        .meta-subtitle { font-size: 12.5px; color: #64748b; }
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .btn-back:hover { background: #f8fafc; }
+
+        .alert-success {
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #065f46;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .alert-error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .action-bar {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .action-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.15s ease;
+        }
+        .action-btn:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+        .action-btn.active {
+            background: #1976d2;
+            border-color: #1976d2;
+            color: #ffffff;
+            box-shadow: 0 3px 8px rgba(25, 118, 210, 0.25);
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 14px 16px;
+        }
+        .card-header-flex {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .card-title { font-size: 14.5px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+        .card-header-flex .card-title { margin-bottom: 0; }
+        .header-actions-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .form-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+        .form-field label { font-size: 12px; font-weight: 600; color: #334155; }
+        .form-control {
+            width: 100%;
+            padding: 7px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            color: #1e293b;
+            background: #ffffff;
+        }
+        .form-control[readonly] {
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: 600;
+        }
+        textarea.form-control { min-height: 65px; resize: vertical; }
+        textarea.lesson-content-box { min-height: 95px; resize: vertical; }
+
+        .question-picker-box {
+            margin: 6px 0 12px;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .question-picker-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .question-quota-text {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .question-quota-sub {
+            font-size: 11.5px;
+            color: #475569;
+            margin-top: 2px;
+        }
+        .btn-pick-questions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: 6px;
+            border: 1px solid #1d4ed8;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-pick-questions:hover { background: #dbeafe; }
+
+        .content-composer-wrapper {
+            margin-top: 10px;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .content-composer-hint {
+            font-size: 11.5px;
+            color: #475569;
+            margin-bottom: 10px;
+        }
+        .composer-3-cols {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .composer-box {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .composer-box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1e40af;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .saved-items-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 2px;
+        }
+        .saved-item-card {
+            background: #f8fafc;
+            border: 1px solid #dbeafe;
+            border-radius: 6px;
+            padding: 7px 9px;
+            font-size: 12px;
+        }
+        .saved-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .saved-item-sub {
+            font-size: 11.5px;
+            color: #475569;
+            margin-top: 3px;
+            word-break: break-word;
+        }
+        .saved-files-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .file-pill {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .btn-remove-mini {
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-remove-mini:hover { background: #fee2e2; }
+        .btn-save-item {
+            align-self: flex-start;
+            border: 1px solid #1976d2;
+            background: #1976d2;
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-save-item:hover { background: #1565c0; }
+
+        .form-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            background: #1976d2;
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-primary:hover { background: #1565c0; }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-secondary:hover { background: #f1f5f9; }
+
+        .btn-edit-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            border: 1px solid #93c5fd;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-edit-sm:hover { background: #dbeafe; }
+
+        .btn-delete-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-delete-sm:hover { background: #fee2e2; }
+
+        .lesson-card-row {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .lesson-card-row:last-child { margin-bottom: 0; }
+        .lesson-card-row.clickable-lesson {
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .lesson-card-row.clickable-lesson:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+        .lesson-card-row.exam-item {
+            background: #fffbeb;
+            border-color: #fde68a;
+        }
+        .lesson-link-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1d4ed8;
+            text-decoration: none;
+        }
+        .lesson-link-title:hover { text-decoration: underline; color: #1e40af; }
+        .lesson-title-plain { font-size: 14px; font-weight: 700; color: #0f172a; }
+        .lesson-crud-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tag-kind {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            background: #dbeafe;
+            color: #1e40af;
+            margin-right: 6px;
+        }
+        .tag-exam {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+        table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .data-table th, .data-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            color: #334155;
+            white-space: nowrap;
+        }
+        .data-table thead th { background: #f8fafc; color: #475569; font-weight: 600; }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .status-draft { background: #f1f5f9; color: #475569; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-active { background: #dcfce7; color: #166534; }
+
+        @media (max-width: 1150px) {
+            .action-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .composer-3-cols { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 1000px) {
+            .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
+            .action-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.7 8 12 11.7 5.3 8 12 4.3zM5 10.1l6 3.3v6.2l-6-3.3v-6.2zm8 9.5v-6.2l6-3.3v6.2l-6 3.3z"/></svg>
+        <span>SmartEdu</span>
+    </div>
+    <nav class="sidebar-menu">
+        <a th:href="@{/teacher/dashboard}" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            <span>Trang chủ Giáo viên</span>
+        </a>
+        <a th:href="@{/teacher/classes}" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+            <span>Lớp học &amp; Học viên</span>
+        </a>
+        <a th:href="@{/teacher/assessments}" class="nav-item active">
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+            <span>Giảng dạy</span>
+        </a>
+        <a th:href="@{/teacher/questions}" class="nav-item">
+            <svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg>
+            <span>Ngân hàng câu hỏi</span>
+        </a>
+    </nav>
+</aside>
+
+<div class="main-wrapper">
+    <header class="topbar">
+        <div class="topbar-title">Cổng Giảng dạy - SmartEdu</div>
+        <div class="topbar-right">
+            <div class="notif-wrapper" id="notifWrapper">
+                <button type="button" class="notif-btn" id="notifBtn" aria-label="Thông báo" aria-expanded="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                    </svg>
+                    <span class="notif-badge" th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}"
+                          th:text="${unreadNotificationsCount}">1</span>
+                </button>
+                <div class="notif-popover">
+                    <div class="notif-popover-title">Thông báo</div>
+                    <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
+                        Không có thông báo mới.
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
+                <button type="button" class="profile-trigger" id="profileTriggerBtn" aria-expanded="false" aria-haspopup="menu">
+                    <img id="topbarAvatarImg" class="profile-avatar" alt="Avatar người dùng" style="display:none;">
+                    <span id="topbarAvatarFallback" class="profile-avatar"
+                          th:text="${currentUserAvatarInitial != null ? currentUserAvatarInitial : 'G'}">G</span>
+                    <span class="profile-meta">
+                        <span class="profile-name" id="topbarUserName"
+                              th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">Giáo viên</span>
+                        <span class="profile-role" id="topbarUserRole"
+                              th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}">Giáo viên</span>
+                    </span>
+                    <svg class="profile-caret" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 10l5 5 5-5z"/>
+                    </svg>
+                </button>
+
+                <div class="profile-menu" role="menu">
+                    <div class="profile-menu-header">
+                        <div class="profile-menu-name" id="menuUserName"
+                             th:text="${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">Giáo viên</div>
+                        <div class="profile-menu-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}">Giáo viên</div>
+                    </div>
+                    <a th:href="@{/teacher/profile}" class="profile-menu-item" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <span>Trang cá nhân</span>
+                    </a>
+                    <div class="profile-menu-divider"></div>
+                    <form th:action="@{/logout}" method="post" style="margin:0;">
+                        <button type="submit" class="profile-menu-item danger" role="menuitem">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="sub-toolbar">
+        <button type="button" id="sidebarToggleBtn" class="hamburger-btn" aria-label="Ẩn hoặc hiện menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+        </button>
+        <div class="search-box">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="text" id="detailSearchInput" placeholder="Tìm học sinh, bài học, bài kiểm tra...">
+        </div>
+    </div>
+
+    <main class="content">
+        <div class="header-row">
+            <div>
+                <h1 class="page-title" th:text="'Chi tiết lớp học - ' + ${classInfo['className']}">Chi tiết lớp học</h1>
+                <div class="meta-subtitle"
+                     th:text="'Môn: ' + ${classInfo['subjectName']} + ' · Khóa: ' + ${classInfo['courseName']} + ' · Sĩ số: ' + ${classInfo['studentCount']} + ' HV (' + ${classInfo['period']} + ')'">
+                </div>
+            </div>
+            <a th:href="@{/teacher/assessments}" class="btn-back">← Quay lại danh sách Giảng dạy</a>
+        </div>
+
+        <div class="alert-success" th:if="${flashSuccess != null}" th:text="${flashSuccess}"></div>
+        <div class="alert-error" th:if="${flashError != null}" th:text="${flashError}"></div>
+        <div class="alert-error" id="clientValidationError" style="display:none;"></div>
+
+        <!-- 5 NÚT CHỨC NĂNG -->
+        <section class="action-bar" aria-label="Chức năng giảng dạy">
+            <button type="button" id="btnActionStudents" class="action-btn"
+                    th:classappend="${activeView != 'lessons' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? ' active' : ''"
+                    onclick="switchTeachingSection('students')">
+                <span>Danh sách học sinh</span>
+            </button>
+            <button type="button" id="btnActionLessons" class="action-btn"
+                    th:classappend="${activeView == 'lessons' and editingLesson == null} ? ' active' : ''"
+                    onclick="switchTeachingSection('lessons')">
+                <span>Danh sách bài học</span>
+            </button>
+            <button type="button" id="btnActionQuiz15" class="action-btn"
+                    th:classappend="${activeView == 'create-quiz15'} ? ' active' : ''"
+                    onclick="openExamCreator('QUIZ_15M', 'btnActionQuiz15')">
+                <span>Tạo bài kiểm tra 15 phút</span>
+            </button>
+            <button type="button" id="btnActionMidterm" class="action-btn"
+                    th:classappend="${activeView == 'create-midterm'} ? ' active' : ''"
+                    onclick="openExamCreator('MIDTERM', 'btnActionMidterm')">
+                <span>Tạo bài giữa kỳ</span>
+            </button>
+            <button type="button" id="btnActionFinal" class="action-btn"
+                    th:classappend="${activeView == 'create-final'} ? ' active' : ''"
+                    onclick="openExamCreator('FINAL', 'btnActionFinal')">
+                <span>Tạo bài cuối kỳ</span>
+            </button>
+        </section>
+
+        <!-- KHU VỰC 1: DANH SÁCH HỌC SINH TRONG LỚP -->
+        <section class="card" id="studentsSection"
+                 th:style="${activeView != 'lessons' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? '' : 'display:none;'">
+            <div class="card-header-flex">
+                <div class="card-title"
+                     th:text="'Danh sách học sinh lớp ' + ${classInfo['className']} + ' — Môn: ' + ${classInfo['subjectName']}">
+                    Danh sách học sinh
+                </div>
+                <button type="button" class="btn-secondary" onclick="switchTeachingSection('lessons')">
+                    Xem danh sách bài học
+                </button>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>STT</th>
+                        <th>Tài khoản</th>
+                        <th>Họ và tên</th>
+                        <th>Email</th>
+                        <th>Số điện thoại</th>
+                        <th>B1</th>
+                        <th>B2</th>
+                        <th>B3</th>
+                        <th>GK</th>
+                        <th>CK</th>
+                        <th>Điểm trung bình</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr class="searchable-block" th:each="stu, iter : ${studentScoresList}"
+                        th:if="${studentScoresList != null and !studentScoresList.isEmpty()}">
+                        <td th:text="${iter.index + 1}">1</td>
+                        <td th:text="${stu['username']}">-</td>
+                        <td><strong th:text="${stu['fullName']}">-</strong></td>
+                        <td th:text="${stu['email']}">-</td>
+                        <td th:text="${stu['phone']}">-</td>
+                        <td th:text="${stu['b1']}">-</td>
+                        <td th:text="${stu['b2']}">-</td>
+                        <td th:text="${stu['b3']}">-</td>
+                        <td th:text="${stu['gk']}">-</td>
+                        <td th:text="${stu['ck']}">-</td>
+                        <td><strong th:text="${stu['avg']}">0.00</strong></td>
+                    </tr>
+                    <tr th:if="${studentScoresList == null or studentScoresList.isEmpty()}">
+                        <td colspan="11" style="text-align:center;color:#64748b;padding:16px;">
+                            Chưa có học viên nào trong lớp này.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- FORM SỬA BÀI HỌC -->
+        <section class="card" id="editLessonSection" th:if="${editingLesson != null}">
+            <div class="card-header-flex">
+                <div class="card-title" th:text="'Sửa bài học: ' + ${editingLesson['title']}">Sửa bài học</div>
+                <a class="btn-secondary"
+                   th:href="@{/teacher/class-detail(classId=${activeClassId},subjectId=${activeSubjectId},view='lessons')}">
+                    Hủy sửa
+                </a>
+            </div>
+            <form id="editLessonForm"
+                  th:action="@{/teacher/class-detail/lessons/{id}/update(id=${editingLesson['id']})}"
+                  method="post"
+                  enctype="multipart/form-data">
+                <input type="hidden" name="classId" th:value="${activeClassId}">
+                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                <div id="editKeepHiddenInputs"></div>
+
+                <div class="form-grid-2">
+                    <div class="form-field">
+                        <label>Tên bài học</label>
+                        <input type="text" name="title" class="form-control" th:value="${editingLesson['title']}" required>
+                    </div>
+                    <div class="form-field">
+                        <label>Thứ tự bài học</label>
+                        <input type="number" name="lessonOrder" class="form-control" min="1" th:value="${editingLesson['lessonOrder']}" required>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label>Mô tả / Tóm tắt bài học</label>
+                    <textarea name="summary" class="form-control" th:text="${editingLesson['summary']}"></textarea>
+                </div>
+
+                <div class="content-composer-wrapper">
+                    <div class="form-field">
+                        <label>Nội dung bài học</label>
+                        <textarea name="content" class="form-control lesson-content-box" th:text="${editingLesson['content']}"></textarea>
+                    </div>
+                    <div class="content-composer-hint">
+                        Các file/link/bài tập đã đăng tải nằm ở bên dưới như lúc thêm mới — nhấn <strong>Gỡ</strong> trên mục nào cần xóa khi lưu, hoặc thêm mới và nhấn <strong>Lưu</strong>.
+                    </div>
+
+                    <div class="composer-3-cols">
+                        <div class="composer-box">
+                            <div class="composer-box-title">1. Cập nhật / Đăng tải video bài học</div>
+                            <div class="form-field">
+                                <label for="editVideoTitleInput">Tiêu đề video</label>
+                                <input type="text" id="editVideoTitleInput" class="form-control" placeholder="Ví dụ: Video bài giảng phần 2">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="editVideoUrlInput">Link video</label>
+                                <input type="text" id="editVideoUrlInput" class="form-control" placeholder="https://youtube.com/... hoặc link video">
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveEditVideoEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="editSavedVideosList"></div>
+                            <div class="saved-items-list" id="editExistingVideosList">
+                                <div class="saved-item-card existing-video-card"
+                                     th:each="v, iter : ${editingLesson['videos']}"
+                                     th:attr="data-id=${v['id']}">
+                                    <div class="saved-item-top">
+                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${v['title']}">Video</span>
+                                        <button type="button" class="btn-remove-mini" onclick="removeExistingVideo(this)">Gỡ</button>
+                                    </div>
+                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(v['contentOrUrl'])}" th:text="${v['contentOrUrl']}">Link</div>
+                                </div>
+                            </div>
+                            <div id="editVideoHiddenInputs"></div>
+                        </div>
+
+                        <div class="composer-box">
+                            <div class="composer-box-title">2. Cập nhật / Đăng tải tài liệu bài học</div>
+                            <div class="form-field">
+                                <label for="editDocFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
+                                <input type="file" id="editDocFilesInput" multiple accept=".pdf,.doc,.docx,image/*" class="form-control">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="editDocNoteInput">Ghi chú tài liệu</label>
+                                <input type="text" id="editDocNoteInput" class="form-control" placeholder="Ghi chú cho nhóm tài liệu...">
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveEditDocEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="editSavedDocsList"></div>
+                            <div class="saved-items-list" id="editExistingDocsList">
+                                <div class="saved-item-card existing-doc-card"
+                                     th:each="d, iter : ${editingLesson['documents']}"
+                                     th:attr="data-id=${d['id']}">
+                                    <div class="saved-item-top">
+                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${!#strings.isEmpty(d['fileName']) ? d['fileName'] : d['title']}">Tài liệu</span>
+                                        <button type="button" class="btn-remove-mini" onclick="removeExistingDoc(this)">Gỡ</button>
+                                    </div>
+                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(d['contentOrUrl'])}" th:text="'Ghi chú: ' + ${d['contentOrUrl']}">Ghi chú</div>
+                                </div>
+                            </div>
+                            <div id="editDocHiddenInputs"></div>
+                        </div>
+
+                        <div class="composer-box">
+                            <div class="composer-box-title">3. Cập nhật / Đăng tải bài tập về nhà</div>
+                            <div class="form-field">
+                                <label for="editHwTitleInput">Tên bài tập về nhà</label>
+                                <input type="text" id="editHwTitleInput" class="form-control" placeholder="Ví dụ: Bài tập về nhà số 2">
+                            </div>
+                            <div class="form-field">
+                                <label for="editHwFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
+                                <input type="file" id="editHwFilesInput" multiple accept=".pdf,.doc,.docx,image/*" class="form-control">
+                            </div>
+                            <div class="form-field">
+                                <label for="editHwDueInput">Hạn nộp</label>
+                                <input type="datetime-local" id="editHwDueInput" class="form-control">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="editHwDescInput">Nội dung / Yêu cầu bài tập</label>
+                                <textarea id="editHwDescInput" class="form-control" placeholder="Nhập ghi chú hoặc yêu cầu bài tập..."></textarea>
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveEditHwEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="editSavedHwsList"></div>
+                            <div class="saved-items-list" id="editExistingHwsList">
+                                <div class="saved-item-card existing-hw-card"
+                                     th:each="h, iter : ${editingLesson['homeworks']}"
+                                     th:attr="data-id=${h['id']}">
+                                    <div class="saved-item-top">
+                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${h['title']}">Bài tập</span>
+                                        <button type="button" class="btn-remove-mini" onclick="removeExistingHw(this)">Gỡ</button>
+                                    </div>
+                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(h['dueDate'])}" th:text="'Hạn nộp: ' + ${h['dueDate']}">Hạn</div>
+                                    <div class="saved-files-tags" th:if="${h['files'] != null and !h['files'].isEmpty()}">
+                                        <span class="file-pill" th:each="f : ${h['files']}" th:text="${f['fileName']}">File</span>
+                                    </div>
+                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(h['description'])}" th:text="${h['description']}">Mô tả</div>
+                                </div>
+                            </div>
+                            <div id="editHwHiddenInputs"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions-row">
+                    <button type="submit" class="btn-primary">Lưu thay đổi bài học</button>
+                    <a class="btn-secondary"
+                       th:href="@{/teacher/class-detail(classId=${activeClassId},subjectId=${activeSubjectId},view='lessons')}">
+                        Hủy
+                    </a>
+                </div>
+            </form>
+        </section>
+
+        <!-- KHU VỰC 2: TẠO BÀI HỌC MỚI -->
+        <section class="card" id="createLessonSection" style="display:none;">
+            <div class="card-header-flex">
+                <div class="card-title">Tạo bài học mới</div>
+                <button type="button" class="btn-secondary" onclick="closeCreateLessonForm()">Hủy</button>
+            </div>
+            <form id="createLessonForm" th:action="@{/teacher/class-detail/lessons}" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="classId" th:value="${activeClassId}">
+                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+
+                <div class="form-grid-2">
+                    <div class="form-field">
+                        <label for="lessonTitle">Tên bài học</label>
+                        <input type="text" id="lessonTitle" name="title" class="form-control"
+                               placeholder="Ví dụ: Bài 1 - Giới thiệu lập trình hướng đối tượng" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="lessonOrder">Thứ tự bài học / tiến trình (tự tăng)</label>
+                        <input type="number" id="lessonOrder" name="lessonOrder" class="form-control" min="1"
+                               th:value="${nextLessonOrder}" readonly>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="lessonSummary">Mô tả / Tóm tắt bài học</label>
+                    <textarea id="lessonSummary" name="summary" class="form-control"
+                              placeholder="Mục tiêu và tóm tắt ngắn gọn của bài học..."></textarea>
+                </div>
+
+                <div class="content-composer-wrapper">
+                    <div class="form-field">
+                        <label for="lessonContent">Nội dung bài học</label>
+                        <textarea id="lessonContent" name="content" class="form-control lesson-content-box"
+                                  placeholder="Nhập nội dung bài giảng chi tiết để đăng tải cho học sinh..."></textarea>
+                    </div>
+                    <div class="content-composer-hint">
+                        Lưu ý: Mỗi bài học <strong>bắt buộc có ít nhất 1 bài tập về nhà</strong> và <strong>ít nhất 1 trong 2: video bài học hoặc tài liệu bài học</strong>. Nhấn <strong>Lưu</strong> ở từng khung để đưa vào danh sách theo đúng thứ tự đăng tải.
+                    </div>
+
+                    <div class="composer-3-cols">
+                        <div class="composer-box">
+                            <div class="composer-box-title">1. Đăng tải video bài học</div>
+                            <div class="form-field">
+                                <label for="videoTitleInput">Tiêu đề video</label>
+                                <input type="text" id="videoTitleInput" class="form-control"
+                                       placeholder="Ví dụ: Video bài giảng phần 1">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="videoUrlInput">Link video</label>
+                                <input type="text" id="videoUrlInput" class="form-control"
+                                       placeholder="https://youtube.com/... hoặc link video">
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveVideoEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="savedVideosList"></div>
+                            <div id="videoHiddenInputs"></div>
+                        </div>
+
+                        <div class="composer-box">
+                            <div class="composer-box-title">2. Đăng tải tài liệu bài học</div>
+                            <div class="form-field">
+                                <label for="docFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
+                                <input type="file" id="docFilesInput" multiple
+                                       accept=".pdf,.doc,.docx,image/*" class="form-control">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="docNoteInput">Ghi chú tài liệu</label>
+                                <input type="text" id="docNoteInput" class="form-control"
+                                       placeholder="Ghi chú cho nhóm tài liệu đã chọn...">
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveDocEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="savedDocsList"></div>
+                            <div id="docHiddenInputs"></div>
+                        </div>
+
+                        <div class="composer-box">
+                            <div class="composer-box-title">3. Đăng tải bài tập về nhà</div>
+                            <div class="form-field">
+                                <label for="hwTitleInput">Tên bài tập về nhà</label>
+                                <input type="text" id="hwTitleInput" class="form-control"
+                                       placeholder="Ví dụ: Bài tập về nhà số 1">
+                            </div>
+                            <div class="form-field">
+                                <label for="hwFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
+                                <input type="file" id="hwFilesInput" multiple
+                                       accept=".pdf,.doc,.docx,image/*" class="form-control">
+                            </div>
+                            <div class="form-field">
+                                <label for="hwDueInput">Hạn nộp</label>
+                                <input type="datetime-local" id="hwDueInput" class="form-control">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label for="hwDescInput">Nội dung / Yêu cầu bài tập</label>
+                                <textarea id="hwDescInput" class="form-control"
+                                          placeholder="Nhập ghi chú hoặc yêu cầu bài tập..."></textarea>
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="saveHwEntry()">Lưu</button>
+
+                            <div class="saved-items-list" id="savedHwsList"></div>
+                            <div id="hwHiddenInputs"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions-row">
+                    <button type="submit" class="btn-primary">+ Tạo bài học</button>
+                    <button type="button" class="btn-secondary" onclick="closeCreateLessonForm()">Hủy</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- KHU VỰC 3: TẠO BÀI KIỂM TRA (KHÔNG CÓ NÚT ĐỔ XUỐNG LOẠI KIỂM TRA) -->
+        <section class="card" id="createExamSection"
+                 th:style="${activeView == 'create-quiz15' or activeView == 'create-midterm' or activeView == 'create-final'} ? '' : 'display:none;'">
+            <div class="card-header-flex">
+                <div class="card-title" id="examFormHeading">Tạo bài kiểm tra</div>
+                <button type="button" class="btn-secondary" onclick="switchTeachingSection('lessons')">
+                    Đóng biểu mẫu
+                </button>
+            </div>
+
+            <form id="createExamForm" th:action="@{/teacher/class-detail/exams}" method="post" style="margin-bottom:14px;">
+                <input type="hidden" name="classId" th:value="${activeClassId}">
+                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                <input type="hidden" id="examCategoryInput" name="examCategory" value="QUIZ_15M">
+                <input type="hidden" id="mcqQuestionIds" name="mcqQuestionIds" value="">
+                <input type="hidden" id="fillQuestionIds" name="fillQuestionIds" value="">
+
+                <div class="form-grid-3">
+                    <div class="form-field">
+                        <label for="examTitle">Tên bài kiểm tra</label>
+                        <input type="text" id="examTitle" name="title" class="form-control"
+                               oninput="syncCategoryFromTitle()" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="examCategoryDisplay">Loại kiểm tra</label>
+                        <input type="text" id="examCategoryDisplay" class="form-control"
+                               value="Kiểm tra 15 phút" readonly>
+                    </div>
+                    <div class="form-field">
+                        <label for="examDuration">Thời lượng (phút)</label>
+                        <input type="number" id="examDuration" name="durationMinutes" class="form-control"
+                               min="5" value="15" required>
+                    </div>
+                </div>
+
+                <div class="form-grid-3">
+                    <div class="form-field">
+                        <label for="examDueDate">Thời gian làm bài</label>
+                        <input type="datetime-local" id="examDueDate" name="dueDate" class="form-control">
+                    </div>
+                    <div class="form-field">
+                        <label for="examDisplayOrder">Thứ tự trong danh sách bài học</label>
+                        <input type="number" id="examDisplayOrder" name="displayOrder" class="form-control"
+                               min="1" th:value="${nextLessonOrder}">
+                    </div>
+                    <div class="form-field">
+                        <label for="examNotes">Ghi chú / Đề cương cho Academic</label>
+                        <input type="text" id="examNotes" name="notes" class="form-control"
+                               placeholder="Ghi chú cấu trúc đề, yêu cầu duyệt...">
+                    </div>
+                </div>
+
+                <!-- KHUNG CHỌN CÂU HỎI TỪ NGÂN HÀNG CÂU HỎI -->
+                <div class="question-picker-box">
+                    <div class="question-picker-header">
+                        <div>
+                            <div class="question-quota-text" id="questionQuotaSummary">
+                                Cơ cấu yêu cầu: 10 câu trắc nghiệm
+                            </div>
+                            <div class="question-quota-sub" id="questionSelectedStatus">
+                                Đã chọn: 0 / 10 câu trắc nghiệm
+                            </div>
+                        </div>
+                        <button type="button" class="btn-pick-questions" onclick="goToQuestionBank()">
+                            + Chọn câu hỏi từ ngân hàng
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnSubmitExamForm" class="btn-primary">Lưu bài kiểm tra</button>
+            </form>
+        </section>
+
+        <!-- KHU VỰC 4: DANH SÁCH BÀI HỌC & NÚT TẠO BÀI HỌC MỚI -->
+        <section class="card" id="lessonsSection"
+                 th:style="${activeView == 'lessons' and editingLesson == null} ? '' : 'display:none;'">
+            <div class="card-header-flex">
+                <div class="card-title"
+                     th:text="'Danh sách bài học (' + ${curriculumItems.size()} + ' mục hiển thị)'">
+                    Danh sách bài học
+                </div>
+                <div class="header-actions-group">
+                    <button type="button" id="btnOpenCreateLesson" class="btn-primary" style="margin-top:0;"
+                            onclick="openCreateLessonForm()">
+                        + Tạo bài học mới
+                    </button>
+                </div>
+            </div>
+
+            <div th:if="${curriculumItems == null or curriculumItems.isEmpty()}" style="color:#64748b;font-size:13px;padding:8px 0;">
+                Chưa có bài học nào trong danh sách hiển thị cho lớp và môn học này.
+            </div>
+
+            <div th:each="entry : ${curriculumItems}">
+                <div class="lesson-card-row clickable-lesson searchable-block"
+                     th:if="${entry['kind'] == 'LESSON'}"
+                     th:with="lesson=${entry['lessonRef']}"
+                     th:attr="data-href=@{${lesson['detailUrl']}}"
+                     onclick="if (!event.target.closest('a, button, form')) { window.location.href = this.getAttribute('data-href'); }">
+                    <a class="lesson-link-title" th:href="@{${lesson['detailUrl']}}" th:text="${entry['title']}">Bài 1</a>
+
+                    <div class="lesson-crud-group" onclick="event.stopPropagation();">
+                        <a class="btn-edit-sm" th:href="@{${lesson['editUrl']}}">Sửa</a>
+                        <form th:action="@{/teacher/class-detail/lessons/{id}/delete(id=${lesson['id']})}"
+                              method="post"
+                              style="display:inline;"
+                              onsubmit="return confirm('Bạn có chắc muốn xóa bài học này?');">
+                            <input type="hidden" name="classId" th:value="${activeClassId}">
+                            <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                            <button type="submit" class="btn-delete-sm">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="lesson-card-row exam-item searchable-block" th:if="${entry['kind'] == 'EXAM'}" th:with="ex=${entry['examRef']}">
+                    <span class="lesson-title-plain">
+                        <span class="tag-kind tag-exam" th:text="${ex['categoryLabel']}">Kiểm tra</span>
+                        <span th:text="'#' + ${ex['displayOrder']} + ' - ' + ${entry['title']}">Tên bài kiểm tra</span>
+                    </span>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span th:class="'status-badge ' + (${ex['approvalStatus']} == 'PENDING_ACADEMIC' ? 'status-pending' : (${ex['approvalStatus']} == 'ACTIVE' or ${ex['approvalStatus']} == 'APPROVED' ? 'status-active' : 'status-draft'))"
+                              th:text="${ex['approvalStatusLabel']}">-</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script th:inline="javascript">
+    const CLASS_ID = /*[[${activeClassId != null ? activeClassId : 0}]]*/ 0;
+    const SUBJECT_ID = /*[[${activeSubjectId != null ? activeSubjectId : 0}]]*/ 0;
+    const SUBJECT_NAME = /*[[${classInfo != null && classInfo['subjectName'] != null ? classInfo['subjectName'] : 'Môn học'}]]*/ "Môn học";
+    const NEXT_ORDER = /*[[${nextLessonOrder != null ? nextLessonOrder : 1}]]*/ 1;
+    const MAX_QUIZ15_ORDER = /*[[${maxQuiz15Order != null ? maxQuiz15Order : 0}]]*/ 0;
+    const MAX_MIDTERM_ORDER = /*[[${maxMidtermOrder != null ? maxMidtermOrder : 0}]]*/ 0;
+    const SUGGESTED_MIDTERM_ORDER = /*[[${suggestedMidtermOrder != null ? suggestedMidtermOrder : 2}]]*/ 2;
+    const SUGGESTED_FINAL_ORDER = /*[[${suggestedFinalOrder != null ? suggestedFinalOrder : 3}]]*/ 3;
+
+    const ACADEMIC_CONFIGS = {
+        QUIZ_15M: {
+            duration: /*[[${cfgQuiz15 != null && cfgQuiz15['durationMinutes'] != null ? cfgQuiz15['durationMinutes'] : 15}]]*/ 15,
+            scheduleInput: /*[[${cfgQuiz15 != null && cfgQuiz15['scheduleInput'] != null ? cfgQuiz15['scheduleInput'] : ''}]]*/ ""
+        },
+        MIDTERM: {
+            duration: /*[[${cfgMidterm != null && cfgMidterm['durationMinutes'] != null ? cfgMidterm['durationMinutes'] : 60}]]*/ 60,
+            scheduleInput: /*[[${cfgMidterm != null && cfgMidterm['scheduleInput'] != null ? cfgMidterm['scheduleInput'] : ''}]]*/ ""
+        },
+        FINAL: {
+            duration: /*[[${cfgFinal != null && cfgFinal['durationMinutes'] != null ? cfgFinal['durationMinutes'] : 90}]]*/ 90,
+            scheduleInput: /*[[${cfgFinal != null && cfgFinal['scheduleInput'] != null ? cfgFinal['scheduleInput'] : ''}]]*/ ""
+        }
+    };
+
+    const DRAFT_STORAGE_KEY = "smartedu_exam_draft_" + CLASS_ID + "_" + SUBJECT_ID;
+    const PICKED_QUESTIONS_KEY = "smartedu_picked_questions_" + CLASS_ID + "_" + SUBJECT_ID;
+
+    let currentCategory = "QUIZ_15M";
+    let selectedMcqIds = [];
+    let selectedFillIds = [];
+
+    const savedVideos = [];
+    const savedDocs = [];
+    const savedHws = [];
+
+    const editSavedVideos = [];
+    const editSavedDocs = [];
+    const editSavedHws = [];
+
+    function escapeHtml(text) {
+        return String(text || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function showValidationError(message) {
+        const el = document.getElementById("clientValidationError");
+        if (!el) return;
+        el.textContent = message;
+        el.style.display = "block";
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function clearValidationError() {
+        const el = document.getElementById("clientValidationError");
+        if (!el) return;
+        el.textContent = "";
+        el.style.display = "none";
+    }
+
+    function defaultExamTitleForCategory(cat) {
+        if (cat === "MIDTERM") return "Kiểm tra giữa kỳ - " + SUBJECT_NAME;
+        if (cat === "FINAL") return "Kiểm tra cuối kỳ - " + SUBJECT_NAME;
+        return "Kiểm tra 15 phút - " + SUBJECT_NAME;
+    }
+
+    function categoryLabelForCode(cat) {
+        if (cat === "MIDTERM") return "Kiểm tra giữa kỳ";
+        if (cat === "FINAL") return "Kiểm tra cuối kỳ";
+        return "Kiểm tra 15 phút";
+    }
+
+    function suggestedOrderForCategory(cat) {
+        if (cat === "MIDTERM") return SUGGESTED_MIDTERM_ORDER;
+        if (cat === "FINAL") return SUGGESTED_FINAL_ORDER;
+        return NEXT_ORDER;
+    }
+
+    function getQuotaForCategory(cat) {
+        if (cat === "MIDTERM") return { mcq: 20, fill: 20, label: "20 câu trắc nghiệm + 20 câu điền đáp án (Tổng 40 câu)" };
+        if (cat === "FINAL") return { mcq: 20, fill: 40, label: "20 câu trắc nghiệm + 40 câu điền đáp án (Tổng 60 câu)" };
+        return { mcq: 10, fill: 0, label: "10 câu trắc nghiệm" };
+    }
+
+    function refreshQuestionQuotaUI() {
+        const summaryEl = document.getElementById("questionQuotaSummary");
+        const statusEl = document.getElementById("questionSelectedStatus");
+        const mcqInput = document.getElementById("mcqQuestionIds");
+        const fillInput = document.getElementById("fillQuestionIds");
+        const q = getQuotaForCategory(currentCategory);
+
+        if (mcqInput) mcqInput.value = selectedMcqIds.join(",");
+        if (fillInput) fillInput.value = (currentCategory === "QUIZ_15M" ? [] : selectedFillIds).join(",");
+
+        if (summaryEl) {
+            summaryEl.textContent = "Cơ cấu yêu cầu: " + q.label;
+        }
+        if (statusEl) {
+            if (currentCategory === "QUIZ_15M") {
+                statusEl.textContent = "Đã chọn: " + selectedMcqIds.length + " / 10 câu trắc nghiệm";
+            } else {
+                const effFill = currentCategory === "QUIZ_15M" ? 0 : selectedFillIds.length;
+                statusEl.textContent = "Đã chọn: " + selectedMcqIds.length + " / " + q.mcq
+                    + " câu trắc nghiệm · " + effFill + " / " + q.fill + " câu điền đáp án";
+            }
+        }
+    }
+
+    function applyCategoryState(cat, forceTitleAndOrder) {
+        currentCategory = cat || "QUIZ_15M";
+        const catHidden = document.getElementById("examCategoryInput");
+        const catDisplay = document.getElementById("examCategoryDisplay");
+        const titleEl = document.getElementById("examTitle");
+        const durEl = document.getElementById("examDuration");
+        const dueEl = document.getElementById("examDueDate");
+        const orderEl = document.getElementById("examDisplayOrder");
+        const headingEl = document.getElementById("examFormHeading");
+        const submitBtn = document.getElementById("btnSubmitExamForm");
+
+        const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
+
+        if (catHidden) catHidden.value = currentCategory;
+        if (catDisplay) catDisplay.value = categoryLabelForCode(currentCategory);
+
+        if (currentCategory === "QUIZ_15M") {
+            if (durEl) {
+                durEl.value = cfg.duration || 15;
+                durEl.readOnly = true;
+            }
+            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra 15 phút";
+            if (submitBtn) submitBtn.textContent = "Lưu bài kiểm tra";
+        } else if (currentCategory === "MIDTERM") {
+            if (durEl) {
+                durEl.value = cfg.duration || 60;
+                durEl.readOnly = false;
+            }
+            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra giữa kỳ";
+            if (submitBtn) submitBtn.textContent = "Yêu cầu duyệt";
+        } else {
+            if (durEl) {
+                durEl.value = cfg.duration || 90;
+                durEl.readOnly = false;
+            }
+            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra cuối kỳ";
+            if (submitBtn) submitBtn.textContent = "Yêu cầu duyệt";
+        }
+
+        if (orderEl && forceTitleAndOrder) {
+            orderEl.value = suggestedOrderForCategory(currentCategory);
+        }
+
+        if (dueEl) {
+            dueEl.value = cfg.scheduleInput || "";
+        }
+        if (titleEl && (forceTitleAndOrder || !titleEl.value.trim())) {
+            titleEl.value = defaultExamTitleForCategory(currentCategory);
+        }
+
+        refreshQuestionQuotaUI();
+    }
+
+    function syncCategoryFromTitle() {
+        const titleEl = document.getElementById("examTitle");
+        const catDisplay = document.getElementById("examCategoryDisplay");
+        const catHidden = document.getElementById("examCategoryInput");
+        if (!titleEl) return;
+
+        const low = titleEl.value.trim().toLowerCase();
+        let detected = currentCategory;
+        if (low.includes("cuối kỳ") || low.includes("cuoi ky") || low.includes("final")) {
+            detected = "FINAL";
+        } else if (low.includes("giữa kỳ") || low.includes("giua ky") || low.includes("midterm")) {
+            detected = "MIDTERM";
+        } else if (low.includes("15 phút") || low.includes("15 phut") || low.includes("quiz")) {
+            detected = "QUIZ_15M";
+        }
+
+        if (detected !== currentCategory) {
+            currentCategory = detected;
+            if (catHidden) catHidden.value = currentCategory;
+            if (catDisplay) catDisplay.value = categoryLabelForCode(currentCategory);
+            const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
+            const durEl = document.getElementById("examDuration");
+            const dueEl = document.getElementById("examDueDate");
+            const orderEl = document.getElementById("examDisplayOrder");
+            const submitBtn = document.getElementById("btnSubmitExamForm");
+            if (durEl) {
+                durEl.value = cfg.duration;
+                durEl.readOnly = (currentCategory === "QUIZ_15M");
+            }
+            if (dueEl) {
+                dueEl.value = cfg.scheduleInput || "";
+            }
+            if (orderEl) {
+                orderEl.value = suggestedOrderForCategory(currentCategory);
+            }
+            if (submitBtn) {
+                submitBtn.textContent = (currentCategory === "QUIZ_15M") ? "Lưu bài kiểm tra" : "Yêu cầu duyệt";
+            }
+            refreshQuestionQuotaUI();
+        }
+    }
+
+    function goToQuestionBank() {
+        const titleEl = document.getElementById("examTitle");
+        const durEl = document.getElementById("examDuration");
+        const dueEl = document.getElementById("examDueDate");
+        const orderEl = document.getElementById("examDisplayOrder");
+        const notesEl = document.getElementById("examNotes");
+
+        const quota = getQuotaForCategory(currentCategory);
+        const draftPayload = {
+            examCategory: currentCategory,
+            title: titleEl ? titleEl.value : defaultExamTitleForCategory(currentCategory),
+            durationMinutes: durEl ? durEl.value : quota.mcq === 10 ? 15 : 60,
+            dueDate: dueEl ? dueEl.value : "",
+            displayOrder: orderEl ? orderEl.value : suggestedOrderForCategory(currentCategory),
+            notes: notesEl ? notesEl.value : "",
+            mcqQuestionIds: selectedMcqIds,
+            fillQuestionIds: selectedFillIds,
+            requiredMcq: quota.mcq,
+            requiredFill: quota.fill
+        };
+
+        try {
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftPayload));
+        } catch (e) {}
+
+        const viewParam = currentCategory === "MIDTERM"
+            ? "create-midterm"
+            : (currentCategory === "FINAL" ? "create-final" : "create-quiz15");
+
+        const params = new URLSearchParams({
+            pickForExam: "1",
+            classId: String(CLASS_ID),
+            subjectId: String(SUBJECT_ID),
+            examCategory: currentCategory,
+            reqMcq: String(quota.mcq),
+            reqFill: String(quota.fill),
+            returnUrl: window.location.pathname + "?classId=" + CLASS_ID + "&subjectId=" + SUBJECT_ID
+                + "&view=" + viewParam + "&examCategory=" + currentCategory
+        });
+        window.location.href = "/teacher/questions?" + params.toString();
+    }
+
+    function restorePickedQuestionsAndDraft() {
+        try {
+            const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+            if (rawDraft) {
+                const d = JSON.parse(rawDraft);
+                if (Array.isArray(d.mcqQuestionIds)) selectedMcqIds = d.mcqQuestionIds.map(String);
+                if (Array.isArray(d.fillQuestionIds)) selectedFillIds = d.fillQuestionIds.map(String);
+
+                const titleEl = document.getElementById("examTitle");
+                const durEl = document.getElementById("examDuration");
+                const dueEl = document.getElementById("examDueDate");
+                const orderEl = document.getElementById("examDisplayOrder");
+                const notesEl = document.getElementById("examNotes");
+                const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
+
+                if (titleEl && d.title) titleEl.value = d.title;
+                if (dueEl) dueEl.value = cfg.scheduleInput || d.dueDate || "";
+                if (orderEl && d.displayOrder) orderEl.value = d.displayOrder;
+                if (notesEl && d.notes) notesEl.value = d.notes;
+                if (durEl && d.durationMinutes && currentCategory !== "QUIZ_15M") {
+                    durEl.value = d.durationMinutes;
+                }
+            }
+
+            const rawPicked = localStorage.getItem(PICKED_QUESTIONS_KEY);
+            if (rawPicked) {
+                const p = JSON.parse(rawPicked);
+                if (Array.isArray(p.mcqIds)) selectedMcqIds = p.mcqIds.map(String);
+                if (Array.isArray(p.fillIds)) selectedFillIds = p.fillIds.map(String);
+            }
+        } catch (e) {}
+        refreshQuestionQuotaUI();
+    }
+
+    function openCreateLessonForm() {
+        clearValidationError();
+        const createLessonSection = document.getElementById("createLessonSection");
+        const lessonsSection = document.getElementById("lessonsSection");
+        const studentsSection = document.getElementById("studentsSection");
+        const createExamSection = document.getElementById("createExamSection");
+
+        if (studentsSection) studentsSection.style.display = "none";
+        if (createExamSection) createExamSection.style.display = "none";
+        if (lessonsSection) lessonsSection.style.display = "";
+        if (createLessonSection) {
+            createLessonSection.style.display = "";
+            createLessonSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            const titleInput = document.getElementById("lessonTitle");
+            if (titleInput) setTimeout(() => titleInput.focus(), 100);
+        }
+    }
+
+    function closeCreateLessonForm() {
+        clearValidationError();
+        const createLessonSection = document.getElementById("createLessonSection");
+        const lessonsSection = document.getElementById("lessonsSection");
+        if (createLessonSection) createLessonSection.style.display = "none";
+        if (lessonsSection) {
+            lessonsSection.style.display = "";
+            lessonsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }
+
+    function appendFileInputs(container, inputName, files) {
+        files.forEach(file => {
+            const fileInput = document.createElement("input");
+            fileInput.type = "file";
+            fileInput.name = inputName;
+            fileInput.style.display = "none";
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+            container.appendChild(fileInput);
+        });
+    }
+
+    function syncEditKeepInputs() {
+        const container = document.getElementById("editKeepHiddenInputs");
+        if (!container) return;
+        container.innerHTML = "";
+        document.querySelectorAll(".existing-video-card, .existing-doc-card").forEach(card => {
+            const id = card.getAttribute("data-id");
+            if (id) {
+                const inp = document.createElement("input");
+                inp.type = "hidden";
+                inp.name = "keepMaterialIds";
+                inp.value = id;
+                container.appendChild(inp);
+            }
+        });
+        document.querySelectorAll(".existing-hw-card").forEach(card => {
+            const id = card.getAttribute("data-id");
+            if (id) {
+                const inp = document.createElement("input");
+                inp.type = "hidden";
+                inp.name = "keepHomeworkIds";
+                inp.value = id;
+                container.appendChild(inp);
+            }
+        });
+    }
+
+    function removeExistingVideo(btn) {
+        const card = btn.closest(".existing-video-card");
+        if (card) card.remove();
+        syncEditKeepInputs();
+    }
+
+    function removeExistingDoc(btn) {
+        const card = btn.closest(".existing-doc-card");
+        if (card) card.remove();
+        syncEditKeepInputs();
+    }
+
+    function removeExistingHw(btn) {
+        const card = btn.closest(".existing-hw-card");
+        if (card) card.remove();
+        syncEditKeepInputs();
+    }
+
+    function saveVideoEntry() {
+        const titleInput = document.getElementById("videoTitleInput");
+        const urlInput = document.getElementById("videoUrlInput");
+        const title = titleInput ? titleInput.value.trim() : "";
+        const url = urlInput ? urlInput.value.trim() : "";
+        if (!title && !url) {
+            showValidationError("Vui lòng nhập tiêu đề video hoặc link video trước khi nhấn Lưu.");
+            return;
+        }
+        clearValidationError();
+        savedVideos.push({ title: title || url, url: url });
+        if (titleInput) titleInput.value = "";
+        if (urlInput) urlInput.value = "";
+        renderSavedVideos();
+    }
+
+    function removeSavedVideo(index) {
+        savedVideos.splice(index, 1);
+        renderSavedVideos();
+    }
+
+    function renderSavedVideos() {
+        const listEl = document.getElementById("savedVideosList");
+        const hiddenEl = document.getElementById("videoHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = savedVideos.map((v, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>#${idx + 1}. ${escapeHtml(v.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeSavedVideo(${idx})">Gỡ</button>
+                </div>
+                ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = savedVideos.map(v => `
+            <input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">
+            <input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">
+        `).join("");
+    }
+
+    function saveDocEntry() {
+        const filesInput = document.getElementById("docFilesInput");
+        const noteInput = document.getElementById("docNoteInput");
+        const files = filesInput && filesInput.files ? Array.from(filesInput.files) : [];
+        const note = noteInput ? noteInput.value.trim() : "";
+        if (files.length === 0 && !note) {
+            showValidationError("Vui lòng chọn ít nhất một tệp tài liệu hoặc nhập ghi chú trước khi nhấn Lưu.");
+            return;
+        }
+        clearValidationError();
+        savedDocs.push({ files, fileNames: files.map(f => f.name), note });
+        if (filesInput) filesInput.value = "";
+        if (noteInput) noteInput.value = "";
+        renderSavedDocs();
+    }
+
+    function removeSavedDoc(index) {
+        savedDocs.splice(index, 1);
+        renderSavedDocs();
+    }
+
+    function renderSavedDocs() {
+        const listEl = document.getElementById("savedDocsList");
+        const hiddenEl = document.getElementById("docHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = savedDocs.map((d, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>#${idx + 1}. ${d.fileNames.length} tệp tài liệu</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeSavedDoc(${idx})">Gỡ</button>
+                </div>
+                ${d.fileNames.length > 0 ? `<div class="saved-files-tags">${d.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
+                ${d.note ? `<div class="saved-item-sub">Ghi chú: ${escapeHtml(d.note)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = "";
+        savedDocs.forEach(d => {
+            const noteH = document.createElement("input");
+            noteH.type = "hidden"; noteH.name = "docNotes"; noteH.value = d.note;
+            hiddenEl.appendChild(noteH);
+            const cntH = document.createElement("input");
+            cntH.type = "hidden"; cntH.name = "docFileCounts"; cntH.value = String(d.files.length);
+            hiddenEl.appendChild(cntH);
+            appendFileInputs(hiddenEl, "docFiles", d.files);
+        });
+    }
+
+    function saveHwEntry() {
+        const titleInput = document.getElementById("hwTitleInput");
+        const filesInput = document.getElementById("hwFilesInput");
+        const dueInput = document.getElementById("hwDueInput");
+        const descInput = document.getElementById("hwDescInput");
+        const title = titleInput ? titleInput.value.trim() : "";
+        const files = filesInput && filesInput.files ? Array.from(filesInput.files) : [];
+        const dueDate = dueInput ? dueInput.value.trim() : "";
+        const description = descInput ? descInput.value.trim() : "";
+        if (!title && files.length === 0 && !description) {
+            showValidationError("Vui lòng nhập tên bài tập, chọn tệp hoặc nhập yêu cầu bài tập trước khi nhấn Lưu.");
+            return;
+        }
+        clearValidationError();
+        savedHws.push({ title: title || "Bài tập về nhà", files, fileNames: files.map(f => f.name), dueDate, description });
+        if (titleInput) titleInput.value = "";
+        if (filesInput) filesInput.value = "";
+        if (dueInput) dueInput.value = "";
+        if (descInput) descInput.value = "";
+        renderSavedHws();
+    }
+
+    function removeSavedHw(index) {
+        savedHws.splice(index, 1);
+        renderSavedHws();
+    }
+
+    function renderSavedHws() {
+        const listEl = document.getElementById("savedHwsList");
+        const hiddenEl = document.getElementById("hwHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = savedHws.map((h, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>#${idx + 1}. ${escapeHtml(h.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeSavedHw(${idx})">Gỡ</button>
+                </div>
+                ${h.dueDate ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(h.dueDate.replace("T", " "))}</div>` : ""}
+                ${h.fileNames.length > 0 ? `<div class="saved-files-tags">${h.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
+                ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = "";
+        savedHws.forEach(h => {
+            const tH = document.createElement("input"); tH.type = "hidden"; tH.name = "hwTitles"; tH.value = h.title; hiddenEl.appendChild(tH);
+            const dH = document.createElement("input"); dH.type = "hidden"; dH.name = "hwDueDates"; dH.value = h.dueDate; hiddenEl.appendChild(dH);
+            const rH = document.createElement("input"); rH.type = "hidden"; rH.name = "hwDescriptions"; rH.value = h.description; hiddenEl.appendChild(rH);
+            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "hwFileCounts"; cH.value = String(h.files.length); hiddenEl.appendChild(cH);
+            appendFileInputs(hiddenEl, "hwFiles", h.files);
+        });
+    }
+
+    function saveEditVideoEntry() {
+        const tIn = document.getElementById("editVideoTitleInput");
+        const uIn = document.getElementById("editVideoUrlInput");
+        const title = tIn ? tIn.value.trim() : "";
+        const url = uIn ? uIn.value.trim() : "";
+        if (!title && !url) return;
+        editSavedVideos.push({ title: title || url, url });
+        if (tIn) tIn.value = "";
+        if (uIn) uIn.value = "";
+        renderEditSavedVideos();
+    }
+
+    function removeEditSavedVideo(idx) {
+        editSavedVideos.splice(idx, 1);
+        renderEditSavedVideos();
+    }
+
+    function renderEditSavedVideos() {
+        const listEl = document.getElementById("editSavedVideosList");
+        const hiddenEl = document.getElementById("editVideoHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = editSavedVideos.map((v, i) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>+${i + 1}. ${escapeHtml(v.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedVideo(${i})">Gỡ</button>
+                </div>
+                ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = editSavedVideos.map(v => `
+            <input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">
+            <input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">
+        `).join("");
+    }
+
+    function saveEditDocEntry() {
+        const fIn = document.getElementById("editDocFilesInput");
+        const nIn = document.getElementById("editDocNoteInput");
+        const files = fIn && fIn.files ? Array.from(fIn.files) : [];
+        const note = nIn ? nIn.value.trim() : "";
+        if (files.length === 0 && !note) return;
+        editSavedDocs.push({ files, fileNames: files.map(f => f.name), note });
+        if (fIn) fIn.value = "";
+        if (nIn) nIn.value = "";
+        renderEditSavedDocs();
+    }
+
+    function removeEditSavedDoc(idx) {
+        editSavedDocs.splice(idx, 1);
+        renderEditSavedDocs();
+    }
+
+    function renderEditSavedDocs() {
+        const listEl = document.getElementById("editSavedDocsList");
+        const hiddenEl = document.getElementById("editDocHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = editSavedDocs.map((d, i) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>+${i + 1}. ${d.fileNames.length} tệp mới</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedDoc(${i})">Gỡ</button>
+                </div>
+                ${d.fileNames.length > 0 ? `<div class="saved-files-tags">${d.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
+                ${d.note ? `<div class="saved-item-sub">Ghi chú: ${escapeHtml(d.note)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = "";
+        editSavedDocs.forEach(d => {
+            const nH = document.createElement("input"); nH.type = "hidden"; nH.name = "docNotes"; nH.value = d.note; hiddenEl.appendChild(nH);
+            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "docFileCounts"; cH.value = String(d.files.length); hiddenEl.appendChild(cH);
+            appendFileInputs(hiddenEl, "docFiles", d.files);
+        });
+    }
+
+    function saveEditHwEntry() {
+        const tIn = document.getElementById("editHwTitleInput");
+        const fIn = document.getElementById("editHwFilesInput");
+        const dIn = document.getElementById("editHwDueInput");
+        const rIn = document.getElementById("editHwDescInput");
+        const title = tIn ? tIn.value.trim() : "";
+        const files = fIn && fIn.files ? Array.from(fIn.files) : [];
+        const dueDate = dIn ? dIn.value.trim() : "";
+        const description = rIn ? rIn.value.trim() : "";
+        if (!title && files.length === 0 && !description) return;
+        editSavedHws.push({ title: title || "Bài tập về nhà", files, fileNames: files.map(f => f.name), dueDate, description });
+        if (tIn) tIn.value = "";
+        if (fIn) fIn.value = "";
+        if (dIn) dIn.value = "";
+        if (rIn) rIn.value = "";
+        renderEditSavedHws();
+    }
+
+    function removeEditSavedHw(idx) {
+        editSavedHws.splice(idx, 1);
+        renderEditSavedHws();
+    }
+
+    function renderEditSavedHws() {
+        const listEl = document.getElementById("editSavedHwsList");
+        const hiddenEl = document.getElementById("editHwHiddenInputs");
+        if (!listEl || !hiddenEl) return;
+        listEl.innerHTML = editSavedHws.map((h, i) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>+${i + 1}. ${escapeHtml(h.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedHw(${i})">Gỡ</button>
+                </div>
+                ${h.dueDate ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(h.dueDate.replace("T", " "))}</div>` : ""}
+                ${h.fileNames.length > 0 ? `<div class="saved-files-tags">${h.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
+                ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
+            </div>
+        `).join("");
+        hiddenEl.innerHTML = "";
+        editSavedHws.forEach(h => {
+            const tH = document.createElement("input"); tH.type = "hidden"; tH.name = "hwTitles"; tH.value = h.title; hiddenEl.appendChild(tH);
+            const dH = document.createElement("input"); dH.type = "hidden"; dH.name = "hwDueDates"; dH.value = h.dueDate; hiddenEl.appendChild(dH);
+            const rH = document.createElement("input"); rH.type = "hidden"; rH.name = "hwDescriptions"; rH.value = h.description; hiddenEl.appendChild(rH);
+            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "hwFileCounts"; cH.value = String(h.files.length); hiddenEl.appendChild(cH);
+            appendFileInputs(hiddenEl, "hwFiles", h.files);
+        });
+    }
+
+    const editLessonForm = document.getElementById("editLessonForm");
+    if (editLessonForm) {
+        editLessonForm.addEventListener("submit", function () {
+            syncEditKeepInputs();
+        });
+    }
+
+    const createLessonForm = document.getElementById("createLessonForm");
+    if (createLessonForm) {
+        createLessonForm.addEventListener("submit", function (e) {
+            if (savedHws.length === 0) {
+                e.preventDefault();
+                showValidationError("Mỗi bài học bắt buộc phải có ít nhất 1 bài tập về nhà (nhấn Lưu ở khung 3 trước khi tạo bài học).");
+                return;
+            }
+            if (savedVideos.length === 0 && savedDocs.length === 0) {
+                e.preventDefault();
+                showValidationError("Mỗi bài học phải có ít nhất 1 trong 2: video bài học hoặc tài liệu bài học (nhấn Lưu ở khung 1 hoặc khung 2 trước khi tạo bài học).");
+                return;
+            }
+            clearValidationError();
+        });
+    }
+
+    const createExamForm = document.getElementById("createExamForm");
+    if (createExamForm) {
+        createExamForm.addEventListener("submit", function (e) {
+            syncCategoryFromTitle();
+            const orderEl = document.getElementById("examDisplayOrder");
+            const ord = orderEl ? parseInt(orderEl.value, 10) : 1;
+
+            if (currentCategory === "MIDTERM" && MAX_QUIZ15_ORDER > 0 && ord <= MAX_QUIZ15_ORDER) {
+                e.preventDefault();
+                showValidationError("Thứ tự bài kiểm tra giữa kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra 15 phút (tối đa hiện tại: " + MAX_QUIZ15_ORDER + ").");
+                return;
+            }
+
+            if (currentCategory === "FINAL") {
+                if (MAX_MIDTERM_ORDER > 0 && ord <= MAX_MIDTERM_ORDER) {
+                    e.preventDefault();
+                    showValidationError("Thứ tự bài kiểm tra cuối kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra giữa kỳ (tối đa hiện tại: " + MAX_MIDTERM_ORDER + ").");
+                    return;
+                }
+                if (MAX_QUIZ15_ORDER > 0 && ord <= MAX_QUIZ15_ORDER) {
+                    e.preventDefault();
+                    showValidationError("Thứ tự bài kiểm tra cuối kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra 15 phút (tối đa hiện tại: " + MAX_QUIZ15_ORDER + ").");
+                    return;
+                }
+            }
+
+            if (currentCategory === "QUIZ_15M") {
+                if (selectedMcqIds.length !== 10) {
+                    e.preventDefault();
+                    showValidationError("Bài kiểm tra 15 phút bắt buộc chọn đủ 10 câu trắc nghiệm (hiện đã chọn " + selectedMcqIds.length + " câu).");
+                    return;
+                }
+            } else if (currentCategory === "MIDTERM") {
+                if (selectedMcqIds.length !== 20 || selectedFillIds.length !== 20) {
+                    e.preventDefault();
+                    showValidationError("Bài kiểm tra giữa kỳ bắt buộc chọn đủ 20 câu trắc nghiệm và 20 câu điền đáp án (hiện có "
+                        + selectedMcqIds.length + " trắc nghiệm, " + selectedFillIds.length + " điền đáp án).");
+                    return;
+                }
+            } else if (currentCategory === "FINAL") {
+                if (selectedMcqIds.length !== 20 || selectedFillIds.length !== 40) {
+                    e.preventDefault();
+                    showValidationError("Bài kiểm tra cuối kỳ bắt buộc chọn đủ 20 câu trắc nghiệm và 40 câu điền đáp án (hiện có "
+                        + selectedMcqIds.length + " trắc nghiệm, " + selectedFillIds.length + " điền đáp án).");
+                    return;
+                }
+            }
+
+            try {
+                localStorage.removeItem(DRAFT_STORAGE_KEY);
+                localStorage.removeItem(PICKED_QUESTIONS_KEY);
+            } catch (err) {}
+            clearValidationError();
+        });
+    }
+
+    function setActiveActionButton(activeId) {
+        document.querySelectorAll(".action-btn").forEach(btn => btn.classList.remove("active"));
+        const target = document.getElementById(activeId);
+        if (target) target.classList.add("active");
+    }
+
+    function switchTeachingSection(sectionName) {
+        clearValidationError();
+        const studentsSection = document.getElementById("studentsSection");
+        const createLessonSection = document.getElementById("createLessonSection");
+        const createExamSection = document.getElementById("createExamSection");
+        const lessonsSection = document.getElementById("lessonsSection");
+
+        if (sectionName === "students") {
+            if (studentsSection) studentsSection.style.display = "";
+            if (createLessonSection) createLessonSection.style.display = "none";
+            if (createExamSection) createExamSection.style.display = "none";
+            if (lessonsSection) lessonsSection.style.display = "none";
+            setActiveActionButton("btnActionStudents");
+            if (studentsSection) studentsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            return;
+        }
+
+        if (studentsSection) studentsSection.style.display = "none";
+        if (createLessonSection) createLessonSection.style.display = "none";
+        if (lessonsSection) lessonsSection.style.display = "";
+
+        if (sectionName === "lessons") {
+            if (createExamSection) createExamSection.style.display = "none";
+            setActiveActionButton("btnActionLessons");
+            if (lessonsSection) lessonsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }
+
+    function openExamCreator(categoryValue, buttonId) {
+        switchTeachingSection("lessons");
+        const createExamSection = document.getElementById("createExamSection");
+        const titleInput = document.getElementById("examTitle");
+        if (createExamSection) createExamSection.style.display = "";
+        applyCategoryState(categoryValue, true);
+        setActiveActionButton(buttonId);
+        if (createExamSection) createExamSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (titleInput) setTimeout(() => titleInput.focus(), 120);
+    }
+
+    (function () {
+        syncEditKeepInputs();
+
+        const initCat = /*[[${initialExamCategory != null ? initialExamCategory : 'QUIZ_15M'}]]*/ "QUIZ_15M";
+        applyCategoryState(initCat, true);
+        restorePickedQuestionsAndDraft();
+
+        const toggleBtn = document.getElementById("sidebarToggleBtn");
+        if (toggleBtn) toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
+
+        const notifWrapper = document.getElementById("notifWrapper");
+        const notifBtn = document.getElementById("notifBtn");
+        const dropdownWrapper = document.getElementById("profileDropdownWrapper");
+        const profileTriggerBtn = document.getElementById("profileTriggerBtn");
+
+        if (notifBtn && notifWrapper) {
+            notifBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (dropdownWrapper) dropdownWrapper.classList.remove("open");
+                const isOpen = notifWrapper.classList.toggle("open");
+                notifBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+        }
+        if (profileTriggerBtn && dropdownWrapper) {
+            profileTriggerBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (notifWrapper) notifWrapper.classList.remove("open");
+                const isOpen = dropdownWrapper.classList.toggle("open");
+                profileTriggerBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+        }
+        document.addEventListener("click", (e) => {
+            if (notifWrapper && !notifWrapper.contains(e.target)) {
+                notifWrapper.classList.remove("open");
+                if (notifBtn) notifBtn.setAttribute("aria-expanded", "false");
+            }
+            if (dropdownWrapper && !dropdownWrapper.contains(e.target)) {
+                dropdownWrapper.classList.remove("open");
+                if (profileTriggerBtn) profileTriggerBtn.setAttribute("aria-expanded", "false");
+            }
+        });
+
+        const usernameKey = /*[[${currentUser != null ? currentUser : 'teacher'}]]*/ "teacher";
+        const dbFullName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "Giáo viên";
+        const dbRoleLabel = /*[[${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}]]*/ "Giáo viên";
+        const dbAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
+
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}"); } catch (err) { saved = {}; }
+
+        const displayName = (saved.fullName && String(saved.fullName).trim() !== "") ? String(saved.fullName).trim() : dbFullName;
+        const avatarUrl = dbAvatar || (saved.avatarUrl || "");
+
+        const topbarUserName = document.getElementById("topbarUserName");
+        const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
+        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
+        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
+
+        if (topbarUserName) topbarUserName.textContent = displayName;
+        if (topbarUserRole) topbarUserRole.textContent = dbRoleLabel;
+        if (menuUserName) menuUserName.textContent = displayName;
+        if (menuUserRole) menuUserRole.textContent = dbRoleLabel;
+
+        const parts = String(displayName || "G").trim().split(/\s+/).filter(Boolean);
+        const initials = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : (parts[0] ? parts[0].slice(0, 2).toUpperCase() : "G");
+
+        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials;
+        if (topbarAvatarImg && avatarUrl && String(avatarUrl).trim() !== "") {
+            topbarAvatarImg.src = avatarUrl;
+            topbarAvatarImg.style.display = "inline-flex";
+            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+        }
+
+        const searchInput = document.getElementById("detailSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                const kw = this.value.trim().toLowerCase();
+                document.querySelectorAll(".searchable-block").forEach(el => {
+                    el.style.display = (!kw || el.textContent.toLowerCase().includes(kw)) ? "" : "none";
+                });
+            });
+        }
+    })();
+</script>
+</body>
+</html>

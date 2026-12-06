@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang chủ Học sinh - SmartEdu</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            background: #eef2f7;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+        }
+        .sidebar {
+            width: 235px;
+            min-width: 235px;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s ease, min-width 0.2s ease;
+        }
+        body.sidebar-collapsed .sidebar {
+            width: 0;
+            min-width: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+        .sidebar-brand {
+            height: 54px;
+            padding: 0 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e40af;
+            white-space: nowrap;
+        }
+        .sidebar-brand svg { width: 24px; height: 24px; fill: #2563eb; flex-shrink: 0; }
+        .sidebar-menu { padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #334155;
+            white-space: nowrap;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .nav-item:hover { background: #f1f5f9; color: #0f172a; }
+        .nav-item.active { background: #1976d2; color: #ffffff; font-weight: 600; }
+
+        .main-wrapper { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        .topbar {
+            height: 54px;
+            background: linear-gradient(90deg, #1565c0 0%, #1e88e5 100%);
+            color: #ffffff;
+            padding: 0 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+        .topbar-title { font-size: 15.5px; font-weight: 600; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+        .user-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-weight: 600;
+        }
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .logout-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+        .sub-toolbar {
+            height: 44px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .hamburger-btn {
+            width: 32px;
+            height: 32px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .search-box { position: relative; width: 280px; }
+        .search-box input {
+            width: 100%;
+            height: 32px;
+            padding: 5px 12px 5px 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            color: #1e293b;
+            outline: none;
+        }
+        .search-box input:focus { border-color: #2563eb; }
+        .search-box svg {
+            position: absolute;
+            left: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            fill: #64748b;
+        }
+
+        .content { padding: 16px 20px 28px; }
+        .page-title { font-size: 20px; font-weight: 700; color: #0f172a; margin-bottom: 14px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 14px 16px;
+        }
+        .stat-label { font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 6px; }
+        .stat-value { font-size: 22px; font-weight: 700; color: #0f172a; }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px 18px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .card-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+        table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td {
+            padding: 9px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            color: #334155;
+        }
+        .data-table thead th { background: #f8fafc; color: #475569; font-weight: 600; }
+        .data-table tbody tr:nth-child(even) { background: #f8fafc; }
+        .empty-box { text-align: center; color: #64748b; padding: 28px 14px; font-size: 13px; }
+
+        @media (max-width: 1000px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
+            .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.7 8 12 11.7 5.3 8 12 4.3zM5 10.1l6 3.3v6.2l-6-3.3v-6.2zm8 9.5v-6.2l6-3.3v6.2l-6 3.3z"/></svg>
+        <span>SmartEdu</span>
+    </div>
+    <nav class="sidebar-menu">
+        <a th:href="@{/student/dashboard}" class="nav-item active"><span>Trang chủ Học sinh</span></a>
+        <a th:href="@{/classroom}" class="nav-item"><span>Lớp học của tôi</span></a>
+        <a th:href="@{/examination}" class="nav-item"><span>Bài kiểm tra &amp; Điểm số</span></a>
+    </nav>
+</aside>
+
+<div class="main-wrapper">
+    <header class="topbar">
+        <div class="topbar-title">Cổng Học tập - SmartEdu</div>
+        <div class="topbar-right">
+            <span class="user-pill">
+                <span th:text="${currentUserFullName}">Học sinh</span>
+                <span>•</span>
+                <span th:text="${currentUserRoleLabel}">Học sinh</span>
+            </span>
+            <form th:action="@{/logout}" method="post" style="margin:0;">
+                <button type="submit" class="logout-btn">Đăng xuất</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="sub-toolbar">
+        <button type="button" id="sidebarToggleBtn" class="hamburger-btn" aria-label="Ẩn hoặc hiện menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+        </button>
+        <div class="search-box">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="text" id="studentSearchInput" placeholder="Tìm lớp học, khóa học, giáo viên...">
+        </div>
+    </div>
+
+    <main class="content">
+        <h1 class="page-title">Trang chủ Học sinh</h1>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Lớp học đã tham gia</div>
+                <div class="stat-value" th:text="${classCount}">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Bài kiểm tra / Đánh giá</div>
+                <div class="stat-value" th:text="${assessmentCount}">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Bài đã nộp</div>
+                <div class="stat-value" th:text="${submissionCount}">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Điểm trung bình</div>
+                <div class="stat-value" th:text="${avgScoreText}">-</div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title">Danh sách lớp học đã đăng ký</div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Lớp học</th>
+                        <th>Khóa học</th>
+                        <th>Giáo viên phụ trách</th>
+                        <th>Thời gian lớp</th>
+                        <th>Ngày tham gia</th>
+                    </tr>
+                    </thead>
+                    <tbody id="enrolledClassesBody">
+                    <tr class="enrolled-row" th:each="item, iter : ${enrolledClasses}" th:if="${enrolledClasses != null and !enrolledClasses.isEmpty()}">
+                        <td th:text="${iter.index + 1}">1</td>
+                        <td><strong th:text="${item['className']}">-</strong></td>
+                        <td th:text="${item['courseName'] != null ? item['courseName'] : '-'}">-</td>
+                        <td th:text="${item['teacherName'] != null ? item['teacherName'] : '-'}">-</td>
+                        <td th:text="${item['period'] != null ? item['period'] : '-'}">-</td>
+                        <td th:text="${item['enrolledAt'] != null ? item['enrolledAt'] : '-'}">-</td>
+                    </tr>
+                    <tr th:if="${enrolledClasses == null or enrolledClasses.isEmpty()}">
+                        <td colspan="6" class="empty-box">Bạn chưa tham gia lớp học nào.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    (function () {
+        const toggleBtn = document.getElementById("sidebarToggleBtn");
+        if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
+        }
+        const searchInput = document.getElementById("studentSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", function () {
+                const kw = this.value.trim().toLowerCase();
+                document.querySelectorAll(".enrolled-row").forEach(row => {
+                    row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none";
+                });
+            });
+        }
+    })();
+</script>
+</body>
+</html>

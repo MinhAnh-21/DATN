@@ -483,7 +483,7 @@
     <header class="topbar">
         <div class="topbar-title">Cổng Quản lý Đào tạo - SmartEdu</div>
         <div class="topbar-right">
-            <div class="icon-btn-wrap">
+            <div class="icon-btn-wrap" id="notifDropdownWrapper">
                 <button type="button" id="notifBellBtn" class="bell-btn" title="Thông báo" aria-label="Thông báo">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
@@ -508,10 +508,10 @@
             <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
                 <button type="button" id="avatarMenuBtn" class="profile-trigger" title="Tài khoản cá nhân" aria-expanded="false" aria-haspopup="menu">
                     <span class="avatar-circle">
-                        <img id="topbarAvatarImg" th:if="${currentUserAvatar != null and !currentUserAvatar.isBlank()}"
+                        <img id="topbarAvatarImg" th:if="${currentUserAvatar != null and !#strings.isEmpty(currentUserAvatar)}"
                              th:src="${currentUserAvatar}" alt="Avatar">
-                        <span id="topbarAvatarFallback" th:if="${currentUserAvatar == null or currentUserAvatar.isBlank()}"
-                              th:text="${currentUserAvatarInitial}">A</span>
+                        <span id="topbarAvatarFallback" th:if="${currentUserAvatar == null or #strings.isEmpty(currentUserAvatar)}"
+                              th:text="${currentUserAvatarInitial != null and !#strings.isEmpty(currentUserAvatarInitial) ? currentUserAvatarInitial : 'A'}">A</span>
                     </span>
                     <span class="profile-meta">
                         <span class="profile-name" id="topbarUserName"
@@ -525,8 +525,10 @@
                 </button>
                 <div id="avatarDropdown" class="dropdown-panel profile-menu" role="menu">
                     <div class="profile-meta-box">
-                        <div class="profile-meta-name" th:text="${currentUserFullName}">Cán bộ đào tạo</div>
-                        <div class="profile-meta-role" th:text="${currentUserRoleLabel}">Cán bộ đào tạo</div>
+                        <div class="profile-meta-name" id="menuUserName"
+                             th:text="${currentUserFullName != null and !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">Cán bộ đào tạo</div>
+                        <div class="profile-meta-role" id="menuUserRole"
+                             th:text="${currentUserRoleLabel != null and !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Cán bộ đào tạo'}">Cán bộ đào tạo</div>
                     </div>
                     <a th:href="@{/academic/profile}" class="menu-link-btn" role="menuitem">
                         <span>Trang cá nhân</span>
@@ -576,7 +578,7 @@
                     <input type="hidden" id="avatarUrlHidden" name="avatarUrl"
                            th:value="${currentUserAvatar != null ? currentUserAvatar : ''}">
 
-                    <div class="form-grid" style="margin-bottom: 12px;">
+                    <div class="form-grid">
                         <div class="form-group">
                             <label for="usernameInput">Tên đăng nhập</label>
                             <input type="text" id="usernameInput" name="username" readonly
@@ -589,7 +591,7 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group" style="margin-top: 12px;">
                         <label for="fullNameInput">Họ và tên *</label>
                         <input type="text" id="fullNameInput" name="fullName" required
                                th:value="${currentUserFullName != null and !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}">
@@ -599,7 +601,7 @@
                         </div>
                     </div>
 
-                    <div class="form-grid" style="margin-bottom: 12px;">
+                    <div class="form-grid">
                         <div class="form-group">
                             <label for="emailInput">Email</label>
                             <input type="email" id="emailInput" name="email"
@@ -622,7 +624,7 @@
                         </div>
                     </div>
 
-                    <div class="form-grid">
+                    <div class="form-grid" style="margin-top: 12px;">
                         <div class="form-group">
                             <label for="genderSelect">Giới tính</label>
                             <select id="genderSelect" name="gender">
@@ -726,6 +728,7 @@
 
         const bellBtn = document.getElementById("notifBellBtn");
         const notifDropdown = document.getElementById("notifDropdown");
+        const notifWrapper = document.getElementById("notifDropdownWrapper");
         const avatarWrapper = document.getElementById("profileDropdownWrapper");
         const avatarBtn = document.getElementById("avatarMenuBtn");
         const avatarDropdown = document.getElementById("avatarDropdown");
@@ -736,6 +739,7 @@
                 notifDropdown.classList.toggle("open");
                 if (avatarDropdown) avatarDropdown.classList.remove("open");
                 if (avatarWrapper) avatarWrapper.classList.remove("open");
+                if (avatarBtn) avatarBtn.setAttribute("aria-expanded", "false");
             });
         }
 
@@ -750,7 +754,9 @@
         }
 
         document.addEventListener("click", function (e) {
-            if (notifDropdown) notifDropdown.classList.remove("open");
+            if (notifDropdown && notifWrapper && !notifWrapper.contains(e.target)) {
+                notifDropdown.classList.remove("open");
+            }
             if (avatarDropdown && avatarWrapper && !avatarWrapper.contains(e.target)) {
                 avatarDropdown.classList.remove("open");
                 avatarWrapper.classList.remove("open");
@@ -768,7 +774,8 @@
         });
 
         const usernameKey = /*[[${currentUser != null ? currentUser : 'academic'}]]*/ "academic";
-        const dbFullName = /*[[${currentUserFullName != null and !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "Cán bộ đào tạo";
+        const serverFullName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : ''}]]*/ "";
+        const dbFullName = serverFullName || usernameKey || "Cán bộ đào tạo";
         const rawRole = /*[[${currentUserRole != null ? currentUserRole : 'ACADEMIC_STAFF'}]]*/ "ACADEMIC_STAFF";
         const roleMap = {
             "ADMIN": "Quản trị viên",
@@ -797,6 +804,8 @@
         const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
         const topbarUserName = document.getElementById("topbarUserName");
         const topbarUserRole = document.getElementById("topbarUserRole");
+        const menuUserName = document.getElementById("menuUserName");
+        const menuUserRole = document.getElementById("menuUserRole");
         const bigAvatarImg = document.getElementById("bigAvatarImg");
         const bigAvatarFallback = document.getElementById("bigAvatarFallback");
         const summaryFullName = document.getElementById("summaryFullName");
@@ -905,6 +914,8 @@
             const displayName = (name && String(name).trim() !== "") ? String(name).trim() : dbFullName;
             if (topbarUserName) topbarUserName.textContent = displayName;
             if (topbarUserRole) topbarUserRole.textContent = dbRoleLabel;
+            if (menuUserName) menuUserName.textContent = displayName;
+            if (menuUserRole) menuUserRole.textContent = dbRoleLabel;
             if (summaryFullName) summaryFullName.textContent = displayName;
             if (summaryRoleText) summaryRoleText.textContent = dbRoleLabel;
             if (roleInput) roleInput.value = dbRoleLabel;
@@ -913,6 +924,9 @@
             setAvatar(bigAvatarImg, bigAvatarFallback, avatarUrl, displayName);
         }
 
+        if (!serverFullName && saved && saved.fullName && fullNameInput) {
+            fullNameInput.value = saved.fullName;
+        }
         renderIdentity(fullNameInput ? fullNameInput.value : dbFullName, currentAvatarUrl);
 
         function compressImageFileToDataUrl(file, callback) {
@@ -996,7 +1010,7 @@
                     if (avatarVal && avatarVal.length < 1500000) {
                         localStorage.setItem(storageKey, JSON.stringify({ fullName: nameVal, avatarUrl: avatarVal }));
                     } else {
-                        localStorage.removeItem(storageKey);
+                        localStorage.setItem(storageKey, JSON.stringify({ fullName: nameVal, avatarUrl: "" }));
                     }
                 } catch (err) {}
             });
