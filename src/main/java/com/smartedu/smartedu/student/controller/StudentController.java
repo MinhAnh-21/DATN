@@ -13,7 +13,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 @Controller
@@ -113,5 +112,83 @@ public class StudentController {
         model.addAttribute("unreadNotificationsCount", 0);
 
         return "student/dashboard";
+    }
+
+    @GetMapping("/profile")
+    public String profile(Model model, Principal principal) {
+        String loginName = (principal != null && principal.getName() != null)
+                ? principal.getName()
+                : "student";
+
+        Integer studentId = null;
+        String fullName = loginName;
+        String email = "";
+        String phone = "";
+        String gender = "Nam";
+        String avatar = "";
+        String studentClass = "Chưa cập nhật";
+
+        List<Object[]> userRows = enrollmentRepository.findUserRowByLogin(loginName);
+        if (userRows != null && !userRows.isEmpty()) {
+            Object[] u = userRows.get(0);
+            if (u.length > 0 && u[0] != null) {
+                studentId = ((Number) u[0]).intValue();
+            }
+            if (u.length > 2 && u[2] != null && !String.valueOf(u[2]).trim().isEmpty()) {
+                fullName = String.valueOf(u[2]);
+            }
+            if (u.length > 3 && u[3] != null) {
+                email = String.valueOf(u[3]);
+            }
+            if (u.length > 4 && u[4] != null) {
+                phone = String.valueOf(u[4]);
+            }
+            if (u.length > 5 && u[5] != null && !String.valueOf(u[5]).trim().isEmpty()) {
+                gender = String.valueOf(u[5]);
+            }
+            if (u.length > 6 && u[6] != null) {
+                avatar = String.valueOf(u[6]);
+            }
+        }
+
+        if (studentId != null) {
+            List<Object[]> rows = enrollmentRepository.findEnrolledClassesByStudentId(studentId);
+            if (rows != null && !rows.isEmpty()) {
+                List<String> classNames = new ArrayList<>();
+                for (Object[] r : rows) {
+                    if (r.length > 1 && r[1] != null) {
+                        String cName = String.valueOf(r[1]).trim();
+                        if (!cName.isEmpty() && !classNames.contains(cName)) {
+                            classNames.add(cName);
+                        }
+                    }
+                }
+                if (!classNames.isEmpty()) {
+                    studentClass = String.join(", ", classNames);
+                }
+            }
+        }
+
+        String initial = fullName.trim().isEmpty()
+                ? "HS"
+                : fullName.trim().substring(0, 1).toUpperCase(Locale.ROOT);
+
+        model.addAttribute("activeMenu", "profile");
+        model.addAttribute("currentUser", loginName);
+        model.addAttribute("currentUserId", studentId);
+        model.addAttribute("currentUserFullName", fullName);
+        model.addAttribute("currentUserEmail", email);
+        model.addAttribute("currentUserPhone", phone);
+        model.addAttribute("currentUserGender", gender);
+        model.addAttribute("currentUserAvatar", avatar);
+        model.addAttribute("currentStudentClass", studentClass);
+        model.addAttribute("currentUserRole", "STUDENT");
+        model.addAttribute("currentUserRoleLabel", "Học sinh");
+        model.addAttribute("currentUserAvatarInitial", initial);
+        model.addAttribute("headerNotifications", Collections.emptyList());
+        model.addAttribute("unreadNotificationsCount", 0);
+        model.addAttribute("toastAutoHideSeconds", 4);
+
+        return "student/profile";
     }
 }

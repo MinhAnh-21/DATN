@@ -320,7 +320,7 @@
         }
         table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .data-table th, .data-table td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; }
-        .data-table thead th { background: #f8fafc; color: #475569; font-weight: 600; position: sticky; top: 0; z-index: 1; }
+        .data-table thead th { background: #f8fafc; color: #475569; font-weight: 600; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
         .data-table tbody tr.class-row { cursor: pointer; }
         .data-table tbody tr.class-row:hover { background: #f1f5f9; }
         .data-table tbody tr.selected-class { background: #eff6ff; font-weight: 600; }
@@ -601,6 +601,7 @@
                         <th>B1</th>
                         <th>B2</th>
                         <th>B3</th>
+                        <th title="Kiểm tra 15 phút">KT 15p</th>
                         <th>GK</th>
                         <th>CK</th>
                         <th>Điểm trung bình</th>
@@ -616,12 +617,13 @@
                         <td th:text="${g['b1']}">-</td>
                         <td th:text="${g['b2']}">-</td>
                         <td th:text="${g['b3']}">-</td>
+                        <td th:text="${g['kt15p'] != null ? g['kt15p'] : '-'}">-</td>
                         <td th:text="${g['gk']}">-</td>
                         <td th:text="${g['ck']}">-</td>
                         <td><strong th:text="${g['avg']}">0.00</strong></td>
                     </tr>
                     <tr th:if="${gradebookRows == null or gradebookRows.isEmpty()}">
-                        <td colspan="11" class="empty-box">Chưa có dữ liệu điểm cho lớp và môn học này.</td>
+                        <td colspan="12" class="empty-box">Chưa có dữ liệu điểm cho lớp và môn học này.</td>
                     </tr>
                     </tbody>
                 </table>

@@ -539,11 +539,33 @@
             border-radius: 6px;
             box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
             z-index: 90;
-            max-height: 136px;
+            max-height: 220px;
             overflow-y: auto;
         }
         .multi-select-box.open .multi-select-dropdown {
             display: block;
+        }
+        .multi-filter-wrap {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 6px 8px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .multi-filter-input {
+            width: 100%;
+            height: 28px;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #1e293b;
+            background: #ffffff;
+            outline: none;
+        }
+        .multi-filter-input:focus {
+            border-color: #2563eb;
         }
         .multi-check-item {
             display: flex;
@@ -936,7 +958,12 @@
                                     <path d="M7 10l5 5 5-5z"/>
                                 </svg>
                             </button>
-                            <div class="multi-select-dropdown" id="subjectCheckboxList"></div>
+                            <div class="multi-select-dropdown" id="subjectDropdownMenu">
+                                <div class="multi-filter-wrap">
+                                    <input type="text" id="subjectFilterInput" class="multi-filter-input" placeholder="Lọc môn học...">
+                                </div>
+                                <div id="subjectCheckboxList"></div>
+                            </div>
                         </div>
                     </div>
 
@@ -1070,6 +1097,8 @@
         const subjectMultiBox = document.getElementById("subjectMultiBox");
         const subjectDropdownTrigger = document.getElementById("subjectDropdownTrigger");
         const subjectTriggerText = document.getElementById("subjectTriggerText");
+        const subjectDropdownMenu = document.getElementById("subjectDropdownMenu");
+        const subjectFilterInput = document.getElementById("subjectFilterInput");
         const subjectCheckboxList = document.getElementById("subjectCheckboxList");
 
         function closeAllMultiDropdowns() {
@@ -1103,6 +1132,9 @@
                 if (willOpen) {
                     subjectMultiBox.classList.add("open");
                     subjectDropdownTrigger.setAttribute("aria-expanded", "true");
+                    if (subjectFilterInput) {
+                        subjectFilterInput.focus();
+                    }
                 }
             });
         }
@@ -1112,8 +1144,8 @@
                 e.stopPropagation();
             });
         }
-        if (subjectCheckboxList) {
-            subjectCheckboxList.addEventListener("click", function (e) {
+        if (subjectDropdownMenu) {
+            subjectDropdownMenu.addEventListener("click", function (e) {
                 e.stopPropagation();
             });
         }
@@ -1262,9 +1294,10 @@
         }
 
         function getRequiredSubjectsOfClass(cl) {
-            const raw = (cl && cl.subjectIds && cl.subjectIds.length > 0)
-                ? cl.subjectIds
-                : (allSubjects || []).map(s => s.id);
+            if (allSubjects && allSubjects.length > 0) {
+                return new Set(allSubjects.map(s => Number(s.id)).filter(v => !isNaN(v) && v > 0));
+            }
+            const raw = (cl && cl.subjectIds && cl.subjectIds.length > 0) ? cl.subjectIds : [];
             return new Set(raw.map(Number).filter(v => !isNaN(v) && v > 0));
         }
 
@@ -1275,22 +1308,6 @@
                 (editingContext.subjectIds || []).forEach(sid => assigned.delete(Number(sid)));
             }
             return assigned;
-        }
-
-        function isClassFullyAssigned(cl) {
-            const cid = Number(cl.id);
-            if (editingContext && Number(editingContext.classId) === cid) {
-                return false;
-            }
-            const required = getRequiredSubjectsOfClass(cl);
-            if (required.size === 0) return false;
-            const assigned = getAssignedSubjectsSetForClass(cid, false);
-            for (const sid of required) {
-                if (!assigned.has(sid)) {
-                    return false;
-                }
-            }
-            return true;
         }
 
         function getCheckedClassIds() {
@@ -1345,7 +1362,6 @@
             const preferredSet = new Set((preferredClassIds || []).map(Number));
 
             const matchedClasses = (allClasses || []).filter(cl => {
-                if (isClassFullyAssigned(cl)) return false;
                 if (!courseNum) return true;
                 return cl.courseId !== null && cl.courseId !== undefined && Number(cl.courseId) === courseNum;
             });
@@ -1354,7 +1370,7 @@
             if (matchedClasses.length === 0) {
                 const emptyDiv = document.createElement("div");
                 emptyDiv.className = "multi-empty-note";
-                emptyDiv.textContent = "Tất cả lớp học đã được phân công đủ môn";
+                emptyDiv.textContent = "Chưa có lớp học nào trong cơ sở dữ liệu";
                 classCheckboxList.appendChild(emptyDiv);
             } else {
                 matchedClasses.forEach(cl => {
@@ -1389,43 +1405,44 @@
             updateClassTriggerLabel();
         }
 
+        function applySubjectFilterKeyword() {
+            if (!subjectCheckboxList) return;
+            const kw = subjectFilterInput ? subjectFilterInput.value.trim().toLowerCase() : "";
+            const items = Array.from(subjectCheckboxList.querySelectorAll(".multi-check-item"));
+            let visibleCount = 0;
+            items.forEach(item => {
+                const text = (item.textContent || "").toLowerCase();
+                const match = !kw || text.includes(kw);
+                item.style.display = match ? "" : "none";
+                if (match) visibleCount++;
+            });
+            let noMatchEl = subjectCheckboxList.querySelector(".multi-filter-empty");
+            if (visibleCount === 0 && items.length > 0) {
+                if (!noMatchEl) {
+                    noMatchEl = document.createElement("div");
+                    noMatchEl.className = "multi-empty-note multi-filter-empty";
+                    noMatchEl.textContent = "Không tìm thấy môn học phù hợp";
+                    subjectCheckboxList.appendChild(noMatchEl);
+                }
+            } else if (noMatchEl) {
+                noMatchEl.remove();
+            }
+        }
+
+        if (subjectFilterInput) {
+            subjectFilterInput.addEventListener("input", applySubjectFilterKeyword);
+        }
+
         function rebuildSubjectCheckboxes(selectedCourseId, selectedClassIds, preferredSubjectIds) {
             if (!subjectCheckboxList) return;
-            const courseNum = selectedCourseId ? Number(selectedCourseId) : null;
-            const classIdList = (selectedClassIds || []).map(Number).filter(v => !isNaN(v) && v > 0);
-            const preferredSet = new Set((preferredSubjectIds || []).map(Number));
-
-            let scopedClasses = (allClasses || []).filter(cl => !isClassFullyAssigned(cl));
-            if (classIdList.length > 0) {
-                const classSet = new Set(classIdList);
-                scopedClasses = scopedClasses.filter(cl => classSet.has(Number(cl.id)));
-            } else if (courseNum) {
-                scopedClasses = scopedClasses.filter(cl => cl.courseId !== null && cl.courseId !== undefined && Number(cl.courseId) === courseNum);
-            }
-
-            const availableSubjectIds = new Set();
-            if (scopedClasses.length > 0) {
-                scopedClasses.forEach(cl => {
-                    const cid = Number(cl.id);
-                    const required = getRequiredSubjectsOfClass(cl);
-                    const assigned = getAssignedSubjectsSetForClass(cid, true);
-                    required.forEach(sid => {
-                        if (!assigned.has(sid) || preferredSet.has(sid)) {
-                            availableSubjectIds.add(sid);
-                        }
-                    });
-                });
-            } else {
-                (allSubjects || []).forEach(s => availableSubjectIds.add(Number(s.id)));
-            }
-
-            const subjectsToShow = (allSubjects || []).filter(s => availableSubjectIds.has(Number(s.id)));
+            const preferredSet = new Set((preferredSubjectIds || []).map(Number).filter(v => !isNaN(v) && v > 0));
+            const subjectsToShow = (allSubjects || []).filter(s => s && Number(s.id) > 0);
 
             subjectCheckboxList.innerHTML = "";
             if (subjectsToShow.length === 0) {
                 const emptyDiv = document.createElement("div");
                 emptyDiv.className = "multi-empty-note";
-                emptyDiv.textContent = "Không còn môn học trống trong lớp này";
+                emptyDiv.textContent = "Chưa có môn học nào trong cơ sở dữ liệu";
                 subjectCheckboxList.appendChild(emptyDiv);
             } else {
                 subjectsToShow.forEach(s => {
@@ -1455,6 +1472,7 @@
                     subjectCheckboxList.appendChild(lbl);
                 });
             }
+            applySubjectFilterKeyword();
             updateSubjectTriggerLabel();
         }
 
@@ -1493,6 +1511,7 @@
             clearRowSelection();
             closeAllMultiDropdowns();
             hideClientError();
+            if (subjectFilterInput) subjectFilterInput.value = "";
             if (teacherSelect) teacherSelect.value = "";
             if (courseSelect) courseSelect.value = "";
 
@@ -1515,6 +1534,7 @@
             clearRowSelection();
             closeAllMultiDropdowns();
             hideClientError();
+            if (subjectFilterInput) subjectFilterInput.value = "";
             row.classList.add("selected-row");
 
             const tId = row.getAttribute("data-teacher-id") || "";
@@ -1529,9 +1549,9 @@
             if (subNum > 0) {
                 initialSubjectIds = [subNum];
             } else if (classNum) {
-                const targetCl = (allClasses || []).find(c => Number(c.id) === classNum);
-                if (targetCl) {
-                    initialSubjectIds = Array.from(getRequiredSubjectsOfClass(targetCl));
+                const assignedForClass = Array.from(getAssignedSubjectsSetForClass(classNum, false));
+                if (assignedForClass.length > 0) {
+                    initialSubjectIds = assignedForClass;
                 } else {
                     initialSubjectIds = (allSubjects || []).map(s => Number(s.id));
                 }
@@ -1563,8 +1583,10 @@
             if (assignmentEditBadge) assignmentEditBadge.classList.add("active");
             if (submitAssignmentBtn) submitAssignmentBtn.textContent = "Cập nhật phân công";
             if (cancelEditBtn) cancelEditBtn.classList.add("active");
+        }
 
-            if (teacherSelect) teacherSelect.focus();
+        if (cancelEditBtn) {
+            cancelEditBtn.addEventListener("click", resetFormToCreateMode);
         }
 
         filterRows.forEach(row => {
@@ -1580,18 +1602,14 @@
             }
         });
 
-        if (cancelEditBtn) {
-            cancelEditBtn.addEventListener("click", resetFormToCreateMode);
-        }
-
-        const deleteAllBtn = document.getElementById("deleteAllBtn");
         const rowCheckboxes = Array.from(document.querySelectorAll(".assignment-row-cb"));
         const bulkDeleteBtn = document.getElementById("bulkDeleteBtn");
         const bulkSelectedCount = document.getElementById("bulkSelectedCount");
         const bulkDeleteForm = document.getElementById("bulkDeleteForm");
         const bulkDeleteInputs = document.getElementById("bulkDeleteInputs");
+        const deleteAllBtn = document.getElementById("deleteAllBtn");
 
-        function updateBulkDeleteState() {
+        function syncBulkDeleteUI() {
             const checked = rowCheckboxes.filter(cb => cb.checked);
             if (bulkSelectedCount) {
                 bulkSelectedCount.textContent = String(checked.length);
@@ -1602,72 +1620,66 @@
         }
 
         rowCheckboxes.forEach(cb => {
-            cb.addEventListener("change", updateBulkDeleteState);
+            cb.addEventListener("change", syncBulkDeleteUI);
         });
 
-        if (deleteAllBtn && bulkDeleteForm && bulkDeleteInputs) {
-            deleteAllBtn.addEventListener("click", function (e) {
-                e.stopPropagation();
-                if (rowCheckboxes.length === 0) {
-                    alert("Hiện không có phân công giảng dạy nào để xóa.");
-                    return;
-                }
-                if (!confirm("Bạn có chắc chắn muốn xóa TẤT CẢ " + rowCheckboxes.length + " phân công giảng dạy?")) {
-                    return;
-                }
-                bulkDeleteInputs.innerHTML = "";
-                rowCheckboxes.forEach(cb => {
-                    const inp = document.createElement("input");
-                    inp.type = "hidden";
-                    inp.name = "selectedKeys";
-                    inp.value = cb.value;
-                    bulkDeleteInputs.appendChild(inp);
-                });
-                bulkDeleteForm.submit();
+        function submitKeysForDeletion(keys, confirmText) {
+            if (!keys || keys.length === 0 || !bulkDeleteForm || !bulkDeleteInputs) return;
+            if (!confirm(confirmText)) return;
+
+            bulkDeleteInputs.innerHTML = "";
+            keys.forEach(k => {
+                const input = document.createElement("input");
+                input.type = "hidden";
+                input.name = "selectedKeys";
+                input.value = k;
+                bulkDeleteInputs.appendChild(input);
+            });
+            bulkDeleteForm.submit();
+        }
+
+        if (bulkDeleteBtn) {
+            bulkDeleteBtn.addEventListener("click", function () {
+                const keys = rowCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
+                submitKeysForDeletion(keys, "Xóa " + keys.length + " phân công giảng dạy đã chọn?");
             });
         }
 
-        if (bulkDeleteBtn && bulkDeleteForm && bulkDeleteInputs) {
-            bulkDeleteBtn.addEventListener("click", function () {
-                const checked = rowCheckboxes.filter(cb => cb.checked);
-                if (checked.length === 0) return;
-                if (!confirm("Bạn có chắc chắn muốn xóa " + checked.length + " phân công giảng dạy đã chọn?")) {
+        if (deleteAllBtn) {
+            deleteAllBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                const allKeys = rowCheckboxes.map(cb => cb.value);
+                if (allKeys.length === 0) {
+                    alert("Không có phân công giảng dạy nào để xóa.");
                     return;
                 }
-                bulkDeleteInputs.innerHTML = "";
-                checked.forEach(cb => {
-                    const inp = document.createElement("input");
-                    inp.type = "hidden";
-                    inp.name = "selectedKeys";
-                    inp.value = cb.value;
-                    bulkDeleteInputs.appendChild(inp);
-                });
-                bulkDeleteForm.submit();
+                submitKeysForDeletion(allKeys, "Xóa tất cả " + allKeys.length + " phân công giảng dạy?");
             });
         }
 
         rebuildClassCheckboxes(null, []);
         rebuildSubjectCheckboxes(null, [], []);
+        syncBulkDeleteUI();
 
         const searchInput = document.getElementById("academicSearchInput");
         if (searchInput) {
             searchInput.addEventListener("input", function () {
                 const kw = this.value.trim().toLowerCase();
-                filterRows.forEach(row => {
-                    row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none";
+                document.querySelectorAll("tbody tr.academic-filter-row").forEach(row => {
+                    row.style.display = row.textContent.toLowerCase().includes(kw) ? "" : "none";
                 });
-                updateBulkDeleteState();
             });
         }
 
-        const serverFlashMessages = Array.from(document.querySelectorAll(".server-flash-msg"));
-        serverFlashMessages.forEach(msg => {
+        const toastAutoHideSeconds = /*[[${toastAutoHideSeconds != null ? toastAutoHideSeconds : 4}]]*/ 4;
+        const hideDelayMs = Math.max(1, Number(toastAutoHideSeconds) || 4) * 1000;
+        document.querySelectorAll(".server-flash-msg").forEach(el => {
             setTimeout(() => {
-                msg.classList.add("is-hiding");
+                el.classList.add("is-hiding");
                 setTimeout(() => {
-                    msg.style.display = "none";
+                    el.remove();
                 }, 350);
-            }, 3500);
+            }, hideDelayMs);
         });
     })();
 </script>

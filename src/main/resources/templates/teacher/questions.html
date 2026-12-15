@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta th:if="${_csrf != null}" name="_csrf" th:content="${_csrf.token}">
+    <meta th:if="${_csrf != null}" name="_csrf_header" th:content="${_csrf.headerName}">
     <title>Ngân hàng câu hỏi - SmartEdu</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -286,15 +288,24 @@
             fill: #64748b;
         }
 
-        .content { padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+        .content { padding: 16px 20px 44px; display: flex; flex-direction: column; gap: 16px; }
         .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
         .page-title { font-size: 20px; font-weight: 700; color: #0f172a; }
 
-        .alert { padding: 11px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+        .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; transition: opacity 0.25s ease; }
         .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
         .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
         .alert-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-        .table-inline-alert { margin-bottom: 12px; }
+
+        .btn-action-toast {
+            padding: 7px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.3;
+            white-space: nowrap;
+            transition: opacity 0.25s ease;
+        }
 
         .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; }
         .card-title {
@@ -380,10 +391,28 @@
             background: #ffffff;
             font-family: inherit;
         }
-        .form-select-compact {
+        .form-select-filter {
             width: auto;
-            min-width: 240px;
-            max-width: 340px;
+            min-width: 185px;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            border-radius: 8px;
+        }
+        .row-difficulty-select {
+            width: auto;
+            min-width: 132px;
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .row-difficulty-select:focus {
+            outline: none;
+            border-color: #2563eb;
         }
         .form-control:focus, .form-select:focus {
             outline: none;
@@ -391,15 +420,18 @@
         }
 
         .export-inline-box {
-            margin-top: 14px;
-            padding-top: 14px;
+            margin-top: 12px;
+            padding-top: 12px;
             border-top: 1px solid #e2e8f0;
-        }
-        .export-inline-row {
             display: flex;
             align-items: center;
-            gap: 10px;
+            justify-content: space-between;
+            gap: 12px;
             flex-wrap: wrap;
+        }
+        .export-inline-hint {
+            font-size: 12.5px;
+            color: #475569;
         }
 
         .btn {
@@ -459,7 +491,7 @@
             border-radius: 6px;
         }
         table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .data-table th, .data-table td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; vertical-align: top; }
+        .data-table th, .data-table td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; color: #334155; vertical-align: middle; }
         .data-table thead th {
             position: sticky;
             top: 0;
@@ -493,6 +525,7 @@
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
+            margin-left: auto;
         }
         .selected-counter {
             font-size: 12.5px;
@@ -503,6 +536,27 @@
             font-size: 12.5px;
             font-weight: 600;
             color: #b91c1c;
+        }
+
+        .scroll-top-btn {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 90;
+            padding: 8px 13px;
+            border-radius: 999px;
+            border: 1px solid #1976d2;
+            background: #ffffff;
+            color: #1976d2;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .scroll-top-btn:hover {
+            background: #1976d2;
+            color: #ffffff;
         }
     </style>
 </head>
@@ -614,8 +668,14 @@
         </div>
 
         <div id="flashMessageBox">
-            <div th:if="${flashSuccess}" class="alert alert-success" id="flashSuccessBox" th:text="${flashSuccess}"></div>
-            <div th:if="${flashError}" class="alert alert-error" id="flashErrorBox" th:text="${flashError}"></div>
+            <div th:if="${allDraftAddedSuccess}" class="alert alert-success one-second-flash" id="allDraftAddedSuccessBox" th:text="${allDraftAddedSuccess}"></div>
+            <div th:if="${draftClosedSuccess}" class="alert alert-success one-second-flash" id="draftClosedSuccessBox" th:text="${draftClosedSuccess}"></div>
+            <div th:if="${flashSuccess}" class="alert alert-success one-second-flash" id="flashSuccessBox" th:text="${flashSuccess}"></div>
+            <div th:if="${flashError}"
+                 th:classappend="${#strings.contains(flashError, 'không phù hợp')} ? ' alert-error three-second-flash' : ' alert-error one-second-flash'"
+                 class="alert alert-error"
+                 id="flashErrorBox"
+                 th:text="${flashError}"></div>
         </div>
 
         <!-- 1. Danh sách môn học -->
@@ -658,21 +718,25 @@
                 </div>
 
                 <div class="alert alert-warning" th:if="${isSelectForExamMode == true}" style="margin-bottom:12px;">
-                    <span th:text="'Giới hạn luồng ' + ${examCategoryLabel} + ': tối đa ' + ${maxMcqAllowed} + ' câu trắc nghiệm' + (${maxFillAllowed > 0} ? (' và tối đa ' + ${maxFillAllowed} + ' câu điền từ') : '') + '.'"></span>
+                    <span th:text="'Giới hạn luồng ' + ${examCategoryLabel} + ': tối đa ' + ${maxMcqAllowed} + ' câu trắc nghiệm' + (${maxFillAllowed > 0} ? (' và tối đa ' + ${maxFillAllowed} + ' câu điền từ') : ' (chỉ áp dụng câu hỏi trắc nghiệm)') + '.'"></span>
                 </div>
 
                 <div id="liveStreamLimitWarning" class="alert alert-error" style="display:none;margin-bottom:12px;"></div>
-
-                <div id="bankTableInlineAlertBox" class="table-inline-alert">
-                    <div th:if="${tableInlineSuccess}" class="alert alert-success" th:text="${tableInlineSuccess}"></div>
-                    <div th:if="${tableInlineError}" class="alert alert-error" th:text="${tableInlineError}"></div>
-                </div>
 
                 <div class="filter-bar">
                     <div class="filter-group">
                         <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
                         <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
-                        <button type="button" class="filter-pill" data-type-filter="FILL_BLANK">Điền từ</button>
+                        <button type="button" class="filter-pill" data-type-filter="FILL_BLANK" th:if="${quiz15McqOnly != true}">Điền từ</button>
+                    </div>
+                    <div class="filter-group">
+                        <label for="bankDifficultyFilter" class="form-label" style="margin:0;">Độ khó:</label>
+                        <select id="bankDifficultyFilter" class="form-select form-select-filter">
+                            <option value="ALL" selected>Tất cả độ khó</option>
+                            <option value="EASY">Dễ (EASY)</option>
+                            <option value="MEDIUM">Trung bình (MEDIUM)</option>
+                            <option value="HARD">Khó (HARD)</option>
+                        </select>
                     </div>
                 </div>
 
@@ -699,7 +763,7 @@
                             <tr class="filter-row"
                                 th:each="q, iter : ${bankQuestions}"
                                 th:if="${bankQuestions != null and !#lists.isEmpty(bankQuestions)}"
-                                th:attr="data-type=${q['questionType']}">
+                                th:attr="data-type=${q['questionType']},data-difficulty=${q['difficultyLevel']}">
                                 <td>
                                     <input type="checkbox"
                                            class="bank-row-check"
@@ -711,7 +775,16 @@
                                 <td th:text="${iter.index + 1}">1</td>
                                 <td><strong th:text="${q['content']}">-</strong></td>
                                 <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
-                                <td th:text="${q['difficultyLevel']}">-</td>
+                                <td>
+                                    <select class="row-difficulty-select"
+                                            data-scope="BANK"
+                                            th:name="'bankDifficulties[' + ${q['idQuestion']} + ']'"
+                                            th:attr="data-qid=${q['idQuestion']}">
+                                        <option value="EASY" th:selected="${q['difficultyLevel'] == 'EASY'}">EASY</option>
+                                        <option value="MEDIUM" th:selected="${q['difficultyLevel'] == 'MEDIUM' or q['difficultyLevel'] == null or q['difficultyLevel'] == ''}">MEDIUM</option>
+                                        <option value="HARD" th:selected="${q['difficultyLevel'] == 'HARD'}">HARD</option>
+                                    </select>
+                                </td>
                                 <td th:text="${q['correctAnswer']}">-</td>
                             </tr>
                             <tr th:if="${bankQuestions == null or #lists.isEmpty(bankQuestions)}">
@@ -726,7 +799,15 @@
                             <span class="selected-counter" id="bankSelectedCounter">Đã chọn: 0 câu</span>
                             <span class="stream-warning-inline" id="bankFooterWarning" style="display:none;"></span>
                         </div>
-                        <div class="footer-action-buttons">
+                        <div class="footer-action-buttons" id="bankActionButtonsWrap">
+                            <span id="bankActionToastSlot" class="action-toast-slot">
+                                <span th:if="${tableInlineSuccess}"
+                                      class="alert alert-success btn-action-toast one-second-flash"
+                                      th:text="${tableInlineSuccess}"></span>
+                                <span th:if="${tableInlineError}"
+                                      class="alert alert-error btn-action-toast one-second-flash"
+                                      th:text="${tableInlineError}"></span>
+                            </span>
                             <button type="submit"
                                     id="btnAddToExamSubmit"
                                     th:if="${isSelectForExamMode == true}"
@@ -772,31 +853,28 @@
                         <input type="file" id="answerFile" name="answerFile" accept=".pdf,.doc,.docx,.txt" class="form-control">
                     </div>
 
+                    <div id="fileMismatchClientWarning" class="alert alert-error form-full" style="display:none;"></div>
+
                     <div class="export-inline-box form-full">
-                        <div class="card-title" style="margin-bottom:8px;">Tạo bản xuất theo dạng câu hỏi</div>
-                        <div class="export-inline-row">
-                            <select id="exportQuestionType" name="exportQuestionType" class="form-select form-select-compact">
-                                <option value="MULTIPLE_CHOICE">Dạng câu hỏi Trắc nghiệm (A/B/C/D)</option>
-                                <option value="FILL_BLANK">Dạng câu hỏi Điền từ (Chỗ trống ____)</option>
-                            </select>
-                            <button type="submit" id="btnGenerateExport" class="btn btn-success">Tạo bản xuất</button>
-                        </div>
+                        <span class="export-inline-hint">Hệ thống tự động nhận dạng dạng câu hỏi (Trắc nghiệm / Điền từ) và kiểm tra sự khớp nhau giữa tệp câu hỏi và tệp đáp án.</span>
+                        <button type="submit" id="btnGenerateExport" class="btn btn-success">Tạo bản xuất</button>
                     </div>
                 </form>
             </section>
         </div>
 
         <!-- 3. Danh sách câu hỏi bản xuất hiển thị bên dưới sau khi nhấn Tạo bản xuất -->
-        <section class="card" id="generatedQuestionsSection" th:if="${isBankMode != true and (showGeneratedList == true or tableInlineSuccess != null or tableInlineError != null)}">
+        <section class="card" id="generatedQuestionsSection" th:if="${isBankMode != true and showGeneratedList == true}">
             <div class="card-title">
                 <span th:text="'Danh sách câu hỏi bản xuất - ' + ${selectedSubjectName}">Danh sách câu hỏi bản xuất</span>
-                <span style="font-size:12.5px;font-weight:500;color:#64748b;"
-                      th:text="'Tổng: ' + ${questions != null ? #lists.size(questions) : 0} + ' câu'">Tổng: 0 câu</span>
-            </div>
-
-            <div id="draftTableInlineAlertBox" class="table-inline-alert">
-                <div th:if="${tableInlineSuccess}" class="alert alert-success" th:text="${tableInlineSuccess}"></div>
-                <div th:if="${tableInlineError}" class="alert alert-error" th:text="${tableInlineError}"></div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="font-size:12.5px;font-weight:500;color:#64748b;"
+                          th:text="'Tổng: ' + ${questions != null ? #lists.size(questions) : 0} + ' câu'">Tổng: 0 câu</span>
+                    <form th:action="@{/teacher/questions/close-draft}" method="post" style="margin:0;">
+                        <input type="hidden" name="subjectId" th:value="${uploadSubjectId != null ? uploadSubjectId : selectedSubjectId}">
+                        <button type="submit" id="btnCloseDraftSection" class="btn btn-outline">Đóng</button>
+                    </form>
+                </div>
             </div>
 
             <div class="filter-bar" th:if="${questions != null and !#lists.isEmpty(questions)}">
@@ -804,6 +882,15 @@
                     <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
                     <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
                     <button type="button" class="filter-pill" data-type-filter="FILL_BLANK">Điền từ</button>
+                </div>
+                <div class="filter-group">
+                    <label for="draftDifficultyFilter" class="form-label" style="margin:0;">Độ khó:</label>
+                    <select id="draftDifficultyFilter" class="form-select form-select-filter">
+                        <option value="ALL" selected>Tất cả độ khó</option>
+                        <option value="EASY">Dễ (EASY)</option>
+                        <option value="MEDIUM">Trung bình (MEDIUM)</option>
+                        <option value="HARD">Khó (HARD)</option>
+                    </select>
                 </div>
             </div>
 
@@ -826,17 +913,26 @@
                         <tbody>
                         <tr class="filter-row"
                             th:each="q, iter : ${questions}"
-                            th:attr="data-type=${q['questionType']}">
+                            th:attr="data-type=${q['questionType']},data-difficulty=${q['difficultyLevel']},data-draft-idx=${q['draftIndex'] != null ? q['draftIndex'] : iter.index}">
                             <td>
                                 <input type="checkbox"
                                        class="row-check"
                                        name="selectedIndices"
-                                       th:value="${iter.index}">
+                                       th:value="${q['draftIndex'] != null ? q['draftIndex'] : iter.index}">
                             </td>
                             <td th:text="${iter.index + 1}">1</td>
                             <td><strong th:text="${q['content']}">-</strong></td>
                             <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
-                            <td th:text="${q['difficultyLevel']}">-</td>
+                            <td>
+                                <select class="row-difficulty-select"
+                                        data-scope="DRAFT"
+                                        th:name="'rowDifficulties[' + (${q['draftIndex'] != null ? q['draftIndex'] : iter.index}) + ']'"
+                                        th:attr="data-idx=${q['draftIndex'] != null ? q['draftIndex'] : iter.index}">
+                                    <option value="EASY" th:selected="${q['difficultyLevel'] == 'EASY'}">EASY</option>
+                                    <option value="MEDIUM" th:selected="${q['difficultyLevel'] == 'MEDIUM' or q['difficultyLevel'] == null or q['difficultyLevel'] == ''}">MEDIUM</option>
+                                    <option value="HARD" th:selected="${q['difficultyLevel'] == 'HARD'}">HARD</option>
+                                </select>
+                            </td>
                             <td th:text="${q['correctAnswer']}">-</td>
                         </tr>
                         </tbody>
@@ -845,7 +941,15 @@
 
                 <div class="table-footer-actions" th:if="${questions != null and !#lists.isEmpty(questions)}">
                     <span class="selected-counter" id="generatedSelectedCounter">Đã chọn: 0 câu</span>
-                    <div class="footer-action-buttons">
+                    <div class="footer-action-buttons" id="draftActionButtonsWrap">
+                        <span id="draftActionToastSlot" class="action-toast-slot">
+                            <span th:if="${tableInlineSuccess}"
+                                  class="alert alert-success btn-action-toast one-second-flash"
+                                  th:text="${tableInlineSuccess}"></span>
+                            <span th:if="${tableInlineError}"
+                                  class="alert alert-error btn-action-toast one-second-flash"
+                                  th:text="${tableInlineError}"></span>
+                        </span>
                         <button type="submit"
                                 id="btnRemoveFromDraft"
                                 th:formaction="@{/teacher/questions/remove-draft}"
@@ -859,12 +963,20 @@
     </main>
 </div>
 
+<button type="button" id="btnScrollTop" class="scroll-top-btn" title="Lên đầu trang">↑ Lên đầu trang</button>
+
 <script th:inline="javascript">
     /*<![CDATA[*/
     (function () {
+        const SCROLL_KEY = "SMARTEDU_QUESTIONS_SCROLL_Y";
+        const TARGET_SECTION_KEY = "SMARTEDU_QUESTIONS_TARGET_SECTION";
+
         let activeTypeFilter = "ALL";
+        let activeDifficultyFilter = "ALL";
         let searchKeyword = "";
         let draftActionIntent = "SAVE";
+        let activeToastContext = "DRAFT";
+        let mismatchWarningTimer = null;
 
         const isSelectForExamMode = /*[[${isSelectForExamMode == true}]]*/ false;
         const examClassId = /*[[${examClassId}]]*/ null;
@@ -872,6 +984,81 @@
         const examCategoryLabel = /*[[${examCategoryLabel != null ? examCategoryLabel : 'Kiểm tra 15 phút'}]]*/ "Kiểm tra 15 phút";
         const maxMcqAllowed = /*[[${maxMcqAllowed != null ? maxMcqAllowed : 10}]]*/ 10;
         const maxFillAllowed = /*[[${maxFillAllowed != null ? maxFillAllowed : 0}]]*/ 0;
+
+        function getCsrfHeaders() {
+            const tokenMeta = document.querySelector('meta[name="_csrf"]');
+            const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+            const headers = { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" };
+            if (tokenMeta && headerMeta && tokenMeta.content && headerMeta.content) {
+                headers[headerMeta.content] = tokenMeta.content;
+            }
+            return headers;
+        }
+
+        function saveCurrentTablePosition(sectionId) {
+            try {
+                sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || window.pageYOffset || 0));
+                if (sectionId) {
+                    sessionStorage.setItem(TARGET_SECTION_KEY, sectionId);
+                }
+            } catch (err) {
+            }
+        }
+
+        function restoreTablePositionWithoutJumpTop() {
+            let savedY = null;
+            let targetSecId = null;
+            try {
+                savedY = sessionStorage.getItem(SCROLL_KEY);
+                targetSecId = sessionStorage.getItem(TARGET_SECTION_KEY);
+                sessionStorage.removeItem(SCROLL_KEY);
+                sessionStorage.removeItem(TARGET_SECTION_KEY);
+            } catch (err) {
+            }
+
+            if (savedY !== null && !Number.isNaN(parseFloat(savedY))) {
+                const yVal = Math.max(0, parseFloat(savedY));
+                window.scrollTo({ top: yVal, left: 0, behavior: "instant" });
+                requestAnimationFrame(() => window.scrollTo({ top: yVal, left: 0, behavior: "instant" }));
+                return;
+            }
+
+            const hasServerTableMsg = document.querySelector(".action-toast-slot .alert");
+            if (hasServerTableMsg) {
+                const targetEl = (targetSecId && document.getElementById(targetSecId))
+                    || document.getElementById("generatedQuestionsSection")
+                    || document.getElementById("questionBankCoverSection");
+                if (targetEl) {
+                    const topPos = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - 12);
+                    window.scrollTo({ top: topPos, left: 0, behavior: "instant" });
+                }
+            }
+        }
+
+        function scheduleFlashHide(el, durationMs) {
+            if (!el) return;
+            const delay = typeof durationMs === "number" ? durationMs : 1000;
+            setTimeout(() => {
+                if (!el || !el.parentNode) return;
+                el.style.opacity = "0";
+                setTimeout(() => {
+                    if (el && el.parentNode) {
+                        el.parentNode.removeChild(el);
+                    }
+                }, 250);
+            }, delay);
+        }
+
+        document.querySelectorAll(".three-second-flash").forEach(el => scheduleFlashHide(el, 3000));
+        document.querySelectorAll(".one-second-flash").forEach(el => scheduleFlashHide(el, 1000));
+
+        const btnScrollTop = document.getElementById("btnScrollTop");
+        if (btnScrollTop) {
+            btnScrollTop.addEventListener("click", (e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+            });
+        }
 
         function syncTenRowScrollHeight() {
             document.querySelectorAll(".table-wrap").forEach(wrap => {
@@ -892,28 +1079,32 @@
             });
         }
 
-        function showOneSecondAlert(message, isError) {
-            const targetBox = document.getElementById("draftTableInlineAlertBox")
-                || document.getElementById("bankTableInlineAlertBox")
+        function showButtonAdjacentToast(message, isError, context, durationMs) {
+            const slotId = (context === "BANK" || activeToastContext === "BANK")
+                ? "bankActionToastSlot"
+                : "draftActionToastSlot";
+            const slot = document.getElementById(slotId)
+                || document.getElementById("draftActionToastSlot")
+                || document.getElementById("bankActionToastSlot")
                 || document.getElementById("flashMessageBox");
-            if (!targetBox) return;
-            targetBox.innerHTML = "";
-            const div = document.createElement("div");
-            div.className = "alert " + (isError ? "alert-error" : "alert-success");
-            div.textContent = message;
-            targetBox.appendChild(div);
-            setTimeout(() => {
-                if (div.parentNode) {
-                    div.parentNode.removeChild(div);
-                }
-            }, 3500);
+            if (!slot) return;
+            slot.innerHTML = "";
+            const span = document.createElement("span");
+            span.className = "alert " + (isError ? "alert-error" : "alert-success") + " btn-action-toast";
+            span.textContent = message;
+            slot.appendChild(span);
+            scheduleFlashHide(span, durationMs || 1000);
         }
 
         const toggleBtn = document.getElementById("sidebarToggleBtn");
         if (toggleBtn) {
             toggleBtn.addEventListener("click", () => {
+                const yBefore = window.scrollY;
                 document.body.classList.toggle("sidebar-collapsed");
-                setTimeout(syncTenRowScrollHeight, 220);
+                setTimeout(() => {
+                    syncTenRowScrollHeight();
+                    window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+                }, 220);
             });
         }
 
@@ -993,6 +1184,105 @@
         const prepareForm = document.getElementById("questionPrepareForm");
         const questionFileInput = document.getElementById("questionFile");
         const answerFileInput = document.getElementById("answerFile");
+        const mismatchWarningEl = document.getElementById("fileMismatchClientWarning");
+
+        function showMismatchWarningForThreeSeconds(msg) {
+            if (!mismatchWarningEl) return;
+            if (mismatchWarningTimer) {
+                clearTimeout(mismatchWarningTimer);
+                mismatchWarningTimer = null;
+            }
+            mismatchWarningEl.textContent = msg;
+            mismatchWarningEl.style.opacity = "1";
+            mismatchWarningEl.style.display = "";
+            mismatchWarningTimer = setTimeout(() => {
+                mismatchWarningEl.style.opacity = "0";
+                setTimeout(() => {
+                    if (mismatchWarningEl.style.opacity === "0") {
+                        mismatchWarningEl.style.display = "none";
+                        mismatchWarningEl.textContent = "";
+                        mismatchWarningEl.style.opacity = "1";
+                    }
+                }, 250);
+            }, 3000);
+        }
+
+        function inferTextFileQuestionOrAnswerType(text, isAnswerFile) {
+            if (!text || !text.trim()) return "UNKNOWN";
+            if (!isAnswerFile) {
+                const choiceMatches = (text.match(/(?:^|\n)\s*[A-Da-d][\.\:\)]\s+/g) || []).length;
+                const blankMatches = (text.match(/_{3,}|…|\.{3,}/g) || []).length;
+                if (choiceMatches > 0 && blankMatches === 0) return "MULTIPLE_CHOICE";
+                if (blankMatches > 0 && choiceMatches === 0) return "FILL_BLANK";
+                if (choiceMatches > blankMatches) return "MULTIPLE_CHOICE";
+                if (blankMatches > choiceMatches) return "FILL_BLANK";
+                return "UNKNOWN";
+            } else {
+                const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                let letterCnt = 0;
+                let textAnsCnt = 0;
+                lines.forEach(line => {
+                    const cleaned = line
+                        .replace(/^(?:Câu|Question)?\s*\d{1,3}\s*[\.\:\-\)\|]\s*/i, "")
+                        .replace(/^(?:Đáp án|Dap an|Answer|Key)\s*[\.\:\-]?\s*/i, "")
+                        .trim();
+                    if (!cleaned) return;
+                    if (/^[A-Da-d]$/.test(cleaned)) {
+                        letterCnt++;
+                    } else {
+                        textAnsCnt++;
+                    }
+                });
+                if (letterCnt > 0 && textAnsCnt === 0) return "MULTIPLE_CHOICE";
+                if (textAnsCnt > 0 && letterCnt === 0) return "FILL_BLANK";
+                return "UNKNOWN";
+            }
+        }
+
+        async function checkClientFileTypeMismatch() {
+            if (!mismatchWarningEl) return false;
+            if (mismatchWarningTimer) {
+                clearTimeout(mismatchWarningTimer);
+                mismatchWarningTimer = null;
+            }
+            mismatchWarningEl.style.display = "none";
+            mismatchWarningEl.textContent = "";
+
+            const qFile = (questionFileInput && questionFileInput.files && questionFileInput.files[0]) ? questionFileInput.files[0] : null;
+            const aFile = (answerFileInput && answerFileInput.files && answerFileInput.files[0]) ? answerFileInput.files[0] : null;
+            if (!qFile || !aFile) return false;
+
+            const qName = (qFile.name || "").toLowerCase();
+            const aName = (aFile.name || "").toLowerCase();
+            const isTextCompatible = (n) => n.endsWith(".txt") || n.endsWith(".csv") || n.endsWith(".md");
+            if (!isTextCompatible(qName) || !isTextCompatible(aName)) {
+                return false;
+            }
+
+            try {
+                const [qText, aText] = await Promise.all([qFile.text(), aFile.text()]);
+                const qType = inferTextFileQuestionOrAnswerType(qText, false);
+                const aType = inferTextFileQuestionOrAnswerType(aText, true);
+
+                if (qType === "MULTIPLE_CHOICE" && aType === "FILL_BLANK") {
+                    showMismatchWarningForThreeSeconds("Cảnh báo: câu hỏi và đáp án không phù hợp — tệp câu hỏi đang là trắc nghiệm, tệp đáp án là dạng điền từ.");
+                    return true;
+                }
+                if (qType === "FILL_BLANK" && aType === "MULTIPLE_CHOICE") {
+                    showMismatchWarningForThreeSeconds("Cảnh báo: câu hỏi và đáp án không phù hợp — tệp câu hỏi đang là điền từ, tệp đáp án là dạng trắc nghiệm.");
+                    return true;
+                }
+            } catch (err) {
+            }
+            return false;
+        }
+
+        if (questionFileInput) {
+            questionFileInput.addEventListener("change", () => { checkClientFileTypeMismatch(); });
+        }
+        if (answerFileInput) {
+            answerFileInput.addEventListener("change", () => { checkClientFileTypeMismatch(); });
+        }
 
         if (prepareForm) {
             prepareForm.addEventListener("submit", function (e) {
@@ -1000,17 +1290,23 @@
                 const hasA = answerFileInput && answerFileInput.files && answerFileInput.files.length > 0;
                 if (!hasQ && !hasA) {
                     e.preventDefault();
-                    showOneSecondAlert("Vui lòng đăng tải cả tệp câu hỏi và tệp đáp án trước khi tạo bản xuất.", true);
+                    showButtonAdjacentToast("Vui lòng đăng tải cả tệp câu hỏi và tệp đáp án trước khi tạo bản xuất.", true, "DRAFT", 1000);
                     return;
                 }
                 if (!hasQ) {
                     e.preventDefault();
-                    showOneSecondAlert("Chưa đăng tải tệp câu hỏi.", true);
+                    showButtonAdjacentToast("Chưa đăng tải tệp câu hỏi.", true, "DRAFT", 1000);
                     return;
                 }
                 if (!hasA) {
                     e.preventDefault();
-                    showOneSecondAlert("Chưa đăng tải tệp đáp án.", true);
+                    showButtonAdjacentToast("Chưa đăng tải tệp đáp án.", true, "DRAFT", 1000);
+                    return;
+                }
+                if (mismatchWarningEl && mismatchWarningEl.style.display !== "none" && mismatchWarningEl.textContent.trim() !== "") {
+                    e.preventDefault();
+                    showMismatchWarningForThreeSeconds(mismatchWarningEl.textContent.trim());
+                    showButtonAdjacentToast(mismatchWarningEl.textContent.trim(), true, "DRAFT", 3000);
                 }
             });
         }
@@ -1018,9 +1314,12 @@
         const btnViewBank = document.getElementById("btnViewQuestionBank");
         const uploadSubjectSelect = document.getElementById("uploadSubjectId");
         const questionsBaseUrl = /*[[@{/teacher/questions}]]*/ "/teacher/questions";
+        const draftDifficultyUrl = /*[[@{/teacher/questions/draft-difficulty}]]*/ "/teacher/questions/draft-difficulty";
+        const bankDifficultyUrl = /*[[@{/teacher/questions/bank-difficulty}]]*/ "/teacher/questions/bank-difficulty";
 
         if (btnViewBank) {
             btnViewBank.addEventListener("click", () => {
+                saveCurrentTablePosition("questionBankCoverSection");
                 let targetSubjectId = "";
                 const selectedCard = document.querySelector(".subject-card.selected");
                 if (selectedCard && selectedCard.getAttribute("data-subject-id")) {
@@ -1072,21 +1371,114 @@
         }
 
         function applyFilters() {
+            const yBefore = window.scrollY;
             document.querySelectorAll(".filter-row").forEach(row => {
                 const rowType = (row.getAttribute("data-type") || "").toUpperCase();
+                const rowDiff = (row.getAttribute("data-difficulty") || "").toUpperCase();
                 const matchesType = activeTypeFilter === "ALL" || rowType.includes(activeTypeFilter);
+                const matchesDiff = activeDifficultyFilter === "ALL" || rowDiff === activeDifficultyFilter;
                 const matchesSearch = !searchKeyword || row.textContent.toLowerCase().includes(searchKeyword);
-                row.style.display = (matchesType && matchesSearch) ? "" : "none";
+                row.style.display = (matchesType && matchesDiff && matchesSearch) ? "" : "none";
             });
             syncTenRowScrollHeight();
+            window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
         }
 
         document.querySelectorAll(".filter-pill").forEach(btn => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                const pillGroup = btn.closest(".filter-group");
+                if (pillGroup) {
+                    pillGroup.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+                } else {
+                    document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+                }
                 btn.classList.add("active");
                 activeTypeFilter = btn.getAttribute("data-type-filter") || "ALL";
                 applyFilters();
+            });
+        });
+
+        const draftDiffSelect = document.getElementById("draftDifficultyFilter");
+        const bankDiffSelect = document.getElementById("bankDifficultyFilter");
+
+        function onDifficultyChange(val) {
+            activeDifficultyFilter = (val || "ALL").toUpperCase();
+            if (draftDiffSelect && draftDiffSelect.value !== activeDifficultyFilter) {
+                draftDiffSelect.value = activeDifficultyFilter;
+            }
+            if (bankDiffSelect && bankDiffSelect.value !== activeDifficultyFilter) {
+                bankDiffSelect.value = activeDifficultyFilter;
+            }
+            applyFilters();
+        }
+
+        if (draftDiffSelect) {
+            draftDiffSelect.addEventListener("change", function () {
+                onDifficultyChange(this.value);
+            });
+        }
+        if (bankDiffSelect) {
+            bankDiffSelect.addEventListener("change", function () {
+                onDifficultyChange(this.value);
+            });
+        }
+
+        document.querySelectorAll(".row-difficulty-select").forEach(sel => {
+            sel.addEventListener("change", function () {
+                const yBefore = window.scrollY;
+                const newDiff = (this.value || "MEDIUM").toUpperCase();
+                const scope = (this.getAttribute("data-scope") || "").toUpperCase();
+                const tr = this.closest("tr.filter-row");
+                if (tr) {
+                    tr.setAttribute("data-difficulty", newDiff);
+                }
+                applyFilters();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+
+                if (scope === "BANK") {
+                    const qId = this.getAttribute("data-qid");
+                    if (qId) {
+                        const body = new URLSearchParams();
+                        body.append("questionId", qId);
+                        body.append("difficultyLevel", newDiff);
+                        fetch(bankDifficultyUrl, {
+                            method: "POST",
+                            headers: getCsrfHeaders(),
+                            body: body.toString()
+                        })
+                            .then(res => res.json())
+                            .then(data => {
+                                if (!data || !data.ok) {
+                                    showButtonAdjacentToast((data && data.message) || "Không thể lưu độ khó câu hỏi.", true, "BANK", 1000);
+                                }
+                            })
+                            .catch(() => {
+                                showButtonAdjacentToast("Không thể lưu độ khó câu hỏi.", true, "BANK", 1000);
+                            });
+                    }
+                } else {
+                    const idx = this.getAttribute("data-idx");
+                    if (idx !== null && idx !== "") {
+                        const body = new URLSearchParams();
+                        body.append("index", idx);
+                        body.append("difficultyLevel", newDiff);
+                        fetch(draftDifficultyUrl, {
+                            method: "POST",
+                            headers: getCsrfHeaders(),
+                            body: body.toString()
+                        })
+                            .then(res => res.json())
+                            .then(data => {
+                                if (!data || !data.ok) {
+                                    showButtonAdjacentToast((data && data.message) || "Không thể lưu độ khó câu hỏi.", true, "DRAFT", 1000);
+                                }
+                            })
+                            .catch(() => {
+                                showButtonAdjacentToast("Không thể lưu độ khó câu hỏi.", true, "DRAFT", 1000);
+                            });
+                    }
+                }
             });
         });
 
@@ -1108,6 +1500,7 @@
         const selectAll = document.getElementById("selectAllQuestions");
         if (selectAll) {
             selectAll.addEventListener("change", () => {
+                const yBefore = window.scrollY;
                 document.querySelectorAll(".row-check").forEach(cb => {
                     const tr = cb.closest("tr");
                     if (!tr || tr.style.display !== "none") {
@@ -1115,11 +1508,16 @@
                     }
                 });
                 updateGeneratedCounter();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
             });
         }
 
         document.querySelectorAll(".row-check").forEach(cb => {
-            cb.addEventListener("change", updateGeneratedCounter);
+            cb.addEventListener("change", () => {
+                const yBefore = window.scrollY;
+                updateGeneratedCounter();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+            });
         });
 
         const btnRemoveDraft = document.getElementById("btnRemoveFromDraft");
@@ -1127,36 +1525,46 @@
         if (btnRemoveDraft) {
             btnRemoveDraft.addEventListener("click", () => {
                 draftActionIntent = "REMOVE";
+                activeToastContext = "DRAFT";
             });
         }
         if (btnAddToBank) {
             btnAddToBank.addEventListener("click", () => {
                 draftActionIntent = "SAVE";
+                activeToastContext = "DRAFT";
             });
         }
 
         const saveForm = document.getElementById("saveSelectedQuestionsForm");
         if (saveForm) {
             saveForm.addEventListener("submit", function (e) {
+                activeToastContext = "DRAFT";
                 const checkedCount = document.querySelectorAll(".row-check:checked").length;
                 if (draftActionIntent === "REMOVE") {
                     if (checkedCount === 0) {
                         e.preventDefault();
-                        showOneSecondAlert("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi bản xuất.", true);
+                        saveCurrentTablePosition("generatedQuestionsSection");
+                        showButtonAdjacentToast("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi bản xuất.", true, "DRAFT", 1000);
                         return;
                     }
                     const ok = window.confirm("Xóa " + checkedCount + " câu hỏi đã chọn khỏi danh sách bản xuất?");
                     if (!ok) {
                         e.preventDefault();
+                        draftActionIntent = "SAVE";
+                        return;
                     }
+                    saveCurrentTablePosition("generatedQuestionsSection");
                     draftActionIntent = "SAVE";
                     return;
                 }
 
                 if (checkedCount === 0) {
                     e.preventDefault();
-                    showOneSecondAlert("Thêm thất bại: vui lòng chọn ít nhất một câu hỏi.", true);
+                    saveCurrentTablePosition("generatedQuestionsSection");
+                    showButtonAdjacentToast("Thêm thất bại: vui lòng chọn ít nhất một câu hỏi.", true, "DRAFT", 1000);
+                    return;
                 }
+                saveCurrentTablePosition("generatedQuestionsSection");
             });
         }
 
@@ -1217,6 +1625,7 @@
         const selectAllBank = document.getElementById("selectAllBankQuestions");
         if (selectAllBank) {
             selectAllBank.addEventListener("change", () => {
+                const yBefore = window.scrollY;
                 document.querySelectorAll(".bank-row-check").forEach(cb => {
                     const tr = cb.closest("tr");
                     if (!tr || tr.style.display !== "none") {
@@ -1224,38 +1633,49 @@
                     }
                 });
                 updateBankCounter();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
             });
         }
 
         document.querySelectorAll(".bank-row-check").forEach(cb => {
-            cb.addEventListener("change", updateBankCounter);
+            cb.addEventListener("change", () => {
+                const yBefore = window.scrollY;
+                updateBankCounter();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+            });
         });
 
         const bankActionForm = document.getElementById("bankQuestionsActionForm");
         if (bankActionForm) {
             bankActionForm.addEventListener("submit", function (e) {
+                activeToastContext = "BANK";
                 const checkedCount = document.querySelectorAll(".bank-row-check:checked").length;
                 if (!isSelectForExamMode && checkedCount === 0) {
                     e.preventDefault();
-                    showOneSecondAlert("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi ngân hàng.", true);
+                    saveCurrentTablePosition("questionBankCoverSection");
+                    showButtonAdjacentToast("Xóa thất bại: vui lòng chọn ít nhất một câu hỏi để xóa khỏi ngân hàng.", true, "BANK", 1000);
                     return;
                 }
                 if (!isSelectForExamMode) {
                     const ok = window.confirm("Bạn có chắc chắn muốn xóa " + checkedCount + " câu hỏi đã chọn khỏi ngân hàng câu hỏi?");
                     if (!ok) {
                         e.preventDefault();
+                        return;
                     }
                 }
+                saveCurrentTablePosition("questionBankCoverSection");
             });
         }
 
         window.addEventListener("load", () => {
             updateBankCounter();
             syncTenRowScrollHeight();
+            restoreTablePositionWithoutJumpTop();
         });
         window.addEventListener("resize", syncTenRowScrollHeight);
         updateBankCounter();
         syncTenRowScrollHeight();
+        restoreTablePositionWithoutJumpTop();
     })();
     /*]]>*/
 </script>

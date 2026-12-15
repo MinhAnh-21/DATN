@@ -722,7 +722,7 @@ public class AcademicController {
         List<Object[]> courseRows = loadCourseRows(200);
         List<Object[]> classRows = tableExists("classes") ? safeNativeQueryList("SELECT * FROM classes LIMIT 100") : List.of();
         List<Object[]> classDetailRows = loadClassDetailRows(200);
-        List<Object[]> subjectRows = tableExists("subjects") ? safeNativeQueryList("SELECT * FROM subjects LIMIT 100") : List.of();
+        List<Object[]> subjectRows = tableExists("subjects") ? safeNativeQueryList("SELECT * FROM subjects LIMIT 500") : List.of();
         List<Object[]> departmentRows = loadDepartmentRows(100);
         List<Object[]> examRows = tableExists("exams") ? safeNativeQueryList("SELECT * FROM exams LIMIT 100") : List.of();
         List<AssignmentItem> assignmentItems = loadAssignmentItems(500);
@@ -846,7 +846,7 @@ public class AcademicController {
                         ? r[1].toString().trim()
                         : ("Lớp học #" + cid);
                 Long courseId = (r.length > 2 && r[2] instanceof Number coNum) ? coNum.longValue() : null;
-                List<Long> subjectIds = loadSubjectIdsOfClass(cid, courseId);
+                List<Long> subjectIds = loadAllSubjectIds();
                 result.add(new ClassFilterMeta(cid, label, courseId, subjectIds));
             }
         }

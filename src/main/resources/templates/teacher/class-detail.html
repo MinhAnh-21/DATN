@@ -94,15 +94,15 @@
         .notif-btn:hover { background: rgba(255, 255, 255, 0.22); }
         .notif-badge {
             position: absolute;
-            top: 4px;
-            right: 5px;
-            min-width: 14px;
-            height: 14px;
-            padding: 0 3px;
+            top: -3px;
+            right: -3px;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
             background: #ef4444;
             color: #ffffff;
             border-radius: 999px;
-            font-size: 9.5px;
+            font-size: 10px;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
@@ -114,7 +114,9 @@
             position: absolute;
             top: calc(100% + 8px);
             right: 0;
-            width: 280px;
+            width: 340px;
+            max-height: 360px;
+            overflow-y: auto;
             background: #ffffff;
             color: #1e293b;
             border: 1px solid #e2e8f0;
@@ -131,6 +133,22 @@
             padding-bottom: 8px;
             border-bottom: 1px solid #f1f5f9;
             margin-bottom: 8px;
+        }
+        .notif-list { display: flex; flex-direction: column; gap: 6px; }
+        .notif-item {
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #0f172a;
+        }
+        .notif-item.exam-alert {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+            font-weight: 600;
         }
         .notif-empty { font-size: 12px; color: #64748b; padding: 10px 4px; text-align: center; }
 
@@ -317,23 +335,37 @@
         }
         .btn-back:hover { background: #f8fafc; }
 
+        .alert-success,
+        .alert-error {
+            transition: opacity 0.25s ease;
+        }
         .alert-success {
             background: #ecfdf5;
             border: 1px solid #a7f3d0;
             color: #065f46;
-            padding: 9px 14px;
+            padding: 10px 14px;
             border-radius: 8px;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
         }
         .alert-error {
             background: #fef2f2;
             border: 1px solid #fecaca;
             color: #991b1b;
-            padding: 9px 14px;
+            padding: 10px 14px;
             border-radius: 8px;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
+        }
+        .alert-warn {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 10px;
         }
 
         .action-bar {
@@ -393,7 +425,7 @@
         }
 
         .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-        .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .form-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
         .form-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
         .form-field label { font-size: 12px; font-weight: 600; color: #334155; }
         .form-control {
@@ -409,6 +441,7 @@
             background: #f1f5f9;
             color: #334155;
             font-weight: 600;
+            cursor: not-allowed;
         }
         textarea.form-control { min-height: 65px; resize: vertical; }
         textarea.lesson-content-box { min-height: 95px; resize: vertical; }
@@ -432,11 +465,20 @@
             font-weight: 700;
             color: #1e293b;
         }
-        .question-quota-sub {
-            font-size: 11.5px;
-            color: #475569;
-            margin-top: 2px;
+        .question-selected-trigger {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #1d4ed8;
+            margin-top: 4px;
+            cursor: pointer;
+            text-decoration: underline;
+            background: transparent;
+            border: none;
+            padding: 0;
         }
+        .question-selected-trigger:hover { color: #1e40af; }
+
         .btn-pick-questions {
             display: inline-flex;
             align-items: center;
@@ -452,6 +494,157 @@
             text-decoration: none;
         }
         .btn-pick-questions:hover { background: #dbeafe; }
+
+        .exam-detail-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            z-index: 999;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .exam-detail-overlay.open {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .exam-detail-modal {
+            width: 100%;
+            max-width: 960px;
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+            padding: 18px 20px 22px;
+            margin: auto 0;
+        }
+        .exam-detail-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 14px;
+        }
+        .exam-detail-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .btn-close-modal {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-close-modal:hover { background: #e2e8f0; }
+
+        .exam-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+        .exam-meta-item label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            margin-bottom: 3px;
+        }
+        .exam-meta-item .val {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .question-section-block { margin-bottom: 16px; }
+        .question-section-header {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #1e40af;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            padding: 7px 12px;
+            margin-bottom: 10px;
+        }
+        .exam-q-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 11px 13px;
+            margin-bottom: 10px;
+            background: #ffffff;
+        }
+        .exam-q-stem {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+        .exam-q-abcd {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px 12px;
+            font-size: 12.5px;
+            color: #334155;
+            margin-bottom: 8px;
+        }
+        .exam-q-opt {
+            padding: 4px 8px;
+            border-radius: 5px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .exam-q-opt.correct-opt {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+            color: #065f46;
+            font-weight: 700;
+        }
+        .exam-q-answer {
+            font-size: 12px;
+            font-weight: 700;
+            color: #047857;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-radius: 5px;
+            padding: 5px 9px;
+            display: inline-block;
+        }
+
+        .pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+        .page-num-btn {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .page-num-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+        .page-num-btn.active { background: #1976d2; border-color: #1976d2; color: #ffffff; }
 
         .content-composer-wrapper {
             margin-top: 10px;
@@ -574,7 +767,11 @@
             cursor: pointer;
             text-decoration: none;
         }
-        .btn-primary:hover { background: #1565c0; }
+        .btn-primary:hover:not(:disabled) { background: #1565c0; }
+        .btn-primary:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
 
         .btn-secondary {
             display: inline-flex;
@@ -591,6 +788,52 @@
             text-decoration: none;
         }
         .btn-secondary:hover { background: #f1f5f9; }
+
+        .btn-assign-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            border: 1px solid #15803d;
+            background: #16a34a;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-assign-sm:hover:not(:disabled) { background: #15803d; }
+        .btn-assign-sm.assigned,
+        .btn-assign-sm:disabled {
+            background: #dcfce7;
+            border-color: #86efac;
+            color: #166534;
+            cursor: default;
+        }
+
+        .btn-approval-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            border: 1px solid #d97706;
+            background: #f59e0b;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-approval-sm:hover:not(:disabled) { background: #d97706; }
+        .btn-approval-sm.requested,
+        .btn-approval-sm:disabled {
+            background: #fef3c7;
+            border-color: #fcd34d;
+            color: #92400e;
+            cursor: default;
+        }
 
         .btn-edit-sm {
             display: inline-flex;
@@ -648,6 +891,10 @@
             background: #fffbeb;
             border-color: #fde68a;
         }
+        .lesson-card-row.exam-item.clickable-lesson:hover {
+            background: #fef3c7;
+            border-color: #f59e0b;
+        }
         .lesson-link-title {
             font-size: 14px;
             font-weight: 700;
@@ -655,7 +902,6 @@
             text-decoration: none;
         }
         .lesson-link-title:hover { text-decoration: underline; color: #1e40af; }
-        .lesson-title-plain { font-size: 14px; font-weight: 700; color: #0f172a; }
         .lesson-crud-group {
             display: flex;
             align-items: center;
@@ -677,6 +923,25 @@
             color: #92400e;
         }
 
+        .badge-done {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #dcfce7;
+            color: #166534;
+        }
+        .badge-pending {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
         .table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
         table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .data-table th, .data-table td {
@@ -687,23 +952,13 @@
             white-space: nowrap;
         }
         .data-table thead th { background: #f8fafc; color: #475569; font-weight: 600; }
-        .status-badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 600;
-        }
-        .status-draft { background: #f1f5f9; color: #475569; }
-        .status-pending { background: #fef3c7; color: #92400e; }
-        .status-active { background: #dcfce7; color: #166534; }
 
         @media (max-width: 1150px) {
             .action-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .composer-3-cols { grid-template-columns: 1fr; }
+            .composer-3-cols, .form-grid-4, .exam-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 1000px) {
-            .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+            .form-grid-2, .form-grid-4, .exam-meta-grid, .exam-q-abcd { grid-template-columns: 1fr; }
         }
         @media (max-width: 768px) {
             body { flex-direction: column; }
@@ -750,8 +1005,14 @@
                     <span class="notif-badge" th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}"
                           th:text="${unreadNotificationsCount}">1</span>
                 </button>
-                <div class="notif-popover">
+                <div class="notif-popover" onclick="event.stopPropagation();">
                     <div class="notif-popover-title">Thông báo</div>
+                    <div class="notif-list" th:if="${headerNotifications != null and !headerNotifications.isEmpty()}">
+                        <div class="notif-item"
+                             th:each="n : ${headerNotifications}"
+                             th:classappend="${n['type'] == 'UPCOMING_EXAM'} ? ' exam-alert' : ''"
+                             th:text="${n['message']}">Thông báo</div>
+                    </div>
                     <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
                         Không có thông báo mới.
                     </div>
@@ -822,19 +1083,19 @@
             <a th:href="@{/teacher/assessments}" class="btn-back">← Quay lại danh sách Giảng dạy</a>
         </div>
 
-        <div class="alert-success" th:if="${flashSuccess != null}" th:text="${flashSuccess}"></div>
-        <div class="alert-error" th:if="${flashError != null}" th:text="${flashError}"></div>
+        <div class="alert-success" id="serverFlashSuccess" th:if="${flashSuccess != null}" th:text="${flashSuccess}"></div>
+        <div class="alert-error" id="serverFlashError" th:if="${flashError != null}" th:text="${flashError}"></div>
         <div class="alert-error" id="clientValidationError" style="display:none;"></div>
 
         <!-- 5 NÚT CHỨC NĂNG -->
         <section class="action-bar" aria-label="Chức năng giảng dạy">
             <button type="button" id="btnActionStudents" class="action-btn"
-                    th:classappend="${activeView != 'lessons' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? ' active' : ''"
+                    th:classappend="${activeView != 'lessons' and activeView != 'exam-scores' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? ' active' : ''"
                     onclick="switchTeachingSection('students')">
                 <span>Danh sách học sinh</span>
             </button>
             <button type="button" id="btnActionLessons" class="action-btn"
-                    th:classappend="${activeView == 'lessons' and editingLesson == null} ? ' active' : ''"
+                    th:classappend="${(activeView == 'lessons' or activeView == 'exam-scores') and editingLesson == null} ? ' active' : ''"
                     onclick="switchTeachingSection('lessons')">
                 <span>Danh sách bài học</span>
             </button>
@@ -857,7 +1118,7 @@
 
         <!-- KHU VỰC 1: DANH SÁCH HỌC SINH TRONG LỚP -->
         <section class="card" id="studentsSection"
-                 th:style="${activeView != 'lessons' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? '' : 'display:none;'">
+                 th:style="${activeView != 'lessons' and activeView != 'exam-scores' and activeView != 'create-quiz15' and activeView != 'create-midterm' and activeView != 'create-final' and editingLesson == null} ? '' : 'display:none;'">
             <div class="card-header-flex">
                 <div class="card-title"
                      th:text="'Danh sách học sinh lớp ' + ${classInfo['className']} + ' — Môn: ' + ${classInfo['subjectName']}">
@@ -880,6 +1141,7 @@
                         <th>B1</th>
                         <th>B2</th>
                         <th>B3</th>
+                        <th>KT 15p</th>
                         <th>GK</th>
                         <th>CK</th>
                         <th>Điểm trung bình</th>
@@ -896,12 +1158,66 @@
                         <td th:text="${stu['b1']}">-</td>
                         <td th:text="${stu['b2']}">-</td>
                         <td th:text="${stu['b3']}">-</td>
+                        <td th:text="${stu['quiz15'] != null ? stu['quiz15'] : (stu['kt15p'] != null ? stu['kt15p'] : '-')}">-</td>
                         <td th:text="${stu['gk']}">-</td>
                         <td th:text="${stu['ck']}">-</td>
                         <td><strong th:text="${stu['avg']}">0.00</strong></td>
                     </tr>
                     <tr th:if="${studentScoresList == null or studentScoresList.isEmpty()}">
-                        <td colspan="11" style="text-align:center;color:#64748b;padding:16px;">
+                        <td colspan="12" style="text-align:center;color:#64748b;padding:16px;">
+                            Chưa có học viên nào trong lớp này.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- KHU VỰC XEM ĐIỂM BÀI KIỂM TRA -->
+        <section class="card" id="examScoresSection" th:if="${activeView == 'exam-scores' and selectedExam != null}">
+            <div class="card-header-flex">
+                <div>
+                    <div class="card-title"
+                         th:text="'Kết quả bài kiểm tra: ' + ${selectedExam['title']} + ' (' + ${selectedExam['categoryLabel']} + ')'">
+                        Kết quả bài kiểm tra
+                    </div>
+                    <div class="meta-subtitle" style="margin-top:3px;"
+                         th:text="'Tổng số câu: ' + ${selectedExam['totalQuestions']} + ' câu · Thang điểm 10 (chia đều cho số câu) · Đã nộp: ' + ${examSubmittedCount} + '/' + ${examTotalStudents} + ' học sinh'">
+                    </div>
+                </div>
+                <a class="btn-secondary"
+                   th:href="@{/teacher/class-detail(classId=${activeClassId},subjectId=${activeSubjectId},view='lessons')}">
+                    ← Quay lại danh sách bài học
+                </a>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th style="width:70px;">STT</th>
+                        <th>Tên học sinh</th>
+                        <th>Trạng thái</th>
+                        <th>Số câu đúng</th>
+                        <th>Thời gian nộp</th>
+                        <th>Điểm số (thang 10)</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr class="searchable-block" th:each="row : ${examScoreRows}"
+                        th:if="${examScoreRows != null and !examScoreRows.isEmpty()}">
+                        <td th:text="${row['stt']}">1</td>
+                        <td><strong th:text="${row['studentName']}">Nguyễn Văn A</strong></td>
+                        <td>
+                            <span th:if="${row['submitted']}" class="badge-done" th:text="${row['status']}">Đã nộp bài</span>
+                            <span th:unless="${row['submitted']}" class="badge-pending" th:text="${row['status']}">Chưa nộp</span>
+                        </td>
+                        <td th:text="${row['correctCountDisplay']}">6/10</td>
+                        <td th:text="${row['submittedAt']}">-</td>
+                        <td><strong style="color:#1d4ed8;" th:text="${row['scoreDisplay']}">6</strong></td>
+                    </tr>
+                    <tr th:if="${examScoreRows == null or examScoreRows.isEmpty()}">
+                        <td colspan="6" style="text-align:center;color:#64748b;padding:16px;">
                             Chưa có học viên nào trong lớp này.
                         </td>
                     </tr>
@@ -948,1194 +1264,1574 @@
                         <textarea name="content" class="form-control lesson-content-box" th:text="${editingLesson['content']}"></textarea>
                     </div>
                     <div class="content-composer-hint">
-                        Các file/link/bài tập đã đăng tải nằm ở bên dưới như lúc thêm mới — nhấn <strong>Gỡ</strong> trên mục nào cần xóa khi lưu, hoặc thêm mới và nhấn <strong>Lưu</strong>.
+                        Các file/link/bài tập đã đăng tải nằm ở bên dưới như lúc thêm mới — nhấn <strong>Gỡ</strong> trên mục nào cần xóa hoặc thêm mới trực tiếp.
                     </div>
-
                     <div class="composer-3-cols">
                         <div class="composer-box">
-                            <div class="composer-box-title">1. Cập nhật / Đăng tải video bài học</div>
-                            <div class="form-field">
-                                <label for="editVideoTitleInput">Tiêu đề video</label>
-                                <input type="text" id="editVideoTitleInput" class="form-control" placeholder="Ví dụ: Video bài giảng phần 2">
+                            <div class="composer-box-title">Video bài học</div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Tiêu đề video</label>
+                                <input type="text" id="editVideoTitleInput" class="form-control" placeholder="VD: Bài giảng video 1">
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
-                                <label for="editVideoUrlInput">Link video</label>
-                                <input type="text" id="editVideoUrlInput" class="form-control" placeholder="https://youtube.com/... hoặc link video">
+                                <label>Link video</label>
+                                <input type="text" id="editVideoUrlInput" class="form-control" placeholder="https://youtube.com/...">
                             </div>
-                            <button type="button" class="btn-save-item" onclick="saveEditVideoEntry()">Lưu</button>
-
+                            <button type="button" class="btn-save-item" onclick="addEditVideoItem()">Lưu</button>
                             <div class="saved-items-list" id="editSavedVideosList"></div>
-                            <div class="saved-items-list" id="editExistingVideosList">
-                                <div class="saved-item-card existing-video-card"
-                                     th:each="v, iter : ${editingLesson['videos']}"
-                                     th:attr="data-id=${v['id']}">
-                                    <div class="saved-item-top">
-                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${v['title']}">Video</span>
-                                        <button type="button" class="btn-remove-mini" onclick="removeExistingVideo(this)">Gỡ</button>
-                                    </div>
-                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(v['contentOrUrl'])}" th:text="${v['contentOrUrl']}">Link</div>
-                                </div>
-                            </div>
-                            <div id="editVideoHiddenInputs"></div>
                         </div>
 
                         <div class="composer-box">
-                            <div class="composer-box-title">2. Cập nhật / Đăng tải tài liệu bài học</div>
-                            <div class="form-field">
-                                <label for="editDocFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
-                                <input type="file" id="editDocFilesInput" multiple accept=".pdf,.doc,.docx,image/*" class="form-control">
+                            <div class="composer-box-title">Tài liệu bài học</div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Chọn tệp tài liệu (PDF, DOC/DOCX, PPT/PPTX, TXT...)</label>
+                                <input type="file" id="editDocFilesInput" class="form-control" multiple>
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
-                                <label for="editDocNoteInput">Ghi chú tài liệu</label>
-                                <input type="text" id="editDocNoteInput" class="form-control" placeholder="Ghi chú cho nhóm tài liệu...">
+                                <label>Ghi chú tài liệu</label>
+                                <input type="text" id="editDocNoteInput" class="form-control" placeholder="VD: Slide chương 1">
                             </div>
-                            <button type="button" class="btn-save-item" onclick="saveEditDocEntry()">Lưu</button>
-
+                            <button type="button" class="btn-save-item" onclick="addEditDocItem()">Lưu</button>
                             <div class="saved-items-list" id="editSavedDocsList"></div>
-                            <div class="saved-items-list" id="editExistingDocsList">
-                                <div class="saved-item-card existing-doc-card"
-                                     th:each="d, iter : ${editingLesson['documents']}"
-                                     th:attr="data-id=${d['id']}">
-                                    <div class="saved-item-top">
-                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${!#strings.isEmpty(d['fileName']) ? d['fileName'] : d['title']}">Tài liệu</span>
-                                        <button type="button" class="btn-remove-mini" onclick="removeExistingDoc(this)">Gỡ</button>
-                                    </div>
-                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(d['contentOrUrl'])}" th:text="'Ghi chú: ' + ${d['contentOrUrl']}">Ghi chú</div>
-                                </div>
-                            </div>
-                            <div id="editDocHiddenInputs"></div>
                         </div>
 
                         <div class="composer-box">
-                            <div class="composer-box-title">3. Cập nhật / Đăng tải bài tập về nhà</div>
-                            <div class="form-field">
-                                <label for="editHwTitleInput">Tên bài tập về nhà</label>
-                                <input type="text" id="editHwTitleInput" class="form-control" placeholder="Ví dụ: Bài tập về nhà số 2">
+                            <div class="composer-box-title">Bài tập về nhà</div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Tiêu đề bài tập</label>
+                                <input type="text" id="editHwTitleInput" class="form-control" placeholder="VD: Bài tập tuần 1">
                             </div>
-                            <div class="form-field">
-                                <label for="editHwFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
-                                <input type="file" id="editHwFilesInput" multiple accept=".pdf,.doc,.docx,image/*" class="form-control">
-                            </div>
-                            <div class="form-field">
-                                <label for="editHwDueInput">Hạn nộp</label>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Thời gian bắt đầu</label>
                                 <input type="datetime-local" id="editHwDueInput" class="form-control">
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
-                                <label for="editHwDescInput">Nội dung / Yêu cầu bài tập</label>
-                                <textarea id="editHwDescInput" class="form-control" placeholder="Nhập ghi chú hoặc yêu cầu bài tập..."></textarea>
+                                <label>Nội dung / yêu cầu bài tập</label>
+                                <input type="text" id="editHwDescInput" class="form-control" placeholder="Mô tả yêu cầu bài tập...">
                             </div>
-                            <button type="button" class="btn-save-item" onclick="saveEditHwEntry()">Lưu</button>
-
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Tệp đính kèm bài tập</label>
+                                <input type="file" id="editHwFilesInput" class="form-control" multiple>
+                            </div>
+                            <button type="button" class="btn-save-item" onclick="addEditHwItem()">Lưu</button>
                             <div class="saved-items-list" id="editSavedHwsList"></div>
-                            <div class="saved-items-list" id="editExistingHwsList">
-                                <div class="saved-item-card existing-hw-card"
-                                     th:each="h, iter : ${editingLesson['homeworks']}"
-                                     th:attr="data-id=${h['id']}">
-                                    <div class="saved-item-top">
-                                        <span th:text="'#' + ${iter.index + 1} + '. ' + ${h['title']}">Bài tập</span>
-                                        <button type="button" class="btn-remove-mini" onclick="removeExistingHw(this)">Gỡ</button>
-                                    </div>
-                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(h['dueDate'])}" th:text="'Hạn nộp: ' + ${h['dueDate']}">Hạn</div>
-                                    <div class="saved-files-tags" th:if="${h['files'] != null and !h['files'].isEmpty()}">
-                                        <span class="file-pill" th:each="f : ${h['files']}" th:text="${f['fileName']}">File</span>
-                                    </div>
-                                    <div class="saved-item-sub" th:if="${!#strings.isEmpty(h['description'])}" th:text="${h['description']}">Mô tả</div>
-                                </div>
-                            </div>
-                            <div id="editHwHiddenInputs"></div>
                         </div>
                     </div>
+                    <div id="editDynamicHiddenInputs"></div>
                 </div>
 
                 <div class="form-actions-row">
                     <button type="submit" class="btn-primary">Lưu thay đổi bài học</button>
-                    <a class="btn-secondary"
-                       th:href="@{/teacher/class-detail(classId=${activeClassId},subjectId=${activeSubjectId},view='lessons')}">
-                        Hủy
-                    </a>
                 </div>
             </form>
         </section>
 
-        <!-- KHU VỰC 2: TẠO BÀI HỌC MỚI -->
-        <section class="card" id="createLessonSection" style="display:none;">
-            <div class="card-header-flex">
-                <div class="card-title">Tạo bài học mới</div>
-                <button type="button" class="btn-secondary" onclick="closeCreateLessonForm()">Hủy</button>
-            </div>
-            <form id="createLessonForm" th:action="@{/teacher/class-detail/lessons}" method="post" enctype="multipart/form-data">
-                <input type="hidden" name="classId" th:value="${activeClassId}">
-                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
-
-                <div class="form-grid-2">
-                    <div class="form-field">
-                        <label for="lessonTitle">Tên bài học</label>
-                        <input type="text" id="lessonTitle" name="title" class="form-control"
-                               placeholder="Ví dụ: Bài 1 - Giới thiệu lập trình hướng đối tượng" required>
-                    </div>
-                    <div class="form-field">
-                        <label for="lessonOrder">Thứ tự bài học / tiến trình (tự tăng)</label>
-                        <input type="number" id="lessonOrder" name="lessonOrder" class="form-control" min="1"
-                               th:value="${nextLessonOrder}" readonly>
-                    </div>
-                </div>
-                <div class="form-field">
-                    <label for="lessonSummary">Mô tả / Tóm tắt bài học</label>
-                    <textarea id="lessonSummary" name="summary" class="form-control"
-                              placeholder="Mục tiêu và tóm tắt ngắn gọn của bài học..."></textarea>
-                </div>
-
-                <div class="content-composer-wrapper">
-                    <div class="form-field">
-                        <label for="lessonContent">Nội dung bài học</label>
-                        <textarea id="lessonContent" name="content" class="form-control lesson-content-box"
-                                  placeholder="Nhập nội dung bài giảng chi tiết để đăng tải cho học sinh..."></textarea>
-                    </div>
-                    <div class="content-composer-hint">
-                        Lưu ý: Mỗi bài học <strong>bắt buộc có ít nhất 1 bài tập về nhà</strong> và <strong>ít nhất 1 trong 2: video bài học hoặc tài liệu bài học</strong>. Nhấn <strong>Lưu</strong> ở từng khung để đưa vào danh sách theo đúng thứ tự đăng tải.
-                    </div>
-
-                    <div class="composer-3-cols">
-                        <div class="composer-box">
-                            <div class="composer-box-title">1. Đăng tải video bài học</div>
-                            <div class="form-field">
-                                <label for="videoTitleInput">Tiêu đề video</label>
-                                <input type="text" id="videoTitleInput" class="form-control"
-                                       placeholder="Ví dụ: Video bài giảng phần 1">
-                            </div>
-                            <div class="form-field" style="margin-bottom:0;">
-                                <label for="videoUrlInput">Link video</label>
-                                <input type="text" id="videoUrlInput" class="form-control"
-                                       placeholder="https://youtube.com/... hoặc link video">
-                            </div>
-                            <button type="button" class="btn-save-item" onclick="saveVideoEntry()">Lưu</button>
-
-                            <div class="saved-items-list" id="savedVideosList"></div>
-                            <div id="videoHiddenInputs"></div>
-                        </div>
-
-                        <div class="composer-box">
-                            <div class="composer-box-title">2. Đăng tải tài liệu bài học</div>
-                            <div class="form-field">
-                                <label for="docFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
-                                <input type="file" id="docFilesInput" multiple
-                                       accept=".pdf,.doc,.docx,image/*" class="form-control">
-                            </div>
-                            <div class="form-field" style="margin-bottom:0;">
-                                <label for="docNoteInput">Ghi chú tài liệu</label>
-                                <input type="text" id="docNoteInput" class="form-control"
-                                       placeholder="Ghi chú cho nhóm tài liệu đã chọn...">
-                            </div>
-                            <button type="button" class="btn-save-item" onclick="saveDocEntry()">Lưu</button>
-
-                            <div class="saved-items-list" id="savedDocsList"></div>
-                            <div id="docHiddenInputs"></div>
-                        </div>
-
-                        <div class="composer-box">
-                            <div class="composer-box-title">3. Đăng tải bài tập về nhà</div>
-                            <div class="form-field">
-                                <label for="hwTitleInput">Tên bài tập về nhà</label>
-                                <input type="text" id="hwTitleInput" class="form-control"
-                                       placeholder="Ví dụ: Bài tập về nhà số 1">
-                            </div>
-                            <div class="form-field">
-                                <label for="hwFilesInput">Tệp tài liệu (chọn 1 hoặc nhiều ảnh, PDF, Word...)</label>
-                                <input type="file" id="hwFilesInput" multiple
-                                       accept=".pdf,.doc,.docx,image/*" class="form-control">
-                            </div>
-                            <div class="form-field">
-                                <label for="hwDueInput">Hạn nộp</label>
-                                <input type="datetime-local" id="hwDueInput" class="form-control">
-                            </div>
-                            <div class="form-field" style="margin-bottom:0;">
-                                <label for="hwDescInput">Nội dung / Yêu cầu bài tập</label>
-                                <textarea id="hwDescInput" class="form-control"
-                                          placeholder="Nhập ghi chú hoặc yêu cầu bài tập..."></textarea>
-                            </div>
-                            <button type="button" class="btn-save-item" onclick="saveHwEntry()">Lưu</button>
-
-                            <div class="saved-items-list" id="savedHwsList"></div>
-                            <div id="hwHiddenInputs"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-actions-row">
-                    <button type="submit" class="btn-primary">+ Tạo bài học</button>
-                    <button type="button" class="btn-secondary" onclick="closeCreateLessonForm()">Hủy</button>
-                </div>
-            </form>
-        </section>
-
-        <!-- KHU VỰC 3: TẠO BÀI KIỂM TRA (KHÔNG CÓ NÚT ĐỔ XUỐNG LOẠI KIỂM TRA) -->
-        <section class="card" id="createExamSection"
-                 th:style="${activeView == 'create-quiz15' or activeView == 'create-midterm' or activeView == 'create-final'} ? '' : 'display:none;'">
-            <div class="card-header-flex">
-                <div class="card-title" id="examFormHeading">Tạo bài kiểm tra</div>
-                <button type="button" class="btn-secondary" onclick="switchTeachingSection('lessons')">
-                    Đóng biểu mẫu
-                </button>
-            </div>
-
-            <form id="createExamForm" th:action="@{/teacher/class-detail/exams}" method="post" style="margin-bottom:14px;">
-                <input type="hidden" name="classId" th:value="${activeClassId}">
-                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
-                <input type="hidden" id="examCategoryInput" name="examCategory" value="QUIZ_15M">
-                <input type="hidden" id="mcqQuestionIds" name="mcqQuestionIds" value="">
-                <input type="hidden" id="fillQuestionIds" name="fillQuestionIds" value="">
-
-                <div class="form-grid-3">
-                    <div class="form-field">
-                        <label for="examTitle">Tên bài kiểm tra</label>
-                        <input type="text" id="examTitle" name="title" class="form-control"
-                               oninput="syncCategoryFromTitle()" required>
-                    </div>
-                    <div class="form-field">
-                        <label for="examCategoryDisplay">Loại kiểm tra</label>
-                        <input type="text" id="examCategoryDisplay" class="form-control"
-                               value="Kiểm tra 15 phút" readonly>
-                    </div>
-                    <div class="form-field">
-                        <label for="examDuration">Thời lượng (phút)</label>
-                        <input type="number" id="examDuration" name="durationMinutes" class="form-control"
-                               min="5" value="15" required>
-                    </div>
-                </div>
-
-                <div class="form-grid-3">
-                    <div class="form-field">
-                        <label for="examDueDate">Thời gian làm bài</label>
-                        <input type="datetime-local" id="examDueDate" name="dueDate" class="form-control">
-                    </div>
-                    <div class="form-field">
-                        <label for="examDisplayOrder">Thứ tự trong danh sách bài học</label>
-                        <input type="number" id="examDisplayOrder" name="displayOrder" class="form-control"
-                               min="1" th:value="${nextLessonOrder}">
-                    </div>
-                    <div class="form-field">
-                        <label for="examNotes">Ghi chú / Đề cương cho Academic</label>
-                        <input type="text" id="examNotes" name="notes" class="form-control"
-                               placeholder="Ghi chú cấu trúc đề, yêu cầu duyệt...">
-                    </div>
-                </div>
-
-                <!-- KHUNG CHỌN CÂU HỎI TỪ NGÂN HÀNG CÂU HỎI -->
-                <div class="question-picker-box">
-                    <div class="question-picker-header">
-                        <div>
-                            <div class="question-quota-text" id="questionQuotaSummary">
-                                Cơ cấu yêu cầu: 10 câu trắc nghiệm
-                            </div>
-                            <div class="question-quota-sub" id="questionSelectedStatus">
-                                Đã chọn: 0 / 10 câu trắc nghiệm
-                            </div>
-                        </div>
-                        <button type="button" class="btn-pick-questions" onclick="goToQuestionBank()">
-                            + Chọn câu hỏi từ ngân hàng
-                        </button>
-                    </div>
-                </div>
-
-                <button type="submit" id="btnSubmitExamForm" class="btn-primary">Lưu bài kiểm tra</button>
-            </form>
-        </section>
-
-        <!-- KHU VỰC 4: DANH SÁCH BÀI HỌC & NÚT TẠO BÀI HỌC MỚI -->
+        <!-- KHU VỰC 2: DANH SÁCH BÀI HỌC & BÀI KIỂM TRA -->
         <section class="card" id="lessonsSection"
-                 th:style="${activeView == 'lessons' and editingLesson == null} ? '' : 'display:none;'">
+                 th:style="${(activeView == 'lessons' and editingLesson == null)} ? '' : 'display:none;'">
             <div class="card-header-flex">
                 <div class="card-title"
-                     th:text="'Danh sách bài học (' + ${curriculumItems.size()} + ' mục hiển thị)'">
+                     th:text="'Danh sách bài học — ' + ${classInfo['className']} + ' (' + ${classInfo['subjectName']} + ')'">
                     Danh sách bài học
                 </div>
                 <div class="header-actions-group">
-                    <button type="button" id="btnOpenCreateLesson" class="btn-primary" style="margin-top:0;"
-                            onclick="openCreateLessonForm()">
-                        + Tạo bài học mới
+                    <button type="button" class="btn-primary" onclick="toggleCreateLessonPanel()">+ Thêm bài học</button>
+                    <button type="button" class="btn-secondary" onclick="switchTeachingSection('students')">
+                        Xem danh sách học sinh
                     </button>
                 </div>
             </div>
 
-            <div th:if="${curriculumItems == null or curriculumItems.isEmpty()}" style="color:#64748b;font-size:13px;padding:8px 0;">
-                Chưa có bài học nào trong danh sách hiển thị cho lớp và môn học này.
+            <div class="card" id="createLessonPanel" style="display:none;background:#f8fafc;margin-bottom:12px;">
+                <div class="card-title">Thêm bài học mới</div>
+                <form id="createLessonForm" th:action="@{/teacher/class-detail/lessons}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="classId" th:value="${activeClassId}">
+                    <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                    <div class="form-grid-2">
+                        <div class="form-field">
+                            <label>Tên bài học</label>
+                            <input type="text" name="title" class="form-control" placeholder="VD: Bài 1 - Tổng quan môn học" required>
+                        </div>
+                        <div class="form-field">
+                            <label>Thứ tự bài học</label>
+                            <input type="number" name="lessonOrder" class="form-control" min="1" th:value="${nextLessonOrder}" required>
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label>Mô tả / Tóm tắt bài học</label>
+                        <textarea name="summary" class="form-control" placeholder="Tóm tắt mục tiêu và nội dung chính..."></textarea>
+                    </div>
+
+                    <div class="content-composer-wrapper">
+                        <div class="form-field">
+                            <label>Nội dung bài học</label>
+                            <textarea name="content" class="form-control lesson-content-box" placeholder="Nhập nội dung bài học..."></textarea>
+                        </div>
+                        <div class="content-composer-hint">
+                            Bắt buộc có ít nhất 1 <strong>Bài tập về nhà</strong> và ít nhất 1 trong 2: <strong>Video bài học</strong> hoặc <strong>Tài liệu bài học</strong>. Nhấn <strong>Lưu</strong> ở từng ô để đưa vào danh sách đã lưu.
+                        </div>
+                        <div class="composer-3-cols">
+                            <div class="composer-box">
+                                <div class="composer-box-title">Video bài học</div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Tiêu đề video</label>
+                                    <input type="text" id="createVideoTitleInput" class="form-control" placeholder="VD: Bài giảng video 1">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Link video</label>
+                                    <input type="text" id="createVideoUrlInput" class="form-control" placeholder="https://youtube.com/...">
+                                </div>
+                                <button type="button" class="btn-save-item" onclick="addCreateVideoItem()">Lưu</button>
+                                <div class="saved-items-list" id="createSavedVideosList"></div>
+                            </div>
+
+                            <div class="composer-box">
+                                <div class="composer-box-title">Tài liệu bài học</div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Chọn tệp tài liệu (PDF, DOC/DOCX, PPT/PPTX, TXT...)</label>
+                                    <input type="file" id="createDocFilesInput" class="form-control" multiple>
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Ghi chú tài liệu</label>
+                                    <input type="text" id="createDocNoteInput" class="form-control" placeholder="VD: Slide chương 1">
+                                </div>
+                                <button type="button" class="btn-save-item" onclick="addCreateDocItem()">Lưu</button>
+                                <div class="saved-items-list" id="createSavedDocsList"></div>
+                            </div>
+
+                            <div class="composer-box">
+                                <div class="composer-box-title">Bài tập về nhà</div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Tiêu đề bài tập</label>
+                                    <input type="text" id="createHwTitleInput" class="form-control" placeholder="VD: Bài tập tuần 1">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Thời gian bắt đầu</label>
+                                    <input type="datetime-local" id="createHwDueInput" class="form-control">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Nội dung / yêu cầu bài tập</label>
+                                    <input type="text" id="createHwDescInput" class="form-control" placeholder="Mô tả yêu cầu bài tập...">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Tệp đính kèm bài tập</label>
+                                    <input type="file" id="createHwFilesInput" class="form-control" multiple>
+                                </div>
+                                <button type="button" class="btn-save-item" onclick="addCreateHwItem()">Lưu</button>
+                                <div class="saved-items-list" id="createSavedHwsList"></div>
+                            </div>
+                        </div>
+                        <div id="createDynamicHiddenInputs"></div>
+                    </div>
+
+                    <div class="form-actions-row">
+                        <button type="submit" class="btn-primary">Tạo bài học</button>
+                        <button type="button" class="btn-secondary" onclick="toggleCreateLessonPanel(false)">Đóng</button>
+                    </div>
+                </form>
             </div>
 
-            <div th:each="entry : ${curriculumItems}">
-                <div class="lesson-card-row clickable-lesson searchable-block"
-                     th:if="${entry['kind'] == 'LESSON'}"
-                     th:with="lesson=${entry['lessonRef']}"
-                     th:attr="data-href=@{${lesson['detailUrl']}}"
-                     onclick="if (!event.target.closest('a, button, form')) { window.location.href = this.getAttribute('data-href'); }">
-                    <a class="lesson-link-title" th:href="@{${lesson['detailUrl']}}" th:text="${entry['title']}">Bài 1</a>
+            <div th:if="${curriculumItems != null and !curriculumItems.isEmpty()}">
+                <div th:each="item : ${curriculumItems}"
+                     th:class="${item['kind'] == 'EXAM'} ? 'lesson-card-row exam-item clickable-lesson searchable-block' : 'lesson-card-row clickable-lesson searchable-block'"
+                     th:attr="data-href=${item['kind'] == 'LESSON'
+                        ? item['lessonRef']['detailUrl']
+                        : (item['scoresUrl'] != null ? item['scoresUrl'] : '/teacher/class-detail/exam/' + item['id'] + '?classId=' + activeClassId + (activeSubjectId != null ? '&subjectId=' + activeSubjectId : ''))}"
+                     onclick="handleCurriculumRowClick(this, event)">
+                    <div style="flex:1;min-width:220px;">
+                        <span class="exam-id-holder" hidden th:if="${item['kind'] == 'EXAM'}" th:text="${item['id']}"></span>
+                        <div>
+                            <span class="tag-kind" th:classappend="${item['kind'] == 'EXAM'} ? ' tag-exam' : ''"
+                                  th:text="${item['badge']}">Bài học</span>
+                            <a th:if="${item['kind'] == 'LESSON'}"
+                               th:href="${item['lessonRef']['detailUrl']}"
+                               class="lesson-link-title"
+                               th:text="${item['title']}"
+                               onclick="event.stopPropagation();">Tên bài học</a>
+                            <a th:if="${item['kind'] == 'EXAM'}"
+                               th:href="${item['scoresUrl'] != null ? item['scoresUrl'] : '/teacher/class-detail/exam/' + item['id'] + '?classId=' + activeClassId + (activeSubjectId != null ? '&subjectId=' + activeSubjectId : '')}"
+                               class="lesson-link-title exam-scores-link"
+                               th:text="${item['title']}"
+                               onclick="event.stopPropagation(); return guardExamScoresLink(this);">Tên bài kiểm tra</a>
+                        </div>
+                        <div class="meta-subtitle exam-meta-line"
+                             style="margin-top:4px;"
+                             th:text="${item['kind'] == 'EXAM' and item['startTime'] != null ? ('Thời lượng: ' + item['durationMinutes'] + ' phút · Thời gian bắt đầu: ' + item['startTime']) : #strings.replace(item['meta'], 'Hạn nộp:', 'Thời gian bắt đầu:')}">
+                            Chi tiết
+                        </div>
+                    </div>
 
                     <div class="lesson-crud-group" onclick="event.stopPropagation();">
-                        <a class="btn-edit-sm" th:href="@{${lesson['editUrl']}}">Sửa</a>
-                        <form th:action="@{/teacher/class-detail/lessons/{id}/delete(id=${lesson['id']})}"
+                        <!-- BÀI GIỮA KỲ / CUỐI KỲ: NÚT YÊU CẦU DUYỆT (THAY CHO GIAO BÀI) -->
+                        <th:block th:if="${item['kind'] == 'EXAM'}"
+                                  th:with="exCat=${item['examCategory'] != null ? #strings.toUpperCase(#strings.trim(item['examCategory'].toString())) : 'QUIZ_15M'},
+                                           isApprovalExam=${exCat == 'MIDTERM' or exCat == 'FINAL'},
+                                           isRequested=${item['requestedApproval'] == true or item['approvalStatus'] == 'PENDING_ACADEMIC' or item['status'] == 'PENDING_ACADEMIC'}">
+                            <form th:if="${isApprovalExam}"
+                                  class="exam-approval-form"
+                                  th:action="${item['requestApprovalUrl'] != null ? item['requestApprovalUrl'] : ('/teacher/class-detail/exams/' + item['id'] + '/request-approval')}"
+                                  method="post"
+                                  style="margin:0;">
+                                <input type="hidden" name="classId" th:value="${activeClassId}">
+                                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                                <button type="submit"
+                                        class="btn-approval-sm"
+                                        th:classappend="${isRequested} ? ' requested' : ''"
+                                        th:disabled="${isRequested}"
+                                        th:text="${isRequested} ? 'Đã yêu cầu duyệt' : 'Yêu cầu duyệt'">
+                                    Yêu cầu duyệt
+                                </button>
+                            </form>
+
+                            <form th:unless="${isApprovalExam}"
+                                  class="exam-assign-form"
+                                  th:action="${item['assignUrl'] != null ? item['assignUrl'] : '/teacher/class-detail/exams/' + item['id'] + '/assign'}"
+                                  method="post"
+                                  style="margin:0;">
+                                <input type="hidden" name="classId" th:value="${activeClassId}">
+                                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                                <button type="submit"
+                                        class="btn-assign-sm"
+                                        th:classappend="${item['assigned'] == true} ? ' assigned' : ''"
+                                        th:disabled="${item['assigned'] == true}"
+                                        th:text="${item['assigned'] == true} ? 'Đã giao bài' : 'Giao bài'">
+                                    Giao bài
+                                </button>
+                            </form>
+                        </th:block>
+
+                        <a th:if="${item['kind'] == 'LESSON'}"
+                           th:href="${item['lessonRef']['editUrl']}"
+                           class="btn-edit-sm">Sửa</a>
+                        <form th:if="${item['kind'] == 'LESSON'}"
+                              th:action="@{/teacher/class-detail/lessons/{id}/delete(id=${item['lessonRef']['id']})}"
                               method="post"
-                              style="display:inline;"
-                              onsubmit="return confirm('Bạn có chắc muốn xóa bài học này?');">
+                              style="margin:0;"
+                              onsubmit="return confirm('Xóa bài học này khỏi danh sách?');">
+                            <input type="hidden" name="classId" th:value="${activeClassId}">
+                            <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                            <button type="submit" class="btn-delete-sm">Xóa</button>
+                        </form>
+
+                        <a th:if="${item['kind'] == 'EXAM'}"
+                           th:href="${item['editUrl'] != null ? item['editUrl'] : '/teacher/class-detail/exams/' + item['id'] + '/edit?classId=' + activeClassId + (activeSubjectId != null ? '&subjectId=' + activeSubjectId : '')}"
+                           class="btn-edit-sm">Sửa</a>
+                        <form th:if="${item['kind'] == 'EXAM'}"
+                              th:action="${item['deleteUrl'] != null ? item['deleteUrl'] : '/teacher/class-detail/exams/' + item['id'] + '/delete'}"
+                              method="post"
+                              style="margin:0;"
+                              onsubmit="return confirm('Xóa bài kiểm tra này khỏi danh sách?');">
                             <input type="hidden" name="classId" th:value="${activeClassId}">
                             <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
                             <button type="submit" class="btn-delete-sm">Xóa</button>
                         </form>
                     </div>
                 </div>
+            </div>
 
-                <div class="lesson-card-row exam-item searchable-block" th:if="${entry['kind'] == 'EXAM'}" th:with="ex=${entry['examRef']}">
-                    <span class="lesson-title-plain">
-                        <span class="tag-kind tag-exam" th:text="${ex['categoryLabel']}">Kiểm tra</span>
-                        <span th:text="'#' + ${ex['displayOrder']} + ' - ' + ${entry['title']}">Tên bài kiểm tra</span>
-                    </span>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <span th:class="'status-badge ' + (${ex['approvalStatus']} == 'PENDING_ACADEMIC' ? 'status-pending' : (${ex['approvalStatus']} == 'ACTIVE' or ${ex['approvalStatus']} == 'APPROVED' ? 'status-active' : 'status-draft'))"
-                              th:text="${ex['approvalStatusLabel']}">-</span>
+            <div class="meta-subtitle" style="padding:12px 0;"
+                 th:if="${curriculumItems == null or curriculumItems.isEmpty()}">
+                Chưa có bài học hoặc bài kiểm tra nào trong lớp/môn này.
+            </div>
+        </section>
+
+        <!-- KHU VỰC 3: TẠO / CẬP NHẬT BÀI KIỂM TRA (15 PHÚT / GIỮA KỲ / CUỐI KỲ) -->
+        <section class="card" id="createExamSection"
+                 th:style="${activeView == 'create-quiz15' or activeView == 'create-midterm' or activeView == 'create-final'} ? '' : 'display:none;'">
+            <div class="card-header-flex">
+                <div class="card-title" id="examFormTitle"
+                     th:text="${editingExam != null} ? ('Cập nhật ' + ${editingExam['categoryLabel']} + ' - ' + ${classInfo['className']} + ' (' + ${classInfo['subjectName']} + ')') : ('Tạo bài kiểm tra - ' + ${classInfo['className']} + ' (' + ${classInfo['subjectName']} + ')')">
+                    Tạo bài kiểm tra
+                </div>
+                <button type="button" class="btn-secondary" onclick="switchTeachingSection('lessons')">
+                    Quay lại danh sách bài học
+                </button>
+            </div>
+
+            <div class="alert-warn" id="examQuotaWarning"
+                 th:style="${missingQuestionsWarning or overLimitQuestionsWarning} ? '' : 'display:none;'"
+                 th:text="${overLimitQuestionsWarning} ? 'Cảnh báo: số lượng câu hỏi đã chọn vượt quá giới hạn cho phép của bài kiểm tra.' : 'Cảnh báo: chưa chọn đủ số lượng câu hỏi cho bài kiểm tra.'">
+                Cảnh báo câu hỏi
+            </div>
+
+            <form id="createExamForm"
+                  th:action="${editingExam != null} ? @{/teacher/class-detail/exams/{id}/update(id=${editingExam['id']})} : @{/teacher/class-detail/exams}"
+                  method="post">
+                <input type="hidden" name="classId" th:value="${activeClassId}">
+                <input type="hidden" name="subjectId" th:value="${activeSubjectId}">
+                <input type="hidden" id="examCategoryInput" name="examCategory" th:value="${initialExamCategory}">
+                <input type="hidden" id="mcqQuestionIdsInput" name="mcqQuestionIds" th:value="${draftMcqIdsCsv}">
+                <input type="hidden" id="fillQuestionIdsInput" name="fillQuestionIds" th:value="${draftFillIdsCsv}">
+
+                <div class="form-grid-4">
+                    <div class="form-field">
+                        <label>Tiêu đề bài kiểm tra</label>
+                        <input type="text" id="examTitleInput" name="title" class="form-control"
+                               th:value="${editingExam != null ? editingExam['title'] : ''}"
+                               placeholder="VD: Kiểm tra 15 phút lần 1" required>
+                    </div>
+                    <div class="form-field">
+                        <label id="examDueDateLabel">Thời gian bắt đầu làm bài</label>
+                        <input type="datetime-local" id="examDueDateInput" name="dueDate" class="form-control"
+                               th:value="${editingExam != null ? editingExam['dueDateInput'] : (initialExamCategory == 'MIDTERM' ? (cfgMidterm['scheduleInput'] != null ? cfgMidterm['scheduleInput'] : cfgMidterm['startTimeInput']) : (initialExamCategory == 'FINAL' ? (cfgFinal['scheduleInput'] != null ? cfgFinal['scheduleInput'] : cfgFinal['startTimeInput']) : ''))}"
+                               th:readonly="${initialExamCategory != 'QUIZ_15M'}"
+                               th:required="${initialExamCategory == 'QUIZ_15M'}">
+                        <div id="examEndTimeHint" class="meta-subtitle" style="margin-top:4px;"></div>
+                    </div>
+                    <div class="form-field">
+                        <label id="examDurationLabel">Thời gian làm bài (phút)</label>
+                        <input type="number" id="examDurationInput" name="durationMinutes" class="form-control"
+                               th:value="${editingExam != null ? editingExam['durationMinutes'] : (initialExamCategory == 'MIDTERM' ? cfgMidterm['durationMinutes'] : (initialExamCategory == 'FINAL' ? cfgFinal['durationMinutes'] : 15))}"
+                               readonly required>
+                    </div>
+                    <div class="form-field">
+                        <label>Thứ tự hiển thị trong danh sách</label>
+                        <input type="number" id="examDisplayOrderInput" name="displayOrder" class="form-control" min="1"
+                               th:value="${editingExam != null ? editingExam['displayOrder'] : nextLessonOrder}" required>
                     </div>
                 </div>
-            </div>
+
+                <div class="question-picker-box">
+                    <div class="question-picker-header">
+                        <div>
+                            <div class="question-quota-text" id="questionQuotaSummary"
+                                 th:text="'Số câu hỏi: ' + (${selectedMcqCount} + ${selectedFillCount}) + ' / ' + (${reqMcqCount} + ${reqFillCount}) + ' câu'">
+                                Số câu hỏi: 0 / 10 câu
+                            </div>
+                            <button type="button" class="question-selected-trigger" id="selectedQuestionsModalTrigger"
+                                    onclick="openSelectedQuestionsModal()">
+                                Xem chi tiết câu hỏi đã chọn
+                            </button>
+                        </div>
+                        <a id="selectFromBankLink"
+                           th:href="@{/teacher/questions(viewBank=1,mode='EXAM',subjectId=${activeSubjectId},classId=${activeClassId},examCategory=${initialExamCategory})}"
+                           class="btn-pick-questions">
+                            + Chọn câu hỏi từ ngân hàng
+                        </a>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label>Ghi chú / hướng dẫn làm bài</label>
+                    <textarea id="examNotesInput" name="notes" class="form-control"
+                              th:text="${editingExam != null ? editingExam['notes'] : ''}"
+                              placeholder="Hướng dẫn làm bài cho học sinh..."></textarea>
+                </div>
+
+                <div class="form-actions-row">
+                    <button type="submit" id="examSubmitBtn" class="btn-primary"
+                            th:text="${editingExam != null} ? 'Lưu cập nhật bài kiểm tra' : 'Lưu bài kiểm tra'">
+                        Lưu bài kiểm tra
+                    </button>
+                </div>
+            </form>
         </section>
     </main>
 </div>
 
-<script th:inline="javascript">
-    const CLASS_ID = /*[[${activeClassId != null ? activeClassId : 0}]]*/ 0;
-    const SUBJECT_ID = /*[[${activeSubjectId != null ? activeSubjectId : 0}]]*/ 0;
-    const SUBJECT_NAME = /*[[${classInfo != null && classInfo['subjectName'] != null ? classInfo['subjectName'] : 'Môn học'}]]*/ "Môn học";
-    const NEXT_ORDER = /*[[${nextLessonOrder != null ? nextLessonOrder : 1}]]*/ 1;
-    const MAX_QUIZ15_ORDER = /*[[${maxQuiz15Order != null ? maxQuiz15Order : 0}]]*/ 0;
-    const MAX_MIDTERM_ORDER = /*[[${maxMidtermOrder != null ? maxMidtermOrder : 0}]]*/ 0;
-    const SUGGESTED_MIDTERM_ORDER = /*[[${suggestedMidtermOrder != null ? suggestedMidtermOrder : 2}]]*/ 2;
-    const SUGGESTED_FINAL_ORDER = /*[[${suggestedFinalOrder != null ? suggestedFinalOrder : 3}]]*/ 3;
+<!-- MODAL CHI TIẾT CÂU HỎI ĐÃ CHỌN -->
+<div class="exam-detail-overlay" id="selectedQuestionsModal" onclick="if (event.target === this) closeSelectedQuestionsModal();">
+    <div class="exam-detail-modal">
+        <div class="exam-detail-top">
+            <div class="exam-detail-title" id="modalExamTitle">Chi tiết bài kiểm tra</div>
+            <button type="button" class="btn-close-modal" onclick="closeSelectedQuestionsModal()">Đóng</button>
+        </div>
 
-    const ACADEMIC_CONFIGS = {
-        QUIZ_15M: {
-            duration: /*[[${cfgQuiz15 != null && cfgQuiz15['durationMinutes'] != null ? cfgQuiz15['durationMinutes'] : 15}]]*/ 15,
-            scheduleInput: /*[[${cfgQuiz15 != null && cfgQuiz15['scheduleInput'] != null ? cfgQuiz15['scheduleInput'] : ''}]]*/ ""
-        },
-        MIDTERM: {
-            duration: /*[[${cfgMidterm != null && cfgMidterm['durationMinutes'] != null ? cfgMidterm['durationMinutes'] : 60}]]*/ 60,
-            scheduleInput: /*[[${cfgMidterm != null && cfgMidterm['scheduleInput'] != null ? cfgMidterm['scheduleInput'] : ''}]]*/ ""
-        },
-        FINAL: {
-            duration: /*[[${cfgFinal != null && cfgFinal['durationMinutes'] != null ? cfgFinal['durationMinutes'] : 90}]]*/ 90,
-            scheduleInput: /*[[${cfgFinal != null && cfgFinal['scheduleInput'] != null ? cfgFinal['scheduleInput'] : ''}]]*/ ""
+        <div class="exam-meta-grid">
+            <div class="exam-meta-item">
+                <label>Loại bài kiểm tra</label>
+                <div class="val" id="modalExamCategory">-</div>
+            </div>
+            <div class="exam-meta-item">
+                <label>Thời gian bắt đầu</label>
+                <div class="val" id="modalExamStartTime">-</div>
+            </div>
+            <div class="exam-meta-item">
+                <label>Thời gian làm bài</label>
+                <div class="val" id="modalExamDuration">-</div>
+            </div>
+            <div class="exam-meta-item">
+                <label>Số câu hỏi</label>
+                <div class="val" id="modalExamQuestionCount">-</div>
+            </div>
+        </div>
+
+        <div id="modalQuestionsContainer"></div>
+        <div class="pagination-bar" id="modalPaginationBar"></div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const activeClassId = /*[[${activeClassId}]]*/ 0;
+    const activeSubjectId = /*[[${activeSubjectId}]]*/ 0;
+    const nextLessonOrderVal = /*[[${nextLessonOrder}]]*/ 1;
+    const suggestedMidtermOrderVal = /*[[${suggestedMidtermOrder}]]*/ 2;
+    const suggestedFinalOrderVal = /*[[${suggestedFinalOrder}]]*/ 3;
+    const initialCategoryVal = /*[[${initialExamCategory}]]*/ 'QUIZ_15M';
+    const initialMcqCsvVal = /*[[${draftMcqIdsCsv}]]*/ '';
+    const initialFillCsvVal = /*[[${draftFillIdsCsv}]]*/ '';
+    const editingLessonObj = /*[[${editingLesson}]]*/ null;
+    const editingExamObj = /*[[${editingExam}]]*/ null;
+    const existingExamsByCategoryMap = /*[[${existingExamsByCategory}]]*/ {};
+    const classNameText = /*[[${classInfo != null ? classInfo['className'] : 'Lớp'}]]*/ 'Lớp';
+    const subjNameText = /*[[${classInfo != null ? classInfo['subjectName'] : 'Môn'}]]*/ 'Môn';
+    const avatarUrl = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ '';
+
+    const cfgQuiz15Obj = /*[[${cfgQuiz15}]]*/ null;
+    const cfgMidtermObj = /*[[${cfgMidterm}]]*/ null;
+    const cfgFinalObj = /*[[${cfgFinal}]]*/ null;
+
+    function extractScheduleValue(cfgObj) {
+        if (!cfgObj || typeof cfgObj !== "object") return "";
+        const raw = cfgObj.scheduleInput || cfgObj.startTimeInput || cfgObj.startDateTime || cfgObj.schedule || cfgObj.startTime || cfgObj.dueDateInput || "";
+        const str = String(raw || "").trim().replace(" ", "T");
+        return str.length >= 16 ? str.slice(0, 16) : str;
+    }
+
+    function extractDurationValue(cfgObj, fallback) {
+        if (cfgObj && typeof cfgObj === "object" && Number(cfgObj.durationMinutes) > 0) {
+            return Number(cfgObj.durationMinutes);
         }
+        return fallback;
+    }
+
+    const durByCategory = {
+        QUIZ_15M: extractDurationValue(cfgQuiz15Obj, 15),
+        MIDTERM: extractDurationValue(cfgMidtermObj, 60),
+        FINAL: extractDurationValue(cfgFinalObj, 90)
     };
 
-    const DRAFT_STORAGE_KEY = "smartedu_exam_draft_" + CLASS_ID + "_" + SUBJECT_ID;
-    const PICKED_QUESTIONS_KEY = "smartedu_picked_questions_" + CLASS_ID + "_" + SUBJECT_ID;
+    const scheduleByCategory = {
+        QUIZ_15M: extractScheduleValue(cfgQuiz15Obj),
+        MIDTERM: extractScheduleValue(cfgMidtermObj),
+        FINAL: extractScheduleValue(cfgFinalObj)
+    };
 
-    let currentCategory = "QUIZ_15M";
-    let selectedMcqIds = [];
-    let selectedFillIds = [];
+    const rawCatalog = /*[[${questionCatalog}]]*/ [];
+    const questionBankCatalog = Array.isArray(rawCatalog) ? rawCatalog : [];
+    /*]]>*/
 
-    const savedVideos = [];
-    const savedDocs = [];
-    const savedHws = [];
+    const questionByIdMap = {};
+    questionBankCatalog.forEach(q => {
+        if (q && q.idQuestion != null) {
+            questionByIdMap[String(q.idQuestion)] = q;
+        }
+    });
 
-    const editSavedVideos = [];
-    const editSavedDocs = [];
-    const editSavedHws = [];
+    function scheduleAutoHideAlert(el, delayMs = 2000) {
+        if (!el) return;
+        const text = (el.textContent || "").trim();
+        const isVisible = window.getComputedStyle(el).display !== "none";
+        if (!text || !isVisible) return;
 
-    function escapeHtml(text) {
-        return String(text || "")
+        if (el._autoHideTimer) clearTimeout(el._autoHideTimer);
+        if (el._removeNodeTimer) clearTimeout(el._removeNodeTimer);
+
+        el._autoHideTimer = setTimeout(() => {
+            el.style.opacity = "0";
+            el._removeNodeTimer = setTimeout(() => {
+                el.style.display = "none";
+                el.style.opacity = "1";
+                if (el.id === "clientValidationError") {
+                    el.textContent = "";
+                }
+            }, 250);
+        }, delayMs);
+    }
+
+    (function initAutoDismissAlerts() {
+        scheduleAutoHideAlert(document.getElementById("serverFlashSuccess"), 2000);
+        scheduleAutoHideAlert(document.getElementById("serverFlashError"), 2000);
+        scheduleAutoHideAlert(document.getElementById("clientValidationError"), 2000);
+    })();
+
+    (function initTopbarUser() {
+        const avatarImg = document.getElementById("topbarAvatarImg");
+        const avatarFallback = document.getElementById("topbarAvatarFallback");
+        const topbarNameEl = document.getElementById("topbarUserName");
+        const topbarRoleEl = document.getElementById("topbarUserRole");
+        const menuNameEl = document.getElementById("menuUserName");
+        const menuRoleEl = document.getElementById("menuUserRole");
+        const fullName = (topbarNameEl ? topbarNameEl.textContent : '').trim();
+        const roleLabel = (topbarRoleEl ? topbarRoleEl.textContent : '').trim();
+
+        if (menuNameEl && fullName) menuNameEl.textContent = fullName;
+        if (menuRoleEl && roleLabel) menuRoleEl.textContent = roleLabel;
+        if (avatarFallback && fullName) {
+            avatarFallback.textContent = fullName.charAt(0).toUpperCase();
+        }
+        if (avatarImg && avatarUrl) {
+            avatarImg.src = avatarUrl;
+            avatarImg.style.display = "inline-flex";
+            if (avatarFallback) avatarFallback.style.display = "none";
+            avatarImg.onerror = () => {
+                avatarImg.style.display = "none";
+                if (avatarFallback) avatarFallback.style.display = "inline-flex";
+            };
+        }
+    })();
+
+    const notifWrapper = document.getElementById("notifWrapper");
+    const notifBtn = document.getElementById("notifBtn");
+    if (notifBtn && notifWrapper) {
+        notifBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isOpen = notifWrapper.classList.toggle("open");
+            notifBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+            const profileWrapper = document.getElementById("profileDropdownWrapper");
+            if (profileWrapper) profileWrapper.classList.remove("open");
+        });
+    }
+
+    const profileWrapper = document.getElementById("profileDropdownWrapper");
+    const profileTrigger = document.getElementById("profileTriggerBtn");
+    if (profileTrigger && profileWrapper) {
+        profileTrigger.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isOpen = profileWrapper.classList.toggle("open");
+            profileTrigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+            if (notifWrapper) notifWrapper.classList.remove("open");
+        });
+    }
+
+    document.addEventListener("click", () => {
+        if (notifWrapper) {
+            notifWrapper.classList.remove("open");
+            if (notifBtn) notifBtn.setAttribute("aria-expanded", "false");
+        }
+        if (profileWrapper) {
+            profileWrapper.classList.remove("open");
+            if (profileTrigger) profileTrigger.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
+    if (sidebarToggleBtn) {
+        sidebarToggleBtn.addEventListener("click", () => {
+            document.body.classList.toggle("sidebar-collapsed");
+        });
+    }
+
+    function setActiveActionButton(btnId) {
+        document.querySelectorAll(".action-bar .action-btn").forEach(b => b.classList.remove("active"));
+        if (btnId) {
+            const target = document.getElementById(btnId);
+            if (target) target.classList.add("active");
+        }
+    }
+
+    function hideValidationBanner() {
+        const banner = document.getElementById("clientValidationError");
+        if (banner) {
+            if (banner._autoHideTimer) clearTimeout(banner._autoHideTimer);
+            if (banner._removeNodeTimer) clearTimeout(banner._removeNodeTimer);
+            banner.style.display = "none";
+            banner.style.opacity = "1";
+            banner.textContent = "";
+        }
+    }
+
+    function showValidationBanner(message) {
+        const banner = document.getElementById("clientValidationError");
+        if (banner) {
+            banner.textContent = message;
+            banner.style.opacity = "1";
+            banner.style.display = "block";
+            banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            scheduleAutoHideAlert(banner, 2000);
+        }
+    }
+
+    function switchTeachingSection(sectionName) {
+        hideValidationBanner();
+        const studentsSec = document.getElementById("studentsSection");
+        const lessonsSec = document.getElementById("lessonsSection");
+        const examSec = document.getElementById("createExamSection");
+        const editLessonSec = document.getElementById("editLessonSection");
+        const examScoresSec = document.getElementById("examScoresSection");
+
+        if (studentsSec) studentsSec.style.display = "none";
+        if (lessonsSec) lessonsSec.style.display = "none";
+        if (examSec) examSec.style.display = "none";
+        if (editLessonSec) editLessonSec.style.display = "none";
+        if (examScoresSec) examScoresSec.style.display = "none";
+
+        if (sectionName === "students") {
+            if (studentsSec) studentsSec.style.display = "";
+            setActiveActionButton("btnActionStudents");
+        } else if (sectionName === "lessons") {
+            if (lessonsSec) {
+                lessonsSec.style.display = "";
+                setActiveActionButton("btnActionLessons");
+            } else {
+                let url = `/teacher/class-detail?classId=${encodeURIComponent(activeClassId)}&view=lessons`;
+                if (activeSubjectId) url += `&subjectId=${encodeURIComponent(activeSubjectId)}`;
+                window.location.href = url;
+            }
+        } else if (sectionName === "exam") {
+            if (examSec) examSec.style.display = "";
+        }
+    }
+
+    function toggleCreateLessonPanel(forceState) {
+        const panel = document.getElementById("createLessonPanel");
+        if (!panel) return;
+        const show = typeof forceState === "boolean" ? forceState : (panel.style.display === "none");
+        panel.style.display = show ? "" : "none";
+    }
+
+    function parseCsvList(csv) {
+        if (!csv) return [];
+        const out = [];
+        const seen = new Set();
+        String(csv).split(",").forEach(tok => {
+            const t = tok.trim();
+            if (t && !seen.has(t)) {
+                seen.add(t);
+                out.push(t);
+            }
+        });
+        return out;
+    }
+
+    function getCategoryLabel(cat) {
+        if (cat === "MIDTERM") return "Kiểm tra giữa kỳ";
+        if (cat === "FINAL") return "Kiểm tra cuối kỳ";
+        return "Kiểm tra 15 phút";
+    }
+
+    function getDefaultQuotas(cat) {
+        if (cat === "MIDTERM") return { mcq: 20, fill: 20 };
+        if (cat === "FINAL") return { mcq: 20, fill: 40 };
+        return { mcq: 10, fill: 0 };
+    }
+
+    function getSuggestedOrder(cat) {
+        if (cat === "MIDTERM") return suggestedMidtermOrderVal;
+        if (cat === "FINAL") return suggestedFinalOrderVal;
+        return nextLessonOrderVal;
+    }
+
+    function normalizeLocalInput(val) {
+        if (!val) return "";
+        const s = String(val).trim().replace(" ", "T");
+        return s.length >= 16 ? s.slice(0, 16) : s;
+    }
+
+    function updateBankLinkAndForm(cat, examRecord, allowDefaultTitleReset) {
+        const catInput = document.getElementById("examCategoryInput");
+        const titleInput = document.getElementById("examTitleInput");
+        const dueInput = document.getElementById("examDueDateInput");
+        const dueLabel = document.getElementById("examDueDateLabel");
+        const durInput = document.getElementById("examDurationInput");
+        const orderInput = document.getElementById("examDisplayOrderInput");
+        const notesInput = document.getElementById("examNotesInput");
+        const formEl = document.getElementById("createExamForm");
+        const formTitleEl = document.getElementById("examFormTitle");
+        const submitBtnEl = document.getElementById("examSubmitBtn");
+        const bankLink = document.getElementById("selectFromBankLink");
+
+        if (catInput) catInput.value = cat;
+
+        const record = examRecord || (existingExamsByCategoryMap ? existingExamsByCategoryMap[cat] : null);
+        const isEdit = !!(record && record.id);
+
+        if (formEl) {
+            formEl.action = isEdit
+                ? `/teacher/class-detail/exams/${record.id}/update`
+                : `/teacher/class-detail/exams`;
+        }
+
+        if (formTitleEl) {
+            formTitleEl.textContent = (isEdit ? "Cập nhật " : "Tạo ")
+                + getCategoryLabel(cat)
+                + " - " + classNameText + " (" + subjNameText + ")";
+        }
+
+        if (submitBtnEl) {
+            submitBtnEl.textContent = isEdit ? "Lưu cập nhật bài kiểm tra" : "Lưu bài kiểm tra";
+        }
+
+        if (dueInput) {
+            if (cat === "QUIZ_15M") {
+                dueInput.readOnly = false;
+                dueInput.required = true;
+                dueInput.value = (isEdit && record.dueDateInput) ? normalizeLocalInput(record.dueDateInput) : "";
+                if (dueLabel) dueLabel.textContent = "Thời gian bắt đầu làm bài";
+            } else {
+                dueInput.readOnly = true;
+                dueInput.required = false;
+                const cfgVal = scheduleByCategory[cat] || "";
+                const recVal = (isEdit && record.dueDateInput) ? normalizeLocalInput(record.dueDateInput) : "";
+                dueInput.value = cfgVal || recVal;
+                if (dueLabel) dueLabel.textContent = "Thời gian bắt đầu (Academic cấu hình)";
+            }
+        }
+
+        const fixedDuration = (cat !== "QUIZ_15M" && durByCategory[cat])
+            ? Number(durByCategory[cat])
+            : (isEdit && record.durationMinutes
+                ? Number(record.durationMinutes)
+                : Number(durByCategory[cat] || (cat === "MIDTERM" ? 60 : (cat === "FINAL" ? 90 : 15))));
+
+        if (durInput) {
+            durInput.value = fixedDuration;
+            durInput.readOnly = true;
+        }
+
+        updateExamEndTimeHint(cat);
+
+        if (titleInput) {
+            if (isEdit && record.title) {
+                titleInput.value = record.title;
+            } else if (allowDefaultTitleReset || !titleInput.value.trim()) {
+                titleInput.value = getCategoryLabel(cat);
+            }
+        }
+
+        if (orderInput) {
+            orderInput.value = isEdit && record.displayOrder
+                ? Number(record.displayOrder)
+                : getSuggestedOrder(cat);
+        }
+
+        if (notesInput) {
+            notesInput.value = isEdit && record.notes ? record.notes : "";
+        }
+
+        const mcqInput = document.getElementById("mcqQuestionIdsInput");
+        const fillInput = document.getElementById("fillQuestionIdsInput");
+
+        let mcqArr = [];
+        let fillArr = [];
+        if (isEdit) {
+            mcqArr = parseCsvList(record.mcqQuestionIds || "");
+            fillArr = cat === "QUIZ_15M" ? [] : parseCsvList(record.fillQuestionIds || "");
+        } else if (cat === initialCategoryVal) {
+            mcqArr = parseCsvList(initialMcqCsvVal);
+            fillArr = cat === "QUIZ_15M" ? [] : parseCsvList(initialFillCsvVal);
+        }
+
+        if (mcqInput) mcqInput.value = mcqArr.join(",");
+        if (fillInput) fillInput.value = fillArr.join(",");
+
+        const selectedIdsForQuery = [...mcqArr, ...fillArr].join(",");
+        if (bankLink) {
+            let href = `/teacher/questions?viewBank=1&mode=EXAM&examCategory=${encodeURIComponent(cat)}`;
+            if (activeSubjectId) href += `&subjectId=${encodeURIComponent(activeSubjectId)}`;
+            if (activeClassId) href += `&classId=${encodeURIComponent(activeClassId)}`;
+            if (selectedIdsForQuery) href += `&selectedIds=${encodeURIComponent(selectedIdsForQuery)}`;
+            bankLink.href = href;
+        }
+
+        refreshQuestionQuotaSummary(cat, record);
+    }
+
+    function refreshQuestionQuotaSummary(cat, record) {
+        const currentCat = cat || (document.getElementById("examCategoryInput")?.value || "QUIZ_15M");
+        const examObj = record || (existingExamsByCategoryMap ? existingExamsByCategoryMap[currentCat] : null);
+        const defaults = getDefaultQuotas(currentCat);
+
+        const targetMcq = (examObj && Number(examObj.mcqCount) > 0) ? Number(examObj.mcqCount) : defaults.mcq;
+        const targetFill = (currentCat !== "QUIZ_15M" && examObj && Number(examObj.fillCount) > 0)
+            ? Number(examObj.fillCount)
+            : defaults.fill;
+
+        const mcqArr = parseCsvList(document.getElementById("mcqQuestionIdsInput")?.value || "");
+        const fillArr = currentCat === "QUIZ_15M"
+            ? []
+            : parseCsvList(document.getElementById("fillQuestionIdsInput")?.value || "");
+
+        const selectedTotal = mcqArr.length + fillArr.length;
+        const requiredTotal = targetMcq + targetFill;
+
+        const summaryEl = document.getElementById("questionQuotaSummary");
+        if (summaryEl) {
+            summaryEl.textContent = `Số câu hỏi: ${selectedTotal} / ${requiredTotal} câu`;
+        }
+
+        const warnEl = document.getElementById("examQuotaWarning");
+        const isOver = mcqArr.length > targetMcq || fillArr.length > targetFill;
+        const isMissing = mcqArr.length < targetMcq || fillArr.length < targetFill;
+        if (warnEl) {
+            if (isOver) {
+                warnEl.textContent = "Cảnh báo: số lượng câu hỏi đã chọn vượt quá giới hạn cho phép của bài kiểm tra.";
+                warnEl.style.display = "";
+            } else if (isMissing) {
+                warnEl.textContent = "Cảnh báo: chưa chọn đủ số lượng câu hỏi cho bài kiểm tra.";
+                warnEl.style.display = "";
+            } else {
+                warnEl.style.display = "none";
+            }
+        }
+    }
+
+    function openExamCreator(category, btnId) {
+        switchTeachingSection("exam");
+        setActiveActionButton(btnId);
+        const record = existingExamsByCategoryMap ? existingExamsByCategoryMap[category] : null;
+        updateBankLinkAndForm(category, record, !record);
+    }
+
+    let modalPage = 1;
+    const modalPageSize = 10;
+
+    function getSelectedQuestionsForModal() {
+        const cat = document.getElementById("examCategoryInput")?.value || "QUIZ_15M";
+        const mcqIds = parseCsvList(document.getElementById("mcqQuestionIdsInput")?.value || "");
+        const fillIds = cat === "QUIZ_15M" ? [] : parseCsvList(document.getElementById("fillQuestionIdsInput")?.value || "");
+
+        const items = [];
+        mcqIds.forEach(id => {
+            const q = questionByIdMap[id];
+            items.push({
+                id: id,
+                kind: "MCQ",
+                content: q ? (q.content || q.fullContent || ("Câu hỏi #" + id)) : ("Câu hỏi trắc nghiệm #" + id),
+                optionA: q ? (q.optionA || "") : "",
+                optionB: q ? (q.optionB || "") : "",
+                optionC: q ? (q.optionC || "") : "",
+                optionD: q ? (q.optionD || "") : "",
+                correctAnswer: q ? (q.correctAnswer || "") : ""
+            });
+        });
+        fillIds.forEach(id => {
+            const q = questionByIdMap[id];
+            items.push({
+                id: id,
+                kind: "FILL",
+                content: q ? (q.content || q.fullContent || ("Câu hỏi #" + id)) : ("Câu hỏi điền đáp án #" + id),
+                optionA: "",
+                optionB: "",
+                optionC: "",
+                optionD: "",
+                correctAnswer: q ? (q.correctAnswer || "") : ""
+            });
+        });
+        return items;
+    }
+
+    function openSelectedQuestionsModal() {
+        const cat = document.getElementById("examCategoryInput")?.value || "QUIZ_15M";
+        const titleVal = document.getElementById("examTitleInput")?.value.trim() || getCategoryLabel(cat);
+        const dueRawVal = document.getElementById("examDueDateInput")?.value || scheduleByCategory[cat] || "";
+        const durVal = document.getElementById("examDurationInput")?.value || durByCategory[cat] || 15;
+        const items = getSelectedQuestionsForModal();
+
+        document.getElementById("modalExamTitle").textContent = titleVal;
+        document.getElementById("modalExamCategory").textContent = getCategoryLabel(cat);
+        document.getElementById("modalExamStartTime").textContent = dueRawVal ? dueRawVal.replace("T", " ") : "Chưa cấu hình";
+        document.getElementById("modalExamDuration").textContent = durVal + " phút";
+        document.getElementById("modalExamQuestionCount").textContent = items.length + " câu hỏi";
+
+        modalPage = 1;
+        renderModalQuestionsPage(items);
+        document.getElementById("selectedQuestionsModal").classList.add("open");
+    }
+
+    function closeSelectedQuestionsModal() {
+        const modal = document.getElementById("selectedQuestionsModal");
+        if (modal) modal.classList.remove("open");
+    }
+
+    function renderModalQuestionsPage(allItems) {
+        const items = allItems || getSelectedQuestionsForModal();
+        const container = document.getElementById("modalQuestionsContainer");
+        const pagBar = document.getElementById("modalPaginationBar");
+        if (!container || !pagBar) return;
+
+        if (!items.length) {
+            container.innerHTML = `<div class="meta-subtitle" style="padding:14px 0;">Chưa có câu hỏi nào được chọn cho bài kiểm tra này.</div>`;
+            pagBar.innerHTML = "";
+            return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(items.length / modalPageSize));
+        if (modalPage > totalPages) modalPage = totalPages;
+        const startIdx = (modalPage - 1) * modalPageSize;
+        const pageItems = items.slice(startIdx, startIdx + modalPageSize);
+
+        const mcqPageItems = pageItems.filter(it => it.kind === "MCQ");
+        const fillPageItems = pageItems.filter(it => it.kind === "FILL");
+
+        let html = "";
+
+        if (mcqPageItems.length > 0) {
+            html += `<div class="question-section-block"><div class="question-section-header">Phần trắc nghiệm</div>`;
+            mcqPageItems.forEach((it) => {
+                const globalIdx = items.indexOf(it) + 1;
+                const ansUpper = (it.correctAnswer || "").trim().toUpperCase();
+                html += `<div class="exam-q-card">
+                    <div class="exam-q-stem">Câu ${globalIdx}: ${escapeHtml(it.content)}</div>`;
+                if (it.optionA || it.optionB || it.optionC || it.optionD) {
+                    html += `<div class="exam-q-abcd">
+                        <div class="exam-q-opt ${ansUpper === "A" ? "correct-opt" : ""}">A. ${escapeHtml(it.optionA)}</div>
+                        <div class="exam-q-opt ${ansUpper === "B" ? "correct-opt" : ""}">B. ${escapeHtml(it.optionB)}</div>
+                        <div class="exam-q-opt ${ansUpper === "C" ? "correct-opt" : ""}">C. ${escapeHtml(it.optionC)}</div>
+                        <div class="exam-q-opt ${ansUpper === "D" ? "correct-opt" : ""}">D. ${escapeHtml(it.optionD)}</div>
+                    </div>`;
+                }
+                if (it.correctAnswer) {
+                    html += `<div class="exam-q-answer">Đáp án đúng: ${escapeHtml(it.correctAnswer)}</div>`;
+                }
+                html += `</div>`;
+            });
+            html += `</div>`;
+        }
+
+        if (fillPageItems.length > 0) {
+            html += `<div class="question-section-block"><div class="question-section-header">Phần điền đáp án</div>`;
+            fillPageItems.forEach((it) => {
+                const globalIdx = items.indexOf(it) + 1;
+                html += `<div class="exam-q-card">
+                    <div class="exam-q-stem">Câu ${globalIdx}: ${escapeHtml(it.content)}</div>
+                    ${it.correctAnswer ? `<div class="exam-q-answer">Đáp án: ${escapeHtml(it.correctAnswer)}</div>` : ""}
+                </div>`;
+            });
+            html += `</div>`;
+        }
+
+        container.innerHTML = html;
+
+        let pagHtml = "";
+        for (let p = 1; p <= totalPages; p++) {
+            pagHtml += `<button type="button" class="page-num-btn ${p === modalPage ? "active" : ""}" onclick="goModalPage(${p})">${p}</button>`;
+        }
+        pagBar.innerHTML = pagHtml;
+    }
+
+    function goModalPage(p) {
+        modalPage = p;
+        renderModalQuestionsPage();
+    }
+
+    const createVideos = [];
+    const createDocs = [];
+    const createHws = [];
+
+    function escapeHtml(str) {
+        return String(str || "")
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
     }
 
-    function showValidationError(message) {
-        const el = document.getElementById("clientValidationError");
-        if (!el) return;
-        el.textContent = message;
-        el.style.display = "block";
-        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-
-    function clearValidationError() {
-        const el = document.getElementById("clientValidationError");
-        if (!el) return;
-        el.textContent = "";
-        el.style.display = "none";
-    }
-
-    function defaultExamTitleForCategory(cat) {
-        if (cat === "MIDTERM") return "Kiểm tra giữa kỳ - " + SUBJECT_NAME;
-        if (cat === "FINAL") return "Kiểm tra cuối kỳ - " + SUBJECT_NAME;
-        return "Kiểm tra 15 phút - " + SUBJECT_NAME;
-    }
-
-    function categoryLabelForCode(cat) {
-        if (cat === "MIDTERM") return "Kiểm tra giữa kỳ";
-        if (cat === "FINAL") return "Kiểm tra cuối kỳ";
-        return "Kiểm tra 15 phút";
-    }
-
-    function suggestedOrderForCategory(cat) {
-        if (cat === "MIDTERM") return SUGGESTED_MIDTERM_ORDER;
-        if (cat === "FINAL") return SUGGESTED_FINAL_ORDER;
-        return NEXT_ORDER;
-    }
-
-    function getQuotaForCategory(cat) {
-        if (cat === "MIDTERM") return { mcq: 20, fill: 20, label: "20 câu trắc nghiệm + 20 câu điền đáp án (Tổng 40 câu)" };
-        if (cat === "FINAL") return { mcq: 20, fill: 40, label: "20 câu trắc nghiệm + 40 câu điền đáp án (Tổng 60 câu)" };
-        return { mcq: 10, fill: 0, label: "10 câu trắc nghiệm" };
-    }
-
-    function refreshQuestionQuotaUI() {
-        const summaryEl = document.getElementById("questionQuotaSummary");
-        const statusEl = document.getElementById("questionSelectedStatus");
-        const mcqInput = document.getElementById("mcqQuestionIds");
-        const fillInput = document.getElementById("fillQuestionIds");
-        const q = getQuotaForCategory(currentCategory);
-
-        if (mcqInput) mcqInput.value = selectedMcqIds.join(",");
-        if (fillInput) fillInput.value = (currentCategory === "QUIZ_15M" ? [] : selectedFillIds).join(",");
-
-        if (summaryEl) {
-            summaryEl.textContent = "Cơ cấu yêu cầu: " + q.label;
-        }
-        if (statusEl) {
-            if (currentCategory === "QUIZ_15M") {
-                statusEl.textContent = "Đã chọn: " + selectedMcqIds.length + " / 10 câu trắc nghiệm";
-            } else {
-                const effFill = currentCategory === "QUIZ_15M" ? 0 : selectedFillIds.length;
-                statusEl.textContent = "Đã chọn: " + selectedMcqIds.length + " / " + q.mcq
-                    + " câu trắc nghiệm · " + effFill + " / " + q.fill + " câu điền đáp án";
-            }
-        }
-    }
-
-    function applyCategoryState(cat, forceTitleAndOrder) {
-        currentCategory = cat || "QUIZ_15M";
-        const catHidden = document.getElementById("examCategoryInput");
-        const catDisplay = document.getElementById("examCategoryDisplay");
-        const titleEl = document.getElementById("examTitle");
-        const durEl = document.getElementById("examDuration");
-        const dueEl = document.getElementById("examDueDate");
-        const orderEl = document.getElementById("examDisplayOrder");
-        const headingEl = document.getElementById("examFormHeading");
-        const submitBtn = document.getElementById("btnSubmitExamForm");
-
-        const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
-
-        if (catHidden) catHidden.value = currentCategory;
-        if (catDisplay) catDisplay.value = categoryLabelForCode(currentCategory);
-
-        if (currentCategory === "QUIZ_15M") {
-            if (durEl) {
-                durEl.value = cfg.duration || 15;
-                durEl.readOnly = true;
-            }
-            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra 15 phút";
-            if (submitBtn) submitBtn.textContent = "Lưu bài kiểm tra";
-        } else if (currentCategory === "MIDTERM") {
-            if (durEl) {
-                durEl.value = cfg.duration || 60;
-                durEl.readOnly = false;
-            }
-            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra giữa kỳ";
-            if (submitBtn) submitBtn.textContent = "Yêu cầu duyệt";
-        } else {
-            if (durEl) {
-                durEl.value = cfg.duration || 90;
-                durEl.readOnly = false;
-            }
-            if (headingEl) headingEl.textContent = "Tạo bài kiểm tra cuối kỳ";
-            if (submitBtn) submitBtn.textContent = "Yêu cầu duyệt";
-        }
-
-        if (orderEl && forceTitleAndOrder) {
-            orderEl.value = suggestedOrderForCategory(currentCategory);
-        }
-
-        if (dueEl) {
-            dueEl.value = cfg.scheduleInput || "";
-        }
-        if (titleEl && (forceTitleAndOrder || !titleEl.value.trim())) {
-            titleEl.value = defaultExamTitleForCategory(currentCategory);
-        }
-
-        refreshQuestionQuotaUI();
-    }
-
-    function syncCategoryFromTitle() {
-        const titleEl = document.getElementById("examTitle");
-        const catDisplay = document.getElementById("examCategoryDisplay");
-        const catHidden = document.getElementById("examCategoryInput");
-        if (!titleEl) return;
-
-        const low = titleEl.value.trim().toLowerCase();
-        let detected = currentCategory;
-        if (low.includes("cuối kỳ") || low.includes("cuoi ky") || low.includes("final")) {
-            detected = "FINAL";
-        } else if (low.includes("giữa kỳ") || low.includes("giua ky") || low.includes("midterm")) {
-            detected = "MIDTERM";
-        } else if (low.includes("15 phút") || low.includes("15 phut") || low.includes("quiz")) {
-            detected = "QUIZ_15M";
-        }
-
-        if (detected !== currentCategory) {
-            currentCategory = detected;
-            if (catHidden) catHidden.value = currentCategory;
-            if (catDisplay) catDisplay.value = categoryLabelForCode(currentCategory);
-            const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
-            const durEl = document.getElementById("examDuration");
-            const dueEl = document.getElementById("examDueDate");
-            const orderEl = document.getElementById("examDisplayOrder");
-            const submitBtn = document.getElementById("btnSubmitExamForm");
-            if (durEl) {
-                durEl.value = cfg.duration;
-                durEl.readOnly = (currentCategory === "QUIZ_15M");
-            }
-            if (dueEl) {
-                dueEl.value = cfg.scheduleInput || "";
-            }
-            if (orderEl) {
-                orderEl.value = suggestedOrderForCategory(currentCategory);
-            }
-            if (submitBtn) {
-                submitBtn.textContent = (currentCategory === "QUIZ_15M") ? "Lưu bài kiểm tra" : "Yêu cầu duyệt";
-            }
-            refreshQuestionQuotaUI();
-        }
-    }
-
-    function goToQuestionBank() {
-        const titleEl = document.getElementById("examTitle");
-        const durEl = document.getElementById("examDuration");
-        const dueEl = document.getElementById("examDueDate");
-        const orderEl = document.getElementById("examDisplayOrder");
-        const notesEl = document.getElementById("examNotes");
-
-        const quota = getQuotaForCategory(currentCategory);
-        const draftPayload = {
-            examCategory: currentCategory,
-            title: titleEl ? titleEl.value : defaultExamTitleForCategory(currentCategory),
-            durationMinutes: durEl ? durEl.value : quota.mcq === 10 ? 15 : 60,
-            dueDate: dueEl ? dueEl.value : "",
-            displayOrder: orderEl ? orderEl.value : suggestedOrderForCategory(currentCategory),
-            notes: notesEl ? notesEl.value : "",
-            mcqQuestionIds: selectedMcqIds,
-            fillQuestionIds: selectedFillIds,
-            requiredMcq: quota.mcq,
-            requiredFill: quota.fill
-        };
-
-        try {
-            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftPayload));
-        } catch (e) {}
-
-        const viewParam = currentCategory === "MIDTERM"
-            ? "create-midterm"
-            : (currentCategory === "FINAL" ? "create-final" : "create-quiz15");
-
-        const params = new URLSearchParams({
-            pickForExam: "1",
-            classId: String(CLASS_ID),
-            subjectId: String(SUBJECT_ID),
-            examCategory: currentCategory,
-            reqMcq: String(quota.mcq),
-            reqFill: String(quota.fill),
-            returnUrl: window.location.pathname + "?classId=" + CLASS_ID + "&subjectId=" + SUBJECT_ID
-                + "&view=" + viewParam + "&examCategory=" + currentCategory
-        });
-        window.location.href = "/teacher/questions?" + params.toString();
-    }
-
-    function restorePickedQuestionsAndDraft() {
-        try {
-            const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-            if (rawDraft) {
-                const d = JSON.parse(rawDraft);
-                if (Array.isArray(d.mcqQuestionIds)) selectedMcqIds = d.mcqQuestionIds.map(String);
-                if (Array.isArray(d.fillQuestionIds)) selectedFillIds = d.fillQuestionIds.map(String);
-
-                const titleEl = document.getElementById("examTitle");
-                const durEl = document.getElementById("examDuration");
-                const dueEl = document.getElementById("examDueDate");
-                const orderEl = document.getElementById("examDisplayOrder");
-                const notesEl = document.getElementById("examNotes");
-                const cfg = ACADEMIC_CONFIGS[currentCategory] || { duration: 15, scheduleInput: "" };
-
-                if (titleEl && d.title) titleEl.value = d.title;
-                if (dueEl) dueEl.value = cfg.scheduleInput || d.dueDate || "";
-                if (orderEl && d.displayOrder) orderEl.value = d.displayOrder;
-                if (notesEl && d.notes) notesEl.value = d.notes;
-                if (durEl && d.durationMinutes && currentCategory !== "QUIZ_15M") {
-                    durEl.value = d.durationMinutes;
-                }
-            }
-
-            const rawPicked = localStorage.getItem(PICKED_QUESTIONS_KEY);
-            if (rawPicked) {
-                const p = JSON.parse(rawPicked);
-                if (Array.isArray(p.mcqIds)) selectedMcqIds = p.mcqIds.map(String);
-                if (Array.isArray(p.fillIds)) selectedFillIds = p.fillIds.map(String);
-            }
-        } catch (e) {}
-        refreshQuestionQuotaUI();
-    }
-
-    function openCreateLessonForm() {
-        clearValidationError();
-        const createLessonSection = document.getElementById("createLessonSection");
-        const lessonsSection = document.getElementById("lessonsSection");
-        const studentsSection = document.getElementById("studentsSection");
-        const createExamSection = document.getElementById("createExamSection");
-
-        if (studentsSection) studentsSection.style.display = "none";
-        if (createExamSection) createExamSection.style.display = "none";
-        if (lessonsSection) lessonsSection.style.display = "";
-        if (createLessonSection) {
-            createLessonSection.style.display = "";
-            createLessonSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            const titleInput = document.getElementById("lessonTitle");
-            if (titleInput) setTimeout(() => titleInput.focus(), 100);
-        }
-    }
-
-    function closeCreateLessonForm() {
-        clearValidationError();
-        const createLessonSection = document.getElementById("createLessonSection");
-        const lessonsSection = document.getElementById("lessonsSection");
-        if (createLessonSection) createLessonSection.style.display = "none";
-        if (lessonsSection) {
-            lessonsSection.style.display = "";
-            lessonsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-    }
-
-    function appendFileInputs(container, inputName, files) {
-        files.forEach(file => {
-            const fileInput = document.createElement("input");
-            fileInput.type = "file";
-            fileInput.name = inputName;
-            fileInput.style.display = "none";
-            const dt = new DataTransfer();
-            dt.items.add(file);
-            fileInput.files = dt.files;
-            container.appendChild(fileInput);
-        });
-    }
-
-    function syncEditKeepInputs() {
-        const container = document.getElementById("editKeepHiddenInputs");
-        if (!container) return;
-        container.innerHTML = "";
-        document.querySelectorAll(".existing-video-card, .existing-doc-card").forEach(card => {
-            const id = card.getAttribute("data-id");
-            if (id) {
-                const inp = document.createElement("input");
-                inp.type = "hidden";
-                inp.name = "keepMaterialIds";
-                inp.value = id;
-                container.appendChild(inp);
-            }
-        });
-        document.querySelectorAll(".existing-hw-card").forEach(card => {
-            const id = card.getAttribute("data-id");
-            if (id) {
-                const inp = document.createElement("input");
-                inp.type = "hidden";
-                inp.name = "keepHomeworkIds";
-                inp.value = id;
-                container.appendChild(inp);
-            }
-        });
-    }
-
-    function removeExistingVideo(btn) {
-        const card = btn.closest(".existing-video-card");
-        if (card) card.remove();
-        syncEditKeepInputs();
-    }
-
-    function removeExistingDoc(btn) {
-        const card = btn.closest(".existing-doc-card");
-        if (card) card.remove();
-        syncEditKeepInputs();
-    }
-
-    function removeExistingHw(btn) {
-        const card = btn.closest(".existing-hw-card");
-        if (card) card.remove();
-        syncEditKeepInputs();
-    }
-
-    function saveVideoEntry() {
-        const titleInput = document.getElementById("videoTitleInput");
-        const urlInput = document.getElementById("videoUrlInput");
-        const title = titleInput ? titleInput.value.trim() : "";
-        const url = urlInput ? urlInput.value.trim() : "";
-        if (!title && !url) {
-            showValidationError("Vui lòng nhập tiêu đề video hoặc link video trước khi nhấn Lưu.");
-            return;
-        }
-        clearValidationError();
-        savedVideos.push({ title: title || url, url: url });
-        if (titleInput) titleInput.value = "";
-        if (urlInput) urlInput.value = "";
-        renderSavedVideos();
-    }
-
-    function removeSavedVideo(index) {
-        savedVideos.splice(index, 1);
-        renderSavedVideos();
-    }
-
-    function renderSavedVideos() {
-        const listEl = document.getElementById("savedVideosList");
-        const hiddenEl = document.getElementById("videoHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = savedVideos.map((v, idx) => `
-            <div class="saved-item-card">
-                <div class="saved-item-top">
-                    <span>#${idx + 1}. ${escapeHtml(v.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeSavedVideo(${idx})">Gỡ</button>
-                </div>
-                ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
-            </div>
-        `).join("");
-        hiddenEl.innerHTML = savedVideos.map(v => `
-            <input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">
-            <input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">
-        `).join("");
-    }
-
-    function saveDocEntry() {
-        const filesInput = document.getElementById("docFilesInput");
-        const noteInput = document.getElementById("docNoteInput");
-        const files = filesInput && filesInput.files ? Array.from(filesInput.files) : [];
-        const note = noteInput ? noteInput.value.trim() : "";
-        if (files.length === 0 && !note) {
-            showValidationError("Vui lòng chọn ít nhất một tệp tài liệu hoặc nhập ghi chú trước khi nhấn Lưu.");
-            return;
-        }
-        clearValidationError();
-        savedDocs.push({ files, fileNames: files.map(f => f.name), note });
-        if (filesInput) filesInput.value = "";
-        if (noteInput) noteInput.value = "";
-        renderSavedDocs();
-    }
-
-    function removeSavedDoc(index) {
-        savedDocs.splice(index, 1);
-        renderSavedDocs();
-    }
-
-    function renderSavedDocs() {
-        const listEl = document.getElementById("savedDocsList");
-        const hiddenEl = document.getElementById("docHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = savedDocs.map((d, idx) => `
-            <div class="saved-item-card">
-                <div class="saved-item-top">
-                    <span>#${idx + 1}. ${d.fileNames.length} tệp tài liệu</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeSavedDoc(${idx})">Gỡ</button>
-                </div>
-                ${d.fileNames.length > 0 ? `<div class="saved-files-tags">${d.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
-                ${d.note ? `<div class="saved-item-sub">Ghi chú: ${escapeHtml(d.note)}</div>` : ""}
-            </div>
-        `).join("");
-        hiddenEl.innerHTML = "";
-        savedDocs.forEach(d => {
-            const noteH = document.createElement("input");
-            noteH.type = "hidden"; noteH.name = "docNotes"; noteH.value = d.note;
-            hiddenEl.appendChild(noteH);
-            const cntH = document.createElement("input");
-            cntH.type = "hidden"; cntH.name = "docFileCounts"; cntH.value = String(d.files.length);
-            hiddenEl.appendChild(cntH);
-            appendFileInputs(hiddenEl, "docFiles", d.files);
-        });
-    }
-
-    function saveHwEntry() {
-        const titleInput = document.getElementById("hwTitleInput");
-        const filesInput = document.getElementById("hwFilesInput");
-        const dueInput = document.getElementById("hwDueInput");
-        const descInput = document.getElementById("hwDescInput");
-        const title = titleInput ? titleInput.value.trim() : "";
-        const files = filesInput && filesInput.files ? Array.from(filesInput.files) : [];
-        const dueDate = dueInput ? dueInput.value.trim() : "";
-        const description = descInput ? descInput.value.trim() : "";
-        if (!title && files.length === 0 && !description) {
-            showValidationError("Vui lòng nhập tên bài tập, chọn tệp hoặc nhập yêu cầu bài tập trước khi nhấn Lưu.");
-            return;
-        }
-        clearValidationError();
-        savedHws.push({ title: title || "Bài tập về nhà", files, fileNames: files.map(f => f.name), dueDate, description });
-        if (titleInput) titleInput.value = "";
-        if (filesInput) filesInput.value = "";
-        if (dueInput) dueInput.value = "";
-        if (descInput) descInput.value = "";
-        renderSavedHws();
-    }
-
-    function removeSavedHw(index) {
-        savedHws.splice(index, 1);
-        renderSavedHws();
-    }
-
-    function renderSavedHws() {
-        const listEl = document.getElementById("savedHwsList");
-        const hiddenEl = document.getElementById("hwHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = savedHws.map((h, idx) => `
-            <div class="saved-item-card">
-                <div class="saved-item-top">
-                    <span>#${idx + 1}. ${escapeHtml(h.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeSavedHw(${idx})">Gỡ</button>
-                </div>
-                ${h.dueDate ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(h.dueDate.replace("T", " "))}</div>` : ""}
-                ${h.fileNames.length > 0 ? `<div class="saved-files-tags">${h.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
-                ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
-            </div>
-        `).join("");
-        hiddenEl.innerHTML = "";
-        savedHws.forEach(h => {
-            const tH = document.createElement("input"); tH.type = "hidden"; tH.name = "hwTitles"; tH.value = h.title; hiddenEl.appendChild(tH);
-            const dH = document.createElement("input"); dH.type = "hidden"; dH.name = "hwDueDates"; dH.value = h.dueDate; hiddenEl.appendChild(dH);
-            const rH = document.createElement("input"); rH.type = "hidden"; rH.name = "hwDescriptions"; rH.value = h.description; hiddenEl.appendChild(rH);
-            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "hwFileCounts"; cH.value = String(h.files.length); hiddenEl.appendChild(cH);
-            appendFileInputs(hiddenEl, "hwFiles", h.files);
-        });
-    }
-
-    function saveEditVideoEntry() {
-        const tIn = document.getElementById("editVideoTitleInput");
-        const uIn = document.getElementById("editVideoUrlInput");
-        const title = tIn ? tIn.value.trim() : "";
-        const url = uIn ? uIn.value.trim() : "";
+    function addCreateVideoItem() {
+        const titleEl = document.getElementById("createVideoTitleInput");
+        const urlEl = document.getElementById("createVideoUrlInput");
+        const title = (titleEl?.value || "").trim();
+        const url = (urlEl?.value || "").trim();
         if (!title && !url) return;
-        editSavedVideos.push({ title: title || url, url });
-        if (tIn) tIn.value = "";
-        if (uIn) uIn.value = "";
-        renderEditSavedVideos();
+        createVideos.push({ title: title || url, url });
+        if (titleEl) titleEl.value = "";
+        if (urlEl) urlEl.value = "";
+        renderCreateComposer();
     }
 
-    function removeEditSavedVideo(idx) {
-        editSavedVideos.splice(idx, 1);
-        renderEditSavedVideos();
+    function addCreateDocItem() {
+        const filesEl = document.getElementById("createDocFilesInput");
+        const noteEl = document.getElementById("createDocNoteInput");
+        const note = (noteEl?.value || "").trim();
+        const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+        if (!files.length && !note) return;
+        createDocs.push({ note, files });
+        if (filesEl) filesEl.value = "";
+        if (noteEl) noteEl.value = "";
+        renderCreateComposer();
     }
 
-    function renderEditSavedVideos() {
-        const listEl = document.getElementById("editSavedVideosList");
-        const hiddenEl = document.getElementById("editVideoHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = editSavedVideos.map((v, i) => `
+    function addCreateHwItem() {
+        const titleEl = document.getElementById("createHwTitleInput");
+        const dueEl = document.getElementById("createHwDueInput");
+        const descEl = document.getElementById("createHwDescInput");
+        const filesEl = document.getElementById("createHwFilesInput");
+
+        const title = (titleEl?.value || "").trim();
+        const due = (dueEl?.value || "").trim();
+        const desc = (descEl?.value || "").trim();
+        const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+        if (!title && !desc && !files.length) return;
+
+        createHws.push({ title: title || "Bài tập về nhà", due, desc, files });
+        if (titleEl) titleEl.value = "";
+        if (dueEl) dueEl.value = "";
+        if (descEl) descEl.value = "";
+        if (filesEl) filesEl.value = "";
+        renderCreateComposer();
+    }
+
+    function renderCreateComposer() {
+        const vList = document.getElementById("createSavedVideosList");
+        const dList = document.getElementById("createSavedDocsList");
+        const hList = document.getElementById("createSavedHwsList");
+        const hiddenContainer = document.getElementById("createDynamicHiddenInputs");
+        const formEl = document.getElementById("createLessonForm");
+        if (!vList || !dList || !hList || !hiddenContainer || !formEl) return;
+
+        vList.innerHTML = createVideos.map((v, idx) => `
             <div class="saved-item-card">
                 <div class="saved-item-top">
-                    <span>+${i + 1}. ${escapeHtml(v.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedVideo(${i})">Gỡ</button>
+                    <span>${escapeHtml(v.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="createVideos.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
                 ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
             </div>
         `).join("");
-        hiddenEl.innerHTML = editSavedVideos.map(v => `
-            <input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">
-            <input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">
-        `).join("");
-    }
 
-    function saveEditDocEntry() {
-        const fIn = document.getElementById("editDocFilesInput");
-        const nIn = document.getElementById("editDocNoteInput");
-        const files = fIn && fIn.files ? Array.from(fIn.files) : [];
-        const note = nIn ? nIn.value.trim() : "";
-        if (files.length === 0 && !note) return;
-        editSavedDocs.push({ files, fileNames: files.map(f => f.name), note });
-        if (fIn) fIn.value = "";
-        if (nIn) nIn.value = "";
-        renderEditSavedDocs();
-    }
-
-    function removeEditSavedDoc(idx) {
-        editSavedDocs.splice(idx, 1);
-        renderEditSavedDocs();
-    }
-
-    function renderEditSavedDocs() {
-        const listEl = document.getElementById("editSavedDocsList");
-        const hiddenEl = document.getElementById("editDocHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = editSavedDocs.map((d, i) => `
+        dList.innerHTML = createDocs.map((d, idx) => `
             <div class="saved-item-card">
                 <div class="saved-item-top">
-                    <span>+${i + 1}. ${d.fileNames.length} tệp mới</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedDoc(${i})">Gỡ</button>
+                    <span>${escapeHtml(d.note || (d.files.length ? (d.files.length + " tệp tài liệu") : "Tài liệu"))}</span>
+                    <button type="button" class="btn-remove-mini" onclick="createDocs.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
-                ${d.fileNames.length > 0 ? `<div class="saved-files-tags">${d.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
-                ${d.note ? `<div class="saved-item-sub">Ghi chú: ${escapeHtml(d.note)}</div>` : ""}
+                ${d.files.length ? `<div class="saved-files-tags">${d.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");
-        hiddenEl.innerHTML = "";
-        editSavedDocs.forEach(d => {
-            const nH = document.createElement("input"); nH.type = "hidden"; nH.name = "docNotes"; nH.value = d.note; hiddenEl.appendChild(nH);
-            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "docFileCounts"; cH.value = String(d.files.length); hiddenEl.appendChild(cH);
-            appendFileInputs(hiddenEl, "docFiles", d.files);
+
+        hList.innerHTML = createHws.map((h, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(h.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="createHws.splice(${idx},1);renderCreateComposer();">Gỡ</button>
+                </div>
+                ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
+                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
+                ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
+            </div>
+        `).join("");
+
+        formEl.querySelectorAll("input.synced-file-input").forEach(el => el.remove());
+        let hiddenHtml = "";
+
+        createVideos.forEach(v => {
+            hiddenHtml += `<input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">`;
+            hiddenHtml += `<input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">`;
+        });
+
+        createDocs.forEach(d => {
+            hiddenHtml += `<input type="hidden" name="docNotes" value="${escapeHtml(d.note)}">`;
+            hiddenHtml += `<input type="hidden" name="docFileCounts" value="${d.files.length}">`;
+            d.files.forEach(file => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const fi = document.createElement("input");
+                fi.type = "file";
+                fi.name = "docFiles";
+                fi.className = "synced-file-input";
+                fi.style.display = "none";
+                fi.files = dt.files;
+                formEl.appendChild(fi);
+            });
+        });
+
+        createHws.forEach(h => {
+            hiddenHtml += `<input type="hidden" name="hwTitles" value="${escapeHtml(h.title)}">`;
+            hiddenHtml += `<input type="hidden" name="hwDueDates" value="${escapeHtml(h.due)}">`;
+            hiddenHtml += `<input type="hidden" name="hwDescriptions" value="${escapeHtml(h.desc)}">`;
+            hiddenHtml += `<input type="hidden" name="hwFileCounts" value="${h.files.length}">`;
+            h.files.forEach(file => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const fi = document.createElement("input");
+                fi.type = "file";
+                fi.name = "hwFiles";
+                fi.className = "synced-file-input";
+                fi.style.display = "none";
+                fi.files = dt.files;
+                formEl.appendChild(fi);
+            });
+        });
+
+        hiddenContainer.innerHTML = hiddenHtml;
+    }
+
+    const keptMaterialIds = [];
+    const keptHomeworkIds = [];
+    const editNewVideos = [];
+    const editNewDocs = [];
+    const editNewHws = [];
+
+    if (editingLessonObj) {
+        (editingLessonObj.videos || []).forEach(v => {
+            if (v && v.id != null) keptMaterialIds.push(v.id);
+        });
+        (editingLessonObj.documents || []).forEach(d => {
+            if (d && d.id != null) keptMaterialIds.push(d.id);
+        });
+        (editingLessonObj.homeworks || []).forEach(h => {
+            if (h && h.id != null) keptHomeworkIds.push(h.id);
         });
     }
 
-    function saveEditHwEntry() {
-        const tIn = document.getElementById("editHwTitleInput");
-        const fIn = document.getElementById("editHwFilesInput");
-        const dIn = document.getElementById("editHwDueInput");
-        const rIn = document.getElementById("editHwDescInput");
-        const title = tIn ? tIn.value.trim() : "";
-        const files = fIn && fIn.files ? Array.from(fIn.files) : [];
-        const dueDate = dIn ? dIn.value.trim() : "";
-        const description = rIn ? rIn.value.trim() : "";
-        if (!title && files.length === 0 && !description) return;
-        editSavedHws.push({ title: title || "Bài tập về nhà", files, fileNames: files.map(f => f.name), dueDate, description });
-        if (tIn) tIn.value = "";
-        if (fIn) fIn.value = "";
-        if (dIn) dIn.value = "";
-        if (rIn) rIn.value = "";
-        renderEditSavedHws();
+    function addEditVideoItem() {
+        const titleEl = document.getElementById("editVideoTitleInput");
+        const urlEl = document.getElementById("editVideoUrlInput");
+        const title = (titleEl?.value || "").trim();
+        const url = (urlEl?.value || "").trim();
+        if (!title && !url) return;
+        editNewVideos.push({ title: title || url, url });
+        if (titleEl) titleEl.value = "";
+        if (urlEl) urlEl.value = "";
+        renderEditComposer();
     }
 
-    function removeEditSavedHw(idx) {
-        editSavedHws.splice(idx, 1);
-        renderEditSavedHws();
+    function addEditDocItem() {
+        const filesEl = document.getElementById("editDocFilesInput");
+        const noteEl = document.getElementById("editDocNoteInput");
+        const note = (noteEl?.value || "").trim();
+        const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+        if (!files.length && !note) return;
+        editNewDocs.push({ note, files });
+        if (filesEl) filesEl.value = "";
+        if (noteEl) noteEl.value = "";
+        renderEditComposer();
     }
 
-    function renderEditSavedHws() {
-        const listEl = document.getElementById("editSavedHwsList");
-        const hiddenEl = document.getElementById("editHwHiddenInputs");
-        if (!listEl || !hiddenEl) return;
-        listEl.innerHTML = editSavedHws.map((h, i) => `
+    function addEditHwItem() {
+        const titleEl = document.getElementById("editHwTitleInput");
+        const dueEl = document.getElementById("editHwDueInput");
+        const descEl = document.getElementById("editHwDescInput");
+        const filesEl = document.getElementById("editHwFilesInput");
+
+        const title = (titleEl?.value || "").trim();
+        const due = (dueEl?.value || "").trim();
+        const desc = (descEl?.value || "").trim();
+        const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+        if (!title && !desc && !files.length) return;
+
+        editNewHws.push({ title: title || "Bài tập về nhà", due, desc, files });
+        if (titleEl) titleEl.value = "";
+        if (dueEl) dueEl.value = "";
+        if (descEl) descEl.value = "";
+        if (filesEl) filesEl.value = "";
+        renderEditComposer();
+    }
+
+    function renderEditComposer() {
+        if (!editingLessonObj) return;
+        const vList = document.getElementById("editSavedVideosList");
+        const dList = document.getElementById("editSavedDocsList");
+        const hList = document.getElementById("editSavedHwsList");
+        const keepHiddenEl = document.getElementById("editKeepHiddenInputs");
+        const dynHiddenEl = document.getElementById("editDynamicHiddenInputs");
+        const formEl = document.getElementById("editLessonForm");
+        if (!vList || !dList || !hList || !keepHiddenEl || !dynHiddenEl || !formEl) return;
+
+        const existingVideos = (editingLessonObj.videos || []).filter(v => keptMaterialIds.includes(v.id));
+        const existingDocs = (editingLessonObj.documents || []).filter(d => keptMaterialIds.includes(d.id));
+        const existingHws = (editingLessonObj.homeworks || []).filter(h => keptHomeworkIds.includes(h.id));
+
+        let vHtml = existingVideos.map(v => `
             <div class="saved-item-card">
                 <div class="saved-item-top">
-                    <span>+${i + 1}. ${escapeHtml(h.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeEditSavedHw(${i})">Gỡ</button>
+                    <span>${escapeHtml(v.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeKeptMaterial(${v.id})">Gỡ</button>
                 </div>
-                ${h.dueDate ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(h.dueDate.replace("T", " "))}</div>` : ""}
-                ${h.fileNames.length > 0 ? `<div class="saved-files-tags">${h.fileNames.map(n => `<span class="file-pill">${escapeHtml(n)}</span>`).join("")}</div>` : ""}
+                ${v.contentOrUrl ? `<div class="saved-item-sub">${escapeHtml(v.contentOrUrl)}</div>` : ""}
+            </div>
+        `).join("");
+        vHtml += editNewVideos.map((v, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(v.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="editNewVideos.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                </div>
+                ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
+            </div>
+        `).join("");
+        vList.innerHTML = vHtml;
+
+        let dHtml = existingDocs.map(d => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(d.fileName || d.title || "Tài liệu")}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeKeptMaterial(${d.id})">Gỡ</button>
+                </div>
+                ${d.contentOrUrl ? `<div class="saved-item-sub">${escapeHtml(d.contentOrUrl)}</div>` : ""}
+            </div>
+        `).join("");
+        dHtml += editNewDocs.map((d, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(d.note || (d.files.length ? (d.files.length + " tệp tài liệu") : "Tài liệu"))}</span>
+                    <button type="button" class="btn-remove-mini" onclick="editNewDocs.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                </div>
+                ${d.files.length ? `<div class="saved-files-tags">${d.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
+            </div>
+        `).join("");
+        dList.innerHTML = dHtml;
+
+        let hHtml = existingHws.map(h => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(h.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="removeKeptHomework(${h.id})">Gỡ</button>
+                </div>
+                ${h.dueDate ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.dueDate)}</div>` : ""}
                 ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
+                ${(h.files && h.files.length) ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.fileName)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");
-        hiddenEl.innerHTML = "";
-        editSavedHws.forEach(h => {
-            const tH = document.createElement("input"); tH.type = "hidden"; tH.name = "hwTitles"; tH.value = h.title; hiddenEl.appendChild(tH);
-            const dH = document.createElement("input"); dH.type = "hidden"; dH.name = "hwDueDates"; dH.value = h.dueDate; hiddenEl.appendChild(dH);
-            const rH = document.createElement("input"); rH.type = "hidden"; rH.name = "hwDescriptions"; rH.value = h.description; hiddenEl.appendChild(rH);
-            const cH = document.createElement("input"); cH.type = "hidden"; cH.name = "hwFileCounts"; cH.value = String(h.files.length); hiddenEl.appendChild(cH);
-            appendFileInputs(hiddenEl, "hwFiles", h.files);
+        hHtml += editNewHws.map((h, idx) => `
+            <div class="saved-item-card">
+                <div class="saved-item-top">
+                    <span>${escapeHtml(h.title)}</span>
+                    <button type="button" class="btn-remove-mini" onclick="editNewHws.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                </div>
+                ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
+                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
+                ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
+            </div>
+        `).join("");
+        hList.innerHTML = hHtml;
+
+        keepHiddenEl.innerHTML =
+            keptMaterialIds.map(id => `<input type="hidden" name="keepMaterialIds" value="${id}">`).join("") +
+            keptHomeworkIds.map(id => `<input type="hidden" name="keepHomeworkIds" value="${id}">`).join("");
+
+        formEl.querySelectorAll("input.synced-edit-file-input").forEach(el => el.remove());
+        let dynHtml = "";
+
+        editNewVideos.forEach(v => {
+            dynHtml += `<input type="hidden" name="videoTitles" value="${escapeHtml(v.title)}">`;
+            dynHtml += `<input type="hidden" name="videoUrls" value="${escapeHtml(v.url)}">`;
         });
+
+        editNewDocs.forEach(d => {
+            dynHtml += `<input type="hidden" name="docNotes" value="${escapeHtml(d.note)}">`;
+            dynHtml += `<input type="hidden" name="docFileCounts" value="${d.files.length}">`;
+            d.files.forEach(file => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const fi = document.createElement("input");
+                fi.type = "file";
+                fi.name = "docFiles";
+                fi.className = "synced-edit-file-input";
+                fi.style.display = "none";
+                fi.files = dt.files;
+                formEl.appendChild(fi);
+            });
+        });
+
+        editNewHws.forEach(h => {
+            dynHtml += `<input type="hidden" name="hwTitles" value="${escapeHtml(h.title)}">`;
+            dynHtml += `<input type="hidden" name="hwDueDates" value="${escapeHtml(h.due)}">`;
+            dynHtml += `<input type="hidden" name="hwDescriptions" value="${escapeHtml(h.desc)}">`;
+            dynHtml += `<input type="hidden" name="hwFileCounts" value="${h.files.length}">`;
+            h.files.forEach(file => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const fi = document.createElement("input");
+                fi.type = "file";
+                fi.name = "hwFiles";
+                fi.className = "synced-edit-file-input";
+                fi.style.display = "none";
+                fi.files = dt.files;
+                formEl.appendChild(fi);
+            });
+        });
+
+        dynHiddenEl.innerHTML = dynHtml;
     }
 
-    const editLessonForm = document.getElementById("editLessonForm");
-    if (editLessonForm) {
-        editLessonForm.addEventListener("submit", function () {
-            syncEditKeepInputs();
-        });
+    function removeKeptMaterial(matId) {
+        const idx = keptMaterialIds.indexOf(matId);
+        if (idx >= 0) keptMaterialIds.splice(idx, 1);
+        renderEditComposer();
     }
 
-    const createLessonForm = document.getElementById("createLessonForm");
-    if (createLessonForm) {
-        createLessonForm.addEventListener("submit", function (e) {
-            if (savedHws.length === 0) {
+    function removeKeptHomework(hwId) {
+        const idx = keptHomeworkIds.indexOf(hwId);
+        if (idx >= 0) keptHomeworkIds.splice(idx, 1);
+        renderEditComposer();
+    }
+
+    renderCreateComposer();
+    if (editingLessonObj) {
+        renderEditComposer();
+    }
+
+    const createLessonFormEl = document.getElementById("createLessonForm");
+    if (createLessonFormEl) {
+        createLessonFormEl.addEventListener("submit", (e) => {
+            hideValidationBanner();
+            renderCreateComposer();
+            if (createHws.length === 0) {
                 e.preventDefault();
-                showValidationError("Mỗi bài học bắt buộc phải có ít nhất 1 bài tập về nhà (nhấn Lưu ở khung 3 trước khi tạo bài học).");
-                return;
+                showValidationBanner("Mỗi bài học bắt buộc phải có ít nhất 1 bài tập về nhà.");
+                return false;
             }
-            if (savedVideos.length === 0 && savedDocs.length === 0) {
+            if (createVideos.length === 0 && createDocs.length === 0) {
                 e.preventDefault();
-                showValidationError("Mỗi bài học phải có ít nhất 1 trong 2: video bài học hoặc tài liệu bài học (nhấn Lưu ở khung 1 hoặc khung 2 trước khi tạo bài học).");
-                return;
+                showValidationBanner("Mỗi bài học phải có ít nhất 1 trong 2: video bài học hoặc tài liệu bài học.");
+                return false;
             }
-            clearValidationError();
+            return true;
         });
     }
 
-    const createExamForm = document.getElementById("createExamForm");
-    if (createExamForm) {
-        createExamForm.addEventListener("submit", function (e) {
-            syncCategoryFromTitle();
-            const orderEl = document.getElementById("examDisplayOrder");
-            const ord = orderEl ? parseInt(orderEl.value, 10) : 1;
-
-            if (currentCategory === "MIDTERM" && MAX_QUIZ15_ORDER > 0 && ord <= MAX_QUIZ15_ORDER) {
+    const editLessonFormEl = document.getElementById("editLessonForm");
+    if (editLessonFormEl) {
+        editLessonFormEl.addEventListener("submit", (e) => {
+            hideValidationBanner();
+            renderEditComposer();
+            const totalHws = keptHomeworkIds.length + editNewHws.length;
+            const totalMats = keptMaterialIds.length + editNewVideos.length + editNewDocs.length;
+            if (totalHws === 0) {
                 e.preventDefault();
-                showValidationError("Thứ tự bài kiểm tra giữa kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra 15 phút (tối đa hiện tại: " + MAX_QUIZ15_ORDER + ").");
-                return;
+                showValidationBanner("Mỗi bài học bắt buộc phải có ít nhất 1 bài tập về nhà.");
+                return false;
             }
-
-            if (currentCategory === "FINAL") {
-                if (MAX_MIDTERM_ORDER > 0 && ord <= MAX_MIDTERM_ORDER) {
-                    e.preventDefault();
-                    showValidationError("Thứ tự bài kiểm tra cuối kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra giữa kỳ (tối đa hiện tại: " + MAX_MIDTERM_ORDER + ").");
-                    return;
-                }
-                if (MAX_QUIZ15_ORDER > 0 && ord <= MAX_QUIZ15_ORDER) {
-                    e.preventDefault();
-                    showValidationError("Thứ tự bài kiểm tra cuối kỳ (" + ord + ") phải lớn hơn thứ tự bài kiểm tra 15 phút (tối đa hiện tại: " + MAX_QUIZ15_ORDER + ").");
-                    return;
-                }
+            if (totalMats === 0) {
+                e.preventDefault();
+                showValidationBanner("Mỗi bài học phải có ít nhất 1 trong 2: video bài học hoặc tài liệu bài học.");
+                return false;
             }
-
-            if (currentCategory === "QUIZ_15M") {
-                if (selectedMcqIds.length !== 10) {
-                    e.preventDefault();
-                    showValidationError("Bài kiểm tra 15 phút bắt buộc chọn đủ 10 câu trắc nghiệm (hiện đã chọn " + selectedMcqIds.length + " câu).");
-                    return;
-                }
-            } else if (currentCategory === "MIDTERM") {
-                if (selectedMcqIds.length !== 20 || selectedFillIds.length !== 20) {
-                    e.preventDefault();
-                    showValidationError("Bài kiểm tra giữa kỳ bắt buộc chọn đủ 20 câu trắc nghiệm và 20 câu điền đáp án (hiện có "
-                        + selectedMcqIds.length + " trắc nghiệm, " + selectedFillIds.length + " điền đáp án).");
-                    return;
-                }
-            } else if (currentCategory === "FINAL") {
-                if (selectedMcqIds.length !== 20 || selectedFillIds.length !== 40) {
-                    e.preventDefault();
-                    showValidationError("Bài kiểm tra cuối kỳ bắt buộc chọn đủ 20 câu trắc nghiệm và 40 câu điền đáp án (hiện có "
-                        + selectedMcqIds.length + " trắc nghiệm, " + selectedFillIds.length + " điền đáp án).");
-                    return;
-                }
-            }
-
-            try {
-                localStorage.removeItem(DRAFT_STORAGE_KEY);
-                localStorage.removeItem(PICKED_QUESTIONS_KEY);
-            } catch (err) {}
-            clearValidationError();
+            return true;
         });
     }
 
-    function setActiveActionButton(activeId) {
-        document.querySelectorAll(".action-btn").forEach(btn => btn.classList.remove("active"));
-        const target = document.getElementById(activeId);
-        if (target) target.classList.add("active");
+    const createExamFormEl = document.getElementById("createExamForm");
+    if (createExamFormEl) {
+        createExamFormEl.addEventListener("submit", (e) => {
+            hideValidationBanner();
+            const cat = (document.getElementById("examCategoryInput")?.value || "QUIZ_15M").toUpperCase();
+            const dueVal = (document.getElementById("examDueDateInput")?.value || "").trim();
+
+            if (cat === "QUIZ_15M" && !dueVal) {
+                e.preventDefault();
+                showValidationBanner("Vui lòng chọn thời gian bắt đầu làm bài cho bài kiểm tra 15 phút.");
+                return false;
+            }
+
+            const examObj = existingExamsByCategoryMap ? existingExamsByCategoryMap[cat] : null;
+            const defaults = getDefaultQuotas(cat);
+
+            const targetMcq = (examObj && Number(examObj.mcqCount) > 0) ? Number(examObj.mcqCount) : defaults.mcq;
+            const targetFill = (cat !== "QUIZ_15M" && examObj && Number(examObj.fillCount) > 0)
+                ? Number(examObj.fillCount)
+                : defaults.fill;
+
+            const mcqCount = parseCsvList(document.getElementById("mcqQuestionIdsInput")?.value || "").length;
+            const fillCount = cat === "QUIZ_15M"
+                ? 0
+                : parseCsvList(document.getElementById("fillQuestionIdsInput")?.value || "").length;
+
+            if (mcqCount > targetMcq || fillCount > targetFill) {
+                e.preventDefault();
+                showValidationBanner("Số lượng câu hỏi đã chọn vượt quá giới hạn cho phép của bài kiểm tra.");
+                return false;
+            }
+            if (mcqCount < targetMcq || fillCount < targetFill) {
+                e.preventDefault();
+                showValidationBanner("Chưa chọn đủ số lượng câu hỏi cho bài kiểm tra.");
+                return false;
+            }
+            return true;
+        });
     }
 
-    function switchTeachingSection(sectionName) {
-        clearValidationError();
-        const studentsSection = document.getElementById("studentsSection");
-        const createLessonSection = document.getElementById("createLessonSection");
-        const createExamSection = document.getElementById("createExamSection");
-        const lessonsSection = document.getElementById("lessonsSection");
+    const searchInput = document.getElementById("detailSearchInput");
+    if (searchInput) {
+        searchInput.addEventListener("input", () => {
+            const kw = searchInput.value.trim().toLowerCase();
+            document.querySelectorAll(".searchable-block").forEach(el => {
+                const txt = el.textContent.toLowerCase();
+                el.style.display = (!kw || txt.includes(kw)) ? "" : "none";
+            });
+        });
+    }
 
-        if (sectionName === "students") {
-            if (studentsSection) studentsSection.style.display = "";
-            if (createLessonSection) createLessonSection.style.display = "none";
-            if (createExamSection) createExamSection.style.display = "none";
-            if (lessonsSection) lessonsSection.style.display = "none";
-            setActiveActionButton("btnActionStudents");
-            if (studentsSection) studentsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    (function initExamFormState() {
+        const activeViewNow = /*[[${activeView}]]*/ 'lessons';
+        if (activeViewNow === "create-quiz15") {
+            updateBankLinkAndForm("QUIZ_15M", editingExamObj, false);
+            setActiveActionButton("btnActionQuiz15");
+        } else if (activeViewNow === "create-midterm") {
+            updateBankLinkAndForm("MIDTERM", editingExamObj, false);
+            setActiveActionButton("btnActionMidterm");
+        } else if (activeViewNow === "create-final") {
+            updateBankLinkAndForm("FINAL", editingExamObj, false);
+            setActiveActionButton("btnActionFinal");
+        } else {
+            updateBankLinkAndForm(initialCategoryVal, editingExamObj, false);
+        }
+    })();
+
+    /* ===== Trạng thái giao bài + cấu hình Academic (lấy trực tiếp từ server) ===== */
+    var examStatusById = {};
+    var academicCfgByCategory = {};
+    var ctxClassId = /*[[${activeClassId}]]*/ null;
+    var ctxSubjectId = /*[[${activeSubjectId}]]*/ null;
+
+    function addMinutesToLocal(localVal, minutes) {
+        if (!localVal || localVal.length < 16) return "";
+        const d = new Date(localVal.slice(0, 16));
+        if (isNaN(d.getTime())) return "";
+        d.setMinutes(d.getMinutes() + Number(minutes || 0));
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function formatLocalDisplay(localVal) {
+        if (!localVal || localVal.length < 16) return "";
+        const s = localVal.slice(0, 16);
+        return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`;
+    }
+
+    function updateExamEndTimeHint(cat) {
+        const hint = document.getElementById("examEndTimeHint");
+        if (!hint) return;
+        const currentCat = cat || (document.getElementById("examCategoryInput")?.value || "QUIZ_15M");
+        const dueVal = document.getElementById("examDueDateInput")?.value || "";
+        const durVal = document.getElementById("examDurationInput")?.value || 0;
+        const cfg = academicCfgByCategory[currentCat];
+        if (currentCat !== "QUIZ_15M" && cfg && cfg.configured === false && !dueVal) {
+            hint.textContent = "Academic chưa cấu hình lịch thi cho môn này.";
+            hint.style.color = "#b45309";
             return;
         }
-
-        if (studentsSection) studentsSection.style.display = "none";
-        if (createLessonSection) createLessonSection.style.display = "none";
-        if (lessonsSection) lessonsSection.style.display = "";
-
-        if (sectionName === "lessons") {
-            if (createExamSection) createExamSection.style.display = "none";
-            setActiveActionButton("btnActionLessons");
-            if (lessonsSection) lessonsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        let endVal = "";
+        if (currentCat !== "QUIZ_15M" && cfg && cfg.endTimeInput && dueVal && cfg.scheduleInput && dueVal.slice(0, 16) === cfg.scheduleInput.slice(0, 16)) {
+            endVal = cfg.endTimeInput;
+        } else {
+            endVal = addMinutesToLocal(dueVal, durVal);
         }
+        hint.style.color = "";
+        hint.textContent = endVal ? ("Thời gian kết thúc: " + formatLocalDisplay(endVal)) : "";
     }
 
-    function openExamCreator(categoryValue, buttonId) {
-        switchTeachingSection("lessons");
-        const createExamSection = document.getElementById("createExamSection");
-        const titleInput = document.getElementById("examTitle");
-        if (createExamSection) createExamSection.style.display = "";
-        applyCategoryState(categoryValue, true);
-        setActiveActionButton(buttonId);
-        if (createExamSection) createExamSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        if (titleInput) setTimeout(() => titleInput.focus(), 120);
+    function isExamAssigned(examId, rowEl) {
+        const st = examStatusById[String(examId)];
+        if (st) return st.assigned === true;
+        // Chưa tải được trạng thái: cho đi tiếp, server sẽ tự chặn nếu chưa giao
+        return true;
     }
 
-    (function () {
-        syncEditKeepInputs();
+    (function tagExamRows() {
+        document.querySelectorAll(".exam-id-holder").forEach(h => {
+            const row = h.closest(".lesson-card-row");
+            const id = (h.textContent || "").trim();
+            if (row && id) row.dataset.examId = id;
+        });
+    })();
 
-        const initCat = /*[[${initialExamCategory != null ? initialExamCategory : 'QUIZ_15M'}]]*/ "QUIZ_15M";
-        applyCategoryState(initCat, true);
-        restorePickedQuestionsAndDraft();
+    function warnExamNotAssigned() {
+        alert("Bài kiểm tra chưa được giao cho học sinh nên chưa thể xem bảng điểm. Vui lòng nhấn Giao bài trước.");
+    }
 
-        const toggleBtn = document.getElementById("sidebarToggleBtn");
-        if (toggleBtn) toggleBtn.addEventListener("click", () => document.body.classList.toggle("sidebar-collapsed"));
-
-        const notifWrapper = document.getElementById("notifWrapper");
-        const notifBtn = document.getElementById("notifBtn");
-        const dropdownWrapper = document.getElementById("profileDropdownWrapper");
-        const profileTriggerBtn = document.getElementById("profileTriggerBtn");
-
-        if (notifBtn && notifWrapper) {
-            notifBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                if (dropdownWrapper) dropdownWrapper.classList.remove("open");
-                const isOpen = notifWrapper.classList.toggle("open");
-                notifBtn.setAttribute("aria-expanded", String(isOpen));
-            });
+    function handleCurriculumRowClick(rowEl, evt) {
+        if (!rowEl || !rowEl.dataset.href) return;
+        const examId = rowEl.dataset.examId;
+        if (examId && !isExamAssigned(examId, rowEl)) {
+            warnExamNotAssigned();
+            return;
         }
-        if (profileTriggerBtn && dropdownWrapper) {
-            profileTriggerBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                if (notifWrapper) notifWrapper.classList.remove("open");
-                const isOpen = dropdownWrapper.classList.toggle("open");
-                profileTriggerBtn.setAttribute("aria-expanded", String(isOpen));
-            });
+        window.location.href = rowEl.dataset.href;
+    }
+
+    function guardExamScoresLink(linkEl) {
+        const rowEl = linkEl.closest("[data-exam-id]");
+        const examId = rowEl ? rowEl.dataset.examId : null;
+        if (examId && !isExamAssigned(examId, rowEl)) {
+            warnExamNotAssigned();
+            return false;
         }
-        document.addEventListener("click", (e) => {
-            if (notifWrapper && !notifWrapper.contains(e.target)) {
-                notifWrapper.classList.remove("open");
-                if (notifBtn) notifBtn.setAttribute("aria-expanded", "false");
+        return true;
+    }
+
+    function markAssignButton(btn) {
+        if (!btn) return;
+        btn.textContent = "Đã giao bài";
+        btn.classList.add("assigned");
+        btn.disabled = true;
+    }
+
+    function applyExamStatusesToList() {
+        document.querySelectorAll("[data-exam-id]").forEach(rowEl => {
+            const examId = rowEl.dataset.examId;
+            if (!examId) return;
+            const st = examStatusById[String(examId)];
+            if (!st) return;
+            rowEl.dataset.examAssigned = st.assigned ? "true" : "false";
+
+            const meta = rowEl.querySelector(".exam-meta-line");
+            if (meta) {
+                let txt = "Thời lượng: " + st.durationMinutes + " phút";
+                txt += " · Bắt đầu: " + (st.startDisplay || "chưa đặt");
+                if (st.endDisplay) txt += " · Kết thúc: " + st.endDisplay;
+                txt += " · Trạng thái: " + (st.assigned ? "Đã giao" : (st.pending ? "Chờ Academic duyệt" : (st.approved ? "Sẵn sàng giao" : "Chưa giao")));
+                meta.textContent = txt;
             }
-            if (dropdownWrapper && !dropdownWrapper.contains(e.target)) {
-                dropdownWrapper.classList.remove("open");
-                if (profileTriggerBtn) profileTriggerBtn.setAttribute("aria-expanded", "false");
+
+            const link = rowEl.querySelector(".exam-scores-link");
+            if (link) {
+                link.title = st.assigned ? "Xem bảng điểm" : "Cần giao bài trước khi xem bảng điểm";
+                link.style.opacity = st.assigned ? "" : "0.75";
+            }
+
+            const assignForm = rowEl.querySelector(".exam-assign-form");
+            if (assignForm && st.assigned) {
+                markAssignButton(assignForm.querySelector("button"));
+            }
+
+            const approvalForm = rowEl.querySelector(".exam-approval-form");
+            if (approvalForm && (st.assigned || (st.approved && !st.pending))) {
+                // Đề giữa kỳ / cuối kỳ đã được Academic duyệt: đổi nút Yêu cầu duyệt thành Giao bài
+                const btn = document.createElement(st.assigned ? "button" : "a");
+                btn.className = "btn-assign-sm";
+                if (st.assigned) {
+                    btn.type = "button";
+                    markAssignButton(btn);
+                } else {
+                    btn.textContent = "Giao bài";
+                    let url = `/teacher/class-detail/exams/${examId}/assign?classId=${encodeURIComponent(ctxClassId ?? "")}`;
+                    if (ctxSubjectId != null) url += `&subjectId=${encodeURIComponent(ctxSubjectId)}`;
+                    btn.href = url;
+                    btn.style.textDecoration = "none";
+                    btn.style.display = "inline-flex";
+                    btn.style.alignItems = "center";
+                }
+                approvalForm.replaceWith(btn);
             }
         });
+    }
 
-        const usernameKey = /*[[${currentUser != null ? currentUser : 'teacher'}]]*/ "teacher";
-        const dbFullName = /*[[${currentUserFullName != null && !#strings.isEmpty(currentUserFullName) ? currentUserFullName : currentUser}]]*/ "Giáo viên";
-        const dbRoleLabel = /*[[${currentUserRoleLabel != null && !#strings.isEmpty(currentUserRoleLabel) ? currentUserRoleLabel : 'Giáo viên'}]]*/ "Giáo viên";
-        const dbAvatar = /*[[${currentUserAvatar != null ? currentUserAvatar : ''}]]*/ "";
-
-        let saved = {};
-        try { saved = JSON.parse(localStorage.getItem("smartedu_user_profile_" + String(usernameKey)) || "{}"); } catch (err) { saved = {}; }
-
-        const displayName = (saved.fullName && String(saved.fullName).trim() !== "") ? String(saved.fullName).trim() : dbFullName;
-        const avatarUrl = dbAvatar || (saved.avatarUrl || "");
-
-        const topbarUserName = document.getElementById("topbarUserName");
-        const topbarUserRole = document.getElementById("topbarUserRole");
-        const menuUserName = document.getElementById("menuUserName");
-        const menuUserRole = document.getElementById("menuUserRole");
-        const topbarAvatarImg = document.getElementById("topbarAvatarImg");
-        const topbarAvatarFallback = document.getElementById("topbarAvatarFallback");
-
-        if (topbarUserName) topbarUserName.textContent = displayName;
-        if (topbarUserRole) topbarUserRole.textContent = dbRoleLabel;
-        if (menuUserName) menuUserName.textContent = displayName;
-        if (menuUserRole) menuUserRole.textContent = dbRoleLabel;
-
-        const parts = String(displayName || "G").trim().split(/\s+/).filter(Boolean);
-        const initials = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : (parts[0] ? parts[0].slice(0, 2).toUpperCase() : "G");
-
-        if (topbarAvatarFallback) topbarAvatarFallback.textContent = initials;
-        if (topbarAvatarImg && avatarUrl && String(avatarUrl).trim() !== "") {
-            topbarAvatarImg.src = avatarUrl;
-            topbarAvatarImg.style.display = "inline-flex";
-            if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
+    function applyAcademicConfig() {
+        ["QUIZ_15M", "MIDTERM", "FINAL"].forEach(cat => {
+            const cfg = academicCfgByCategory[cat];
+            if (!cfg) return;
+            if (cfg.scheduleInput) scheduleByCategory[cat] = String(cfg.scheduleInput).slice(0, 16);
+            if (Number(cfg.durationMinutes) > 0) durByCategory[cat] = Number(cfg.durationMinutes);
+        });
+        const cat = document.getElementById("examCategoryInput")?.value || "QUIZ_15M";
+        if (cat !== "QUIZ_15M") {
+            const dueInput = document.getElementById("examDueDateInput");
+            const durInput = document.getElementById("examDurationInput");
+            if (dueInput && scheduleByCategory[cat]) dueInput.value = scheduleByCategory[cat];
+            if (durInput && durByCategory[cat]) durInput.value = durByCategory[cat];
         }
+        updateExamEndTimeHint(cat);
+    }
 
-        const searchInput = document.getElementById("detailSearchInput");
-        if (searchInput) {
-            searchInput.addEventListener("input", function () {
-                const kw = this.value.trim().toLowerCase();
-                document.querySelectorAll(".searchable-block").forEach(el => {
-                    el.style.display = (!kw || el.textContent.toLowerCase().includes(kw)) ? "" : "none";
-                });
-            });
-        }
+    (function loadExamStatusAndAcademicConfig() {
+        const dueInput = document.getElementById("examDueDateInput");
+        if (dueInput) dueInput.addEventListener("change", () => updateExamEndTimeHint());
+        if (ctxClassId == null) return;
+        let url = `/teacher/class-detail/exams/status-map?classId=${encodeURIComponent(ctxClassId)}`;
+        if (ctxSubjectId != null) url += `&subjectId=${encodeURIComponent(ctxSubjectId)}`;
+        fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+            .then(res => res.ok ? res.json() : null)
+            .then(data => {
+                if (!data) return;
+                Object.assign(examStatusById, data.exams || {});
+                Object.assign(academicCfgByCategory, data.academic || {});
+                applyExamStatusesToList();
+                applyAcademicConfig();
+            })
+            .catch(() => {});
     })();
 </script>
 </body>
