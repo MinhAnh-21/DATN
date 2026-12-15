@@ -498,12 +498,15 @@ public class TeacherQuestionController {
         if (!chosenIds.isEmpty()) {
             try {
                 List<?> rows = entityManager.createNativeQuery(
-                                "SELECT id_question, question_type FROM questions WHERE id_question IN (:ids) ORDER BY id_question ASC"
+                                "SELECT id_question, question_type, content FROM questions WHERE id_question IN (:ids) ORDER BY id_question ASC"
                         )
                         .setParameter("ids", chosenIds)
                         .getResultList();
+                Set<String> seenContent = new HashSet<>();
                 for (Object raw : rows) {
                     Object[] r = (Object[]) raw;
+                    String contentKey = normalizeQuestionKey(r[2] != null ? String.valueOf(r[2]) : "", r[1] != null ? String.valueOf(r[1]) : "");
+                    if (!contentKey.isEmpty() && !seenContent.add(contentKey)) continue; // bỏ câu trùng nội dung
                     String idStr = String.valueOf(((Number) r[0]).intValue());
                     String qType = r[1] != null ? String.valueOf(r[1]).trim().toUpperCase(Locale.ROOT) : "MULTIPLE_CHOICE";
                     if ("FILL_BLANK".equals(qType)) {
@@ -1033,8 +1036,18 @@ public class TeacherQuestionController {
 
     private String normalizeQuestionKey(String content, String questionType) {
         if (content == null) return "";
-        return (questionType != null ? questionType.trim().toUpperCase(Locale.ROOT) : "")
-                + "::" + content.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        String c = java.text.Normalizer.normalize(content, java.text.Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT)
+                .replace('\u00a0', ' ')
+                .trim();
+        // Bỏ số thứ tự đầu câu như "Câu 1:", "1.", "(2)"
+        c = c.replaceAll("^(câu|cau|question)\\s*\\d+\\s*[:.)\\-]?\\s*", "");
+        c = c.replaceAll("^\\(?\\d+[.):\\-]\\s*", "");
+        // Bỏ dấu câu thông thường (giữ lại các ký hiệu toán như + - * / = < >)
+        c = c.replaceAll("[.,;:!?\"'“”‘’…\\[\\]{}]", " ").replaceAll("\\s+", " ").trim();
+        String type = questionType != null ? questionType.trim().toUpperCase(Locale.ROOT) : "";
+        if (!"FILL_BLANK".equals(type)) type = "MULTIPLE_CHOICE";
+        return type + "::" + c;
     }
 
     private String normalizeDifficulty(String raw, String fallback) {

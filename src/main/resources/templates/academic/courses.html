@@ -549,7 +549,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
                     </svg>
-                    <span class="notif-badge" th:if="${unreadNotificationsCount == null or unreadNotificationsCount > 0}"></span>
+                    <span class="notif-badge" th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}" th:text="${unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}" style="width:auto;height:16px;min-width:16px;padding:0 4px;top:-5px;right:-6px;border-radius:999px;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;">1</span>
                 </button>
                 <div id="notifDropdown" class="notif-panel">
                     <div class="notif-panel-header">
@@ -557,7 +557,7 @@
                         <span th:text="${(unreadNotificationsCount != null ? unreadNotificationsCount : 0) + ' chưa đọc'}">0 chưa đọc</span>
                     </div>
                     <div class="notif-list">
-                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''">
+                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''" th:attr="data-href=${n.id != null and n.id > 0} ? @{/academic/notifications/{id}/open(id=${n.id})} : ''" th:style="${n.id != null and n.id > 0} ? 'cursor:pointer;' : ''" onclick="if (this.dataset.href) window.location.href = this.dataset.href;">
                             <div th:text="${n.title}">Thông báo</div>
                             <div class="notif-time" th:text="${n.time}">Hôm nay</div>
                         </div>

@@ -48,6 +48,35 @@ public class TeacherExamController {
     @PersistenceContext
     private EntityManager entityManager;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.notification.service.AppNotificationService notificationService;
+
+    /** Báo cho Academic (chuông thông báo) khi giáo viên gửi yêu cầu xét duyệt đề giữa kỳ / cuối kỳ. */
+    private void notifyAcademicApprovalRequest(Integer classId, Integer subjectId, String cat) {
+        if (classId == null || subjectId == null) return;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT e.title, c.class_name, s.subject_name, u.full_name, e.id_exam FROM teacher_class_exams e "
+                                    + "LEFT JOIN classes c ON c.id_class = e.class_id "
+                                    + "LEFT JOIN subjects s ON s.id_subject = e.subject_id "
+                                    + "LEFT JOIN users u ON u.id_user = e.teacher_id "
+                                    + "WHERE e.class_id = :cId AND e.subject_id = :sId AND UPPER(e.exam_category) = :cat "
+                                    + "ORDER BY e.id_exam DESC LIMIT 1")
+                    .setParameter("cId", classId)
+                    .setParameter("sId", subjectId)
+                    .setParameter("cat", cat)
+                    .getResultList();
+            if (rows.isEmpty()) return;
+            Object[] r = (Object[]) rows.get(0);
+            String title = r[0] != null ? String.valueOf(r[0]) : categoryLabel(cat);
+            notificationService.notifyAcademicStaff(
+                    "Yêu cầu xét duyệt: " + title,
+                    "Giáo viên " + (r[3] != null ? r[3] : "") + " gửi yêu cầu duyệt " + categoryLabel(cat).toLowerCase(Locale.ROOT)
+                            + " lớp " + (r[1] != null ? r[1] : "-") + " môn " + (r[2] != null ? r[2] : "-") + ". [Mã đề #" + r[4] + "]");
+        } catch (Exception ignored) {
+        }
+    }
+
     public TeacherExamController(AssignmentRepository assignmentRepository,
                                  PlatformTransactionManager transactionManager) {
         this.assignmentRepository = assignmentRepository;
@@ -66,7 +95,7 @@ public class TeacherExamController {
                              @RequestParam(value = "displayOrder", required = false) Integer displayOrder,
                              @RequestParam(value = "mcqQuestionIds", required = false) String mcqQuestionIds,
                              @RequestParam(value = "fillQuestionIds", required = false) String fillQuestionIds,
-                             @RequestParam(value = "submitForApproval", required = false, defaultValue = "true") boolean submitForApproval,
+                             @RequestParam(value = "submitForApproval", required = false, defaultValue = "false") boolean submitForApproval,
                              HttpSession session,
                              Principal principal,
                              RedirectAttributes ra) {
@@ -83,10 +112,9 @@ public class TeacherExamController {
             return redirectDetail(classId, subjectId, "lessons", cat);
         }
 
-        String orderErr = validateExamOrder(classId, subjectId, cat, displayOrder);
-        if (orderErr != null) {
-            ra.addFlashAttribute("flashError", orderErr);
-            return redirectDetail(classId, subjectId, targetView, cat);
+        if ("QUIZ_15M".equals(cat) && countLessons(classId, subjectId) == 0) {
+            ra.addFlashAttribute("flashError", "Cần có ít nhất 1 bài học trước khi tạo bài kiểm tra 15 phút.");
+            return redirectDetail(classId, subjectId, "lessons", cat);
         }
 
         List<String> mcqList = parseCsvIds(mcqQuestionIds);
@@ -123,14 +151,13 @@ public class TeacherExamController {
             resolvedDueDate = cfgSchedule;
         }
 
-        int resolvedOrder = (displayOrder != null && displayOrder > 0)
-                ? displayOrder
-                : nextSequenceOrder(classId, subjectId);
+        // Số thứ tự hiển thị được tính tự động theo ngày (xem TeacherLessonController)
+        int resolvedOrder = nextSequenceOrder(classId, subjectId);
         boolean needsApproval = "MIDTERM".equals(cat) || "FINAL".equals(cat);
         String initialStatus = needsApproval
                 ? (submitForApproval ? "PENDING_ACADEMIC" : "DRAFT")
                 : "ACTIVE";
-        String finalTitle = (title != null && !title.isBlank()) ? title.trim() : categoryLabel(cat);
+        String finalTitle = (title != null && !title.isBlank()) ? title.trim() : defaultExamTitle(cat, subjectId);
 
         try {
             entityManager.createNativeQuery(
@@ -158,6 +185,7 @@ public class TeacherExamController {
             }
 
             if (needsApproval && "PENDING_ACADEMIC".equals(initialStatus)) {
+                notifyAcademicApprovalRequest(classId, subjectId, cat);
                 ra.addFlashAttribute(
                         "flashSuccess",
                         "Đã lưu và gửi yêu cầu duyệt đề " + categoryLabel(cat).toLowerCase(Locale.ROOT)
@@ -166,11 +194,11 @@ public class TeacherExamController {
             } else if (needsApproval) {
                 ra.addFlashAttribute(
                         "flashSuccess",
-                        "Đã lưu nháp đề " + categoryLabel(cat).toLowerCase(Locale.ROOT)
-                                + ". Hãy nhấn Yêu cầu duyệt để gửi cho Academic duyệt."
+                        "Đã lưu đề " + categoryLabel(cat).toLowerCase(Locale.ROOT)
+                                + ". Hãy nhấn Gửi yêu cầu để gửi cho Academic duyệt."
                 );
             } else {
-                ra.addFlashAttribute("flashSuccess", "Đã lưu bài kiểm tra 15 phút và sẵn sàng giao cho học sinh.");
+                ra.addFlashAttribute("flashSuccess", "Đã lưu bài kiểm tra 15 phút. Bạn có thể sửa lại trước khi nhấn Giao bài.");
             }
         } catch (Exception ex) {
             ra.addFlashAttribute("flashError", "Không thể lưu bài kiểm tra: " + ex.getMessage());
@@ -283,6 +311,16 @@ public class TeacherExamController {
             String existingDue = r.length > 4 && r[4] != null ? String.valueOf(r[4]).trim() : "";
 
             boolean isApprovalExam = "MIDTERM".equals(cat) || "FINAL".equals(cat);
+            if ("ASSIGNED".equals(currentStatus)) {
+                ra.addFlashAttribute("flashSuccess", "Bài kiểm tra này đã được giao cho học sinh.");
+                return redirectDetail(resolvedClassId, resolvedSubjectId, "lessons", cat);
+            }
+            if (isApprovalExam) {
+                ra.addFlashAttribute("flashError",
+                        "Đề " + categoryLabel(cat).toLowerCase(Locale.ROOT)
+                                + " được giao tự động cho học sinh khi Academic duyệt. Hãy nhấn Gửi yêu cầu.");
+                return redirectDetail(resolvedClassId, resolvedSubjectId, "lessons", cat);
+            }
             if (isApprovalExam && !isExamApprovedForAssign(currentStatus)) {
                 ra.addFlashAttribute(
                         "flashError",
@@ -447,6 +485,15 @@ public class TeacherExamController {
             if (resolvedClassId == null && r[0] != null) resolvedClassId = ((Number) r[0]).intValue();
             if (resolvedSubjectId == null && r[1] != null) resolvedSubjectId = ((Number) r[1]).intValue();
             String cat = r[2] != null ? normalizeExamCategory(String.valueOf(r[2])) : "QUIZ_15M";
+            String curStatus = r[3] != null ? String.valueOf(r[3]).trim().toUpperCase(Locale.ROOT) : "";
+            if ("ASSIGNED".equals(curStatus)) {
+                ra.addFlashAttribute("flashError", "Đề này đã được duyệt và giao cho học sinh.");
+                return redirectDetail(resolvedClassId, resolvedSubjectId, "lessons", cat);
+            }
+            if (curStatus.startsWith("PENDING")) {
+                ra.addFlashAttribute("flashSuccess", "Đề này đã được gửi cho Academic, đang chờ duyệt.");
+                return redirectDetail(resolvedClassId, resolvedSubjectId, "lessons", cat);
+            }
 
             if (!"MIDTERM".equals(cat) && !"FINAL".equals(cat)) {
                 entityManager.createNativeQuery(
@@ -463,6 +510,7 @@ public class TeacherExamController {
                     )
                     .setParameter("eId", examId)
                     .executeUpdate();
+            notifyAcademicApprovalRequest(resolvedClassId, resolvedSubjectId, cat);
             ra.addFlashAttribute(
                     "flashSuccess",
                     "Đã gửi yêu cầu duyệt " + categoryLabel(cat).toLowerCase(Locale.ROOT) + " cho Academic."
@@ -499,6 +547,10 @@ public class TeacherExamController {
             Integer resolvedClassId = classId != null ? classId : (r[1] != null ? ((Number) r[1]).intValue() : null);
             Integer resolvedSubjectId = subjectId != null ? subjectId : (r[2] != null ? ((Number) r[2]).intValue() : null);
             String cat = r[3] != null ? normalizeExamCategory(String.valueOf(r[3])) : "QUIZ_15M";
+            if ("ASSIGNED".equals(loadExamStatus(examId))) {
+                ra.addFlashAttribute("flashError", "Bài kiểm tra đã được giao cho học sinh nên không thể chỉnh sửa.");
+                return redirectDetail(resolvedClassId, resolvedSubjectId, "lessons", cat);
+            }
             String mcqCsv = r.length > 4 && r[4] != null ? String.valueOf(r[4]) : "";
             String fillCsv = r.length > 5 && r[5] != null ? String.valueOf(r[5]) : "";
 
@@ -547,7 +599,7 @@ public class TeacherExamController {
                              @RequestParam(value = "displayOrder", required = false) Integer displayOrder,
                              @RequestParam(value = "mcqQuestionIds", required = false) String mcqQuestionIds,
                              @RequestParam(value = "fillQuestionIds", required = false) String fillQuestionIds,
-                             @RequestParam(value = "submitForApproval", required = false, defaultValue = "true") boolean submitForApproval,
+                             @RequestParam(value = "submitForApproval", required = false, defaultValue = "false") boolean submitForApproval,
                              HttpSession session,
                              RedirectAttributes ra) {
         Long examId = parseNullableLong(examIdRaw);
@@ -556,6 +608,10 @@ public class TeacherExamController {
 
         if (examId == null) {
             ra.addFlashAttribute("flashError", "Thiếu mã bài kiểm tra cần cập nhật.");
+            return redirectDetail(classId, subjectId, "lessons", cat);
+        }
+        if ("ASSIGNED".equals(loadExamStatus(examId))) {
+            ra.addFlashAttribute("flashError", "Bài kiểm tra đã được giao cho học sinh nên không thể chỉnh sửa.");
             return redirectDetail(classId, subjectId, "lessons", cat);
         }
 
@@ -604,11 +660,8 @@ public class TeacherExamController {
 
         boolean needsApproval = "MIDTERM".equals(cat) || "FINAL".equals(cat);
         String nextStatus = needsApproval ? (submitForApproval ? "PENDING_ACADEMIC" : "DRAFT") : "ACTIVE";
-        if (!needsApproval && "ASSIGNED".equals(loadExamStatus(examId))) {
-            // Bài 15 phút đã giao thì sửa vẫn giữ trạng thái Đã giao
-            nextStatus = "ASSIGNED";
-        }
-        String finalTitle = (title != null && !title.isBlank()) ? title.trim() : categoryLabel(cat);
+        String previousStatusForNotify = loadExamStatus(examId);
+        String finalTitle = (title != null && !title.isBlank()) ? title.trim() : defaultExamTitle(cat, subjectId);
 
         try {
             int updated = entityManager.createNativeQuery(
@@ -625,7 +678,7 @@ public class TeacherExamController {
                     .setParameter("due", resolvedDue)
                     .setParameter("notes", notes != null ? notes.trim() : "")
                     .setParameter("status", nextStatus)
-                    .setParameter("ord", displayOrder != null && displayOrder > 0 ? displayOrder : 0)
+                    .setParameter("ord", 0)
                     .setParameter("mcqIds", String.join(",", mcqList))
                     .setParameter("fillIds", String.join(",", fillList))
                     .setParameter("eId", examId)
@@ -637,6 +690,9 @@ public class TeacherExamController {
 
             if (updated > 0) {
                 if (needsApproval && "PENDING_ACADEMIC".equals(nextStatus)) {
+                    if (!"PENDING_ACADEMIC".equalsIgnoreCase(previousStatusForNotify)) {
+                        notifyAcademicApprovalRequest(classId, subjectId, cat);
+                    }
                     ra.addFlashAttribute("flashSuccess", "Đã cập nhật và gửi yêu cầu duyệt đề " + categoryLabel(cat).toLowerCase(Locale.ROOT) + " cho Academic.");
                 } else {
                     ra.addFlashAttribute("flashSuccess", "Đã cập nhật " + categoryLabel(cat).toLowerCase(Locale.ROOT) + ".");
@@ -826,17 +882,17 @@ public class TeacherExamController {
             Double scoreVal = null;
             String submittedAt = "-";
             boolean submitted = false;
+            int violations = 0;
 
             if (sub != null) {
                 if (sub[1] != null) correctCount = ((Number) sub[1]).intValue();
                 if (sub[2] != null) scoreVal = ((Number) sub[2]).doubleValue();
+                if (sub.length > 5 && sub[5] != null) violations = ((Number) sub[5]).intValue();
                 if (sub[3] != null && !String.valueOf(sub[3]).isBlank()) submittedAt = String.valueOf(sub[3]);
                 String st = sub.length > 4 && sub[4] != null ? String.valueOf(sub[4]).trim().toUpperCase(Locale.ROOT) : "";
                 submitted = "SUBMITTED".equals(st)
                         || "COMPLETED".equals(st)
-                        || "GRADED".equals(st)
                         || correctCount != null
-                        || scoreVal != null
                         || !"-".equals(submittedAt.trim());
             }
 
@@ -844,7 +900,8 @@ public class TeacherExamController {
                 submittedCount++;
             }
 
-            if (submitted && correctCount != null && totalQuestions > 0) {
+            // Điểm do giáo viên đã lưu được ưu tiên; nếu chưa có thì tính theo số câu đúng (thang 10)
+            if (scoreVal == null && correctCount != null && totalQuestions > 0) {
                 scoreVal = (correctCount * 10.0) / totalQuestions;
             }
 
@@ -858,8 +915,10 @@ public class TeacherExamController {
             row.put("correctCount", correctCount);
             row.put("totalQuestions", totalQuestions);
             row.put("correctCountDisplay", submitted && correctCount != null ? (correctCount + "/" + totalQuestions) : "-");
-            row.put("submittedAt", submitted ? submittedAt : "-");
-            row.put("scoreDisplay", submitted && scoreVal != null ? formatScore(scoreVal) : "-");
+            row.put("submittedAt", submitted ? displayDateTime(submittedAt.trim().replace(' ', 'T')) : "-");
+            row.put("violationCount", violations);
+            row.put("scoreDisplay", scoreVal != null ? formatScore(scoreVal) : "-");
+            row.put("scoreInput", scoreVal != null ? formatScore(scoreVal) : "");
             scoreRows.add(row);
         }
 
@@ -874,6 +933,12 @@ public class TeacherExamController {
         model.addAttribute("selectedExam", examInfo);
         model.addAttribute("editingExam", editExamId != null ? loadEditingExamMap(editExamId) : null);
         model.addAttribute("examScoreRows", scoreRows);
+        // Trạng thái để khóa các nút tạo bài trên trang bảng điểm
+        Map<String, String> statusByCat = loadStatusByCategory(resolvedClassId, resolvedSubjectId);
+        model.addAttribute("quiz15Assigned", "ASSIGNED".equals(statusByCat.get("QUIZ_15M")));
+        model.addAttribute("midtermAssigned", "ASSIGNED".equals(statusByCat.get("MIDTERM")));
+        model.addAttribute("finalAssigned", "ASSIGNED".equals(statusByCat.get("FINAL")));
+        model.addAttribute("hasLessons", countLessons(resolvedClassId, resolvedSubjectId) > 0);
         model.addAttribute("examSubmittedCount", submittedCount);
         model.addAttribute("examTotalStudents", students.size());
 
@@ -894,6 +959,78 @@ public class TeacherExamController {
         model.addAttribute("cfgFinal", resolveAcademicExamConfig(resolvedClassId, resolvedSubjectId, "FINAL"));
 
         return "teacher/class-detail";
+    }
+
+    /**
+     * Lưu điểm giáo viên nhập/sửa trong bảng kết quả bài kiểm tra.
+     * Ô điểm có tên score_{studentId}; ô để trống thì giữ nguyên.
+     */
+    @PostMapping("/class-detail/exam/{examId}/scores")
+    @Transactional
+    public String saveExamScores(@PathVariable("examId") String examIdRaw,
+                                 @RequestParam(value = "classId", required = false) Integer classId,
+                                 @RequestParam(value = "subjectId", required = false) Integer subjectId,
+                                 jakarta.servlet.http.HttpServletRequest request,
+                                 Principal principal,
+                                 RedirectAttributes ra) {
+        Long examId = parseNullableLong(examIdRaw);
+        String back = "redirect:/teacher/class-detail/exam/" + examIdRaw
+                + "?classId=" + (classId != null ? classId : "")
+                + (subjectId != null ? "&subjectId=" + subjectId : "");
+        if (examId == null) {
+            return "redirect:/teacher/assessments";
+        }
+        if (!"ASSIGNED".equals(loadExamStatus(examId))) {
+            ra.addFlashAttribute("flashError", "Bài kiểm tra chưa được giao nên chưa thể lưu điểm.");
+            return back;
+        }
+        Integer teacherId = resolveTeacherId(principal);
+
+        int saved = 0;
+        List<String> invalid = new ArrayList<>();
+        for (Map.Entry<String, String[]> e : request.getParameterMap().entrySet()) {
+            String key = e.getKey();
+            if (!key.startsWith("score_")) continue;
+            Integer studentId;
+            try {
+                studentId = Integer.valueOf(key.substring(6));
+            } catch (NumberFormatException ex) {
+                continue;
+            }
+            String raw = e.getValue() != null && e.getValue().length > 0 ? e.getValue()[0] : "";
+            if (raw == null || raw.isBlank()) continue;
+            double val;
+            try {
+                val = Double.parseDouble(raw.trim().replace(',', '.'));
+            } catch (NumberFormatException ex) {
+                invalid.add(raw);
+                continue;
+            }
+            if (val < 0 || val > 10) {
+                invalid.add(raw);
+                continue;
+            }
+            val = Math.round(val * 100.0) / 100.0;
+            entityManager.createNativeQuery(
+                            "INSERT INTO teacher_exam_submissions (exam_id, student_id, score, status, graded_by, updated_at) "
+                                    + "VALUES (:eId, :sId, :score, 'GRADED', :tId, NOW()) "
+                                    + "ON DUPLICATE KEY UPDATE score = VALUES(score), graded_by = VALUES(graded_by), updated_at = NOW()"
+                    )
+                    .setParameter("eId", examId)
+                    .setParameter("sId", studentId)
+                    .setParameter("score", val)
+                    .setParameter("tId", teacherId)
+                    .executeUpdate();
+            saved++;
+        }
+
+        if (!invalid.isEmpty()) {
+            ra.addFlashAttribute("flashError", "Điểm phải là số từ 0 đến 10. Giá trị không hợp lệ: " + String.join(", ", invalid));
+        }
+        if (saved > 0) {
+            ra.addFlashAttribute("flashSuccess", "Đã lưu điểm cho " + saved + " học sinh. Bảng điểm ở Danh sách học sinh đã được cập nhật.");
+        }
+        return back;
     }
 
     /**
@@ -951,6 +1088,11 @@ public class TeacherExamController {
     }
 
     // ==================== HELPERS ====================
+
+    private String defaultExamTitle(String cat, Integer subjectId) {
+        String subj = findSubjectNameById(subjectId);
+        return categoryLabel(cat) + ("-".equals(subj) ? "" : " - " + subj);
+    }
 
     private String loadExamStatus(Long examId) {
         if (examId == null) return "";
@@ -1028,6 +1170,7 @@ public class TeacherExamController {
         if (examId == null) return map;
 
         String[] candidateQueries = new String[]{
+                "SELECT student_id, correct_count, score, submitted_at, status, violation_count FROM teacher_exam_submissions WHERE exam_id = :eId",
                 "SELECT student_id, correct_count, score, submitted_at, status FROM teacher_exam_submissions WHERE exam_id = :eId",
                 "SELECT student_id, correct_count, score, submitted_at, status FROM student_exam_submissions WHERE exam_id = :eId",
                 "SELECT student_id, correct_answers, score, submitted_at, status FROM teacher_exam_submissions WHERE exam_id = :eId"
@@ -1316,6 +1459,40 @@ public class TeacherExamController {
         }
     }
 
+    private Map<String, String> loadStatusByCategory(Integer classId, Integer subjectId) {
+        Map<String, String> out = new HashMap<>();
+        if (classId == null) return out;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT exam_category, approval_status FROM teacher_class_exams "
+                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)")
+                    .setParameter("cId", classId)
+                    .setParameter("sId", subjectId != null ? subjectId : 0)
+                    .getResultList();
+            for (Object raw : rows) {
+                Object[] r = (Object[]) raw;
+                String cat = r[0] != null ? normalizeExamCategory(String.valueOf(r[0])) : "QUIZ_15M";
+                String st = r[1] != null ? String.valueOf(r[1]).trim().toUpperCase(Locale.ROOT) : "";
+                if (!"ASSIGNED".equals(out.get(cat))) out.put(cat, st);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private int countLessons(Integer classId, Integer subjectId) {
+        try {
+            Object v = entityManager.createNativeQuery(
+                            "SELECT COUNT(*) FROM teacher_lessons WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)")
+                    .setParameter("cId", classId)
+                    .setParameter("sId", subjectId != null ? subjectId : 0)
+                    .getSingleResult();
+            return v != null ? ((Number) v).intValue() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     private int nextSequenceOrder(Integer classId, Integer subjectId) {
         int effSubj = subjectId != null ? subjectId : 0;
         int maxLesson = 0;
@@ -1461,10 +1638,13 @@ public class TeacherExamController {
         try {
             List<?> stuList = assignmentRepository.findStudentsByClassId(classId);
             if (stuList != null) {
+                java.util.Set<Integer> seenIds = new java.util.HashSet<>();
                 for (Object raw : stuList) {
                     Object[] r = (Object[]) raw;
+                    Integer sid = r[0] != null ? ((Number) r[0]).intValue() : null;
+                    if (sid != null && !seenIds.add(sid)) continue;
                     RowMap stu = new RowMap();
-                    stu.put("studentId", r[0] != null ? ((Number) r[0]).intValue() : null);
+                    stu.put("studentId", sid);
                     stu.put("username", r[1] != null ? String.valueOf(r[1]) : "-");
                     stu.put("fullName", r[2] != null ? String.valueOf(r[2]) : "-");
                     stu.put("email", r[3] != null ? String.valueOf(r[3]) : "-");

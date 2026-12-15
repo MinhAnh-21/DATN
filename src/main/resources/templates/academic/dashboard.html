@@ -365,6 +365,11 @@
         .kpi-badge.amber { background: #fffbeb; color: #b45309; }
         .academic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
         .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; min-width: 0; }
+        .academic-stack { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+        .btn-export { padding: 6px 12px; border: 1px solid #16a34a; background: #f0fdf4; color: #166534; border-radius: 6px; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .btn-export:hover { background: #dcfce7; }
+        .btn-export-all { background: #16a34a; color: #fff; padding: 8px 14px; font-size: 13px; }
+        .btn-export-all:hover { background: #15803d; }
         .card-header-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
         .card-title { font-size: 14px; font-weight: 600; color: #0f172a; }
 
@@ -444,6 +449,24 @@
             font-size: 12px;
             color: #64748b;
         }
+        /* Thanh trên và menu đứng yên, chỉ phần nội dung cuộn */
+        @media (min-width: 769px) {
+            body { height: 100vh; overflow: hidden; }
+            .sidebar { height: 100vh; overflow-y: auto; }
+            .main-wrapper { height: 100vh; overflow: hidden; }
+            .topbar, .sub-toolbar { flex-shrink: 0; }
+            .content { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+        }
+        .btn-back-top {
+            position: fixed; right: 26px; bottom: 26px; z-index: 60;
+            width: 46px; height: 46px; border-radius: 50%; border: none;
+            background: #1976d2; color: #fff; font-size: 22px; line-height: 1; cursor: pointer;
+            box-shadow: 0 6px 16px rgba(25, 118, 210, 0.35);
+            opacity: 0; visibility: hidden; transform: translateY(10px);
+            transition: opacity .2s ease, transform .2s ease, visibility .2s;
+        }
+        .btn-back-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
+        .btn-back-top:hover { background: #1565c0; }
         @media (max-width: 1100px) {
             .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .academic-grid { grid-template-columns: 1fr; }
@@ -481,7 +504,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
                     </svg>
-                    <span class="notif-badge" th:if="${unreadNotificationsCount == null or unreadNotificationsCount > 0}"></span>
+                    <span class="notif-badge" th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}" th:text="${unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}" style="width:auto;height:16px;min-width:16px;padding:0 4px;top:-5px;right:-6px;border-radius:999px;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;">1</span>
                 </button>
                 <div id="notifDropdown" class="notif-panel">
                     <div class="notif-panel-header">
@@ -489,7 +512,7 @@
                         <span th:text="${(unreadNotificationsCount != null ? unreadNotificationsCount : 0) + ' chưa đọc'}">0 chưa đọc</span>
                     </div>
                     <div class="notif-list">
-                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''">
+                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''" th:attr="data-href=${n.id != null and n.id > 0} ? @{/academic/notifications/{id}/open(id=${n.id})} : ''" th:style="${n.id != null and n.id > 0} ? 'cursor:pointer;' : ''" onclick="if (this.dataset.href) window.location.href = this.dataset.href;">
                             <div th:text="${n.title}">Thông báo</div>
                             <div class="notif-time" th:text="${n.time}">Hôm nay</div>
                         </div>
@@ -556,6 +579,7 @@
     <main class="content">
         <div class="content-header">
             <h1 class="page-title">Tổng quan Đào tạo</h1>
+            <button type="button" class="btn-export btn-export-all" onclick="exportAllTables()">Xuất Excel toàn bộ</button>
         </div>
 
         <div th:if="${successMessage}" class="flash-msg flash-success server-flash-msg" th:text="${successMessage}"></div>
@@ -565,159 +589,149 @@
             <div class="kpi-card"><div><div class="kpi-label">Cán bộ đào tạo</div><div class="kpi-val" th:text="${staffCount}">0</div></div><span class="kpi-badge">Điều phối</span></div>
             <div class="kpi-card"><div><div class="kpi-label">Giáo viên</div><div class="kpi-val" th:text="${teacherCount}">0</div></div><span class="kpi-badge purple">Giảng dạy</span></div>
             <div class="kpi-card"><div><div class="kpi-label">Học viên</div><div class="kpi-val" th:text="${studentCount}">0</div></div><span class="kpi-badge green">Người học</span></div>
-            <div class="kpi-card"><div><div class="kpi-label">Kỳ thi đang hoạt động</div><div class="kpi-val" th:text="${activeExams}">0</div></div><span class="kpi-badge amber">Đánh giá</span></div>
+            <div class="kpi-card"><div><div class="kpi-label">Kỳ thi đang hoạt động</div><div class="kpi-val" th:text="${approvedExamCount != null ? approvedExamCount : 0}">0</div></div><span class="kpi-badge amber">Đánh giá</span></div>
         </section>
 
-        <section class="academic-grid">
-            <!-- 1. DANH SÁCH KHÓA HỌC: ID, Mã, Tên khóa -->
+        <section class="academic-stack">
+            <!-- 1. KHOA / BỘ MÔN -->
             <div class="card">
-                <div class="card-header-flex"><div class="card-title">Danh sách khóa học</div></div>
+                <div class="card-header-flex">
+                    <div class="card-title">Danh sách Khoa / Bộ môn</div>
+                    <button type="button" class="btn-export" onclick="exportOneTable('tblDepartments')">Xuất Excel</button>
+                </div>
                 <div class="table-wrap">
-                    <table class="data-table">
+                    <table class="data-table" id="tblDepartments" data-sheet="Khoa - Bộ môn">
                         <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>ID</th>
-                            <th>Mã</th>
-                            <th>Tên khóa</th>
+                        <tr><th>#</th><th>ID</th><th>Thông tin Khoa / Bộ môn</th><th>Số môn học</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr class="academic-filter-row" th:each="row, iter : ${departmentRows}" th:if="${departmentRows != null and !departmentRows.isEmpty()}">
+                            <td th:text="${iter.index + 1}">1</td>
+                            <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
+                            <td>
+                                <strong th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : 'Khoa / Bộ môn'}">Khoa / Bộ môn</strong><span
+                                    th:if="${row != null && row.length > 2 && row[2] != null && !#strings.isEmpty(row[2].toString())}"
+                                    th:text="${' — ' + row[2]}"></span>
+                            </td>
+                            <td th:text="${(deptSubjectCounts != null && row != null && row.length > 0 && row[0] != null && deptSubjectCounts.get(row[0].toString()) != null ? deptSubjectCounts.get(row[0].toString()) : 0) + ' môn'}">0 môn</td>
                         </tr>
+                        <tr th:if="${departmentRows == null or departmentRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu Khoa / Bộ môn.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer-note"><span>Khoa / Bộ môn</span><span th:text="${'Tổng: ' + (departmentRows != null ? departmentRows.size() : 0)}">Tổng: 0</span></div>
+            </div>
+
+            <!-- 2. KHÓA HỌC -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div class="card-title">Danh sách khóa học</div>
+                    <button type="button" class="btn-export" onclick="exportOneTable('tblCourses')">Xuất Excel</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table" id="tblCourses" data-sheet="Khóa học">
+                        <thead>
+                        <tr><th>#</th><th>ID</th><th>Mã khóa học</th><th>Tên khóa học</th><th>Khoa / Bộ môn</th><th>Môn học trong khóa</th><th>Mô tả</th></tr>
                         </thead>
                         <tbody>
                         <tr class="academic-filter-row" th:each="row, iter : ${courseRows}" th:if="${courseRows != null and !courseRows.isEmpty()}">
                             <td th:text="${iter.index + 1}">1</td>
-                            <td>
-                                <span class="pill-code"
-                                      th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span>
-                            </td>
-                            <td>
-                                <span class="pill-code"
-                                      th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</span>
-                            </td>
-                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : (row != null && row.length > 1 && row[1] != null ? row[1] : '-')}">-</td>
+                            <td th:text="${row != null and row.length > 0 and row[0] != null ? row[0] : '-'}">-</td>
+                            <td><span class="pill-code" th:text="${row != null and row.length > 1 and row[1] != null and !#strings.isEmpty(#strings.trim(row[1].toString())) ? #strings.trim(row[1].toString()) : '-'}">-</span></td>
+                            <td th:text="${row != null and row.length > 2 and row[2] != null and !#strings.isEmpty(#strings.trim(row[2].toString())) ? #strings.trim(row[2].toString()) : 'Khóa học'}">Khóa học</td>
+                            <td th:text="${row != null and row.length > 7 and row[7] != null and !#strings.isEmpty(#strings.trim(row[7].toString())) ? #strings.trim(row[7].toString()) : 'Chưa chọn khoa'}">-</td>
+                            <td th:text="${(row != null and row.length > 5 and row[5] != null ? row[5].toString() : '0') + ' môn'}">0 môn</td>
+                            <td th:text="${row != null and row.length > 3 and row[3] != null and !#strings.isEmpty(#strings.trim(row[3].toString())) ? #strings.trim(row[3].toString()) : '-'}">-</td>
                         </tr>
-                        <tr th:if="${courseRows == null or courseRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu khóa học.</td></tr>
+                        <tr th:if="${courseRows == null or courseRows.isEmpty()}"><td colspan="7" class="empty-row">Chưa có dữ liệu khóa học.</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer-note"><span>Bảng: <code>courses</code></span><span th:text="${'Tổng: ' + courseCount}">Tổng: 0</span></div>
+                <div class="card-footer-note"><span>Khóa học</span><span th:text="${'Tổng: ' + (courseRows != null ? courseRows.size() : 0)}">Tổng: 0</span></div>
             </div>
 
-            <!-- 2. DANH SÁCH LỚP HỌC: Tên lớp, Thời gian bắt đầu, Thời gian kết thúc -->
-            <div class="card">
-                <div class="card-header-flex"><div class="card-title">Danh sách lớp học</div></div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Mã / ID</th>
-                            <th>Tên lớp</th>
-                            <th>Thời gian bắt đầu</th>
-                            <th>Thời gian kết thúc</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr class="academic-filter-row" th:each="row, iter : ${classRows}" th:if="${classRows != null and !classRows.isEmpty()}">
-                            <td th:text="${iter.index + 1}">1</td>
-                            <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
-                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
-                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : '-'}">-</td>
-                            <td th:text="${row != null && row.length > 3 && row[3] != null ? row[3] : '-'}">-</td>
-                        </tr>
-                        <tr th:if="${classRows == null or classRows.isEmpty()}"><td colspan="5" class="empty-row">Chưa có dữ liệu lớp học.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card-footer-note"><span>Bảng: <code>classes</code></span><span th:text="${'Tổng: ' + classCount}">Tổng: 0</span></div>
-            </div>
-
-            <!-- 3. DANH SÁCH PHÂN CÔNG GIẢNG DẠY: Tên lớp chuẩn theo CSDL -->
-            <div class="card">
-                <div class="card-header-flex"><div class="card-title">Danh sách phân công giảng dạy</div></div>
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Giáo viên</th>
-                            <th>Đối tượng</th>
-                            <th>Tên lớp</th>
-                        </tr>
-                        </thead>
-                        <tbody id="dashboardAssignmentBody">
-                        <tr class="academic-filter-row assignment-row"
-                            th:each="row, iter : ${assignmentRows}"
-                            th:if="${assignmentRows != null and !assignmentRows.isEmpty()}"
-                            th:attr="data-class-id=${row != null && row.length > 3 && row[3] != null ? row[3].toString() : ''}">
-                            <td th:text="${iter.index + 1}">1</td>
-                            <td th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</td>
-                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
-                            <td>
-                                <span class="pill-code assignment-class-badge"
-                                      th:text="${row != null && row.length > 2 && row[2] != null && !#strings.isEmpty(#strings.trim(row[2].toString())) ? row[2].toString() : '-'}">-</span>
-                            </td>
-                        </tr>
-                        <tr th:if="${assignmentRows == null or assignmentRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu phân công giảng dạy.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card-footer-note"><span>Phân công giáo viên</span><span th:text="${'Tổng: ' + (assignmentRows != null ? assignmentRows.size() : 0)}">Tổng: 0</span></div>
-            </div>
-
-            <!-- 4. DANH SÁCH KỲ THI CHỜ DUYỆT -->
+            <!-- 3. MÔN HỌC -->
             <div class="card">
                 <div class="card-header-flex">
-                    <div class="card-title">Danh sách kỳ thi chờ duyệt</div>
+                    <div class="card-title">Danh sách môn học</div>
+                    <button type="button" class="btn-export" onclick="exportOneTable('tblSubjects')">Xuất Excel</button>
                 </div>
                 <div class="table-wrap">
-                    <table class="data-table">
+                    <table class="data-table" id="tblSubjects" data-sheet="Môn học">
                         <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Mã / ID</th>
-                            <th>Tên kỳ thi</th>
-                            <th>Lớp</th>
-                            <th>Bài thi</th>
-                            <th>Thao tác</th>
-                        </tr>
+                        <tr><th>#</th><th>ID</th><th>Tên môn học</th><th>Khoa / Bộ môn</th></tr>
                         </thead>
                         <tbody>
-                        <tr class="academic-filter-row"
-                            th:each="row, iter : ${pendingExamRows != null ? pendingExamRows : examRows}"
-                            th:if="${(pendingExamRows != null and !pendingExamRows.isEmpty()) or (examRows != null and !examRows.isEmpty())}">
+                        <tr class="academic-filter-row" th:each="row, iter : ${subjectRows}" th:if="${subjectRows != null and !subjectRows.isEmpty()}"
+                            th:with="subId=${row != null && row.length > 0 && row[0] != null ? row[0].toString() : ''},
+                                     subName=${row != null && row.length > 1 && row[1] != null ? row[1].toString() : 'Môn học'},
+                                     subDeptId=${row != null && row.length > 2 && row[2] != null ? row[2].toString() : ''}">
                             <td th:text="${iter.index + 1}">1</td>
-                            <td><span class="pill-code" th:text="${row != null && row.length > 0 && row[0] != null ? row[0] : '-'}">-</span></td>
-                            <td th:text="${row != null && row.length > 1 && row[1] != null ? row[1] : '-'}">-</td>
-                            <td th:text="${row != null && row.length > 2 && row[2] != null ? row[2] : '-'}">-</td>
+                            <td><span class="pill-code" th:text="${subId != '' ? subId : '-'}">-</span></td>
+                            <td><strong th:text="${subName}">Môn học</strong></td>
                             <td>
-                                <a th:if="${row != null && row.length > 3 && row[3] != null && !#strings.isEmpty(row[3])}"
-                                   th:href="${row[3]}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="exam-link">
-                                    Xem bài thi
-                                </a>
-                                <span th:unless="${row != null && row.length > 3 && row[3] != null && !#strings.isEmpty(row[3])}"
-                                      style="color:#94a3b8; font-size:12px;">Chưa có link</span>
-                            </td>
-                            <td>
-                                <form th:action="@{/academic/exams/approve}" method="post" style="margin:0;"
-                                      onsubmit="return confirm('Duyệt kỳ thi này để mở cho học sinh thi?');">
-                                    <input type="hidden" name="examId" th:value="${row != null && row.length > 0 ? row[0] : ''}">
-                                    <button type="submit" class="btn-approve">Duyệt</button>
-                                </form>
+                                <span th:if="${subDeptId != ''}"><th:block th:each="d : ${departmentOptions}" th:if="${d.id.toString() == subDeptId}" th:text="${d.label}"></th:block></span>
+                                <span th:if="${subDeptId == ''}">-</span>
                             </td>
                         </tr>
-                        <tr th:if="${(pendingExamRows == null or pendingExamRows.isEmpty()) and (examRows == null or examRows.isEmpty())}">
-                            <td colspan="6" class="empty-row">Không có kỳ thi nào giáo viên đăng tải đang chờ duyệt.</td>
-                        </tr>
+                        <tr th:if="${subjectRows == null or subjectRows.isEmpty()}"><td colspan="4" class="empty-row">Chưa có dữ liệu môn học.</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer-note">
-                    <span>Chờ duyệt mở thi</span>
-                    <span th:text="${'Chờ duyệt: ' + (pendingExamRows != null ? pendingExamRows.size() : (examRows != null ? examRows.size() : 0))}">Chờ duyệt: 0</span>
+                <div class="card-footer-note"><span>Môn học</span><span th:text="${'Tổng: ' + (subjectRows != null ? subjectRows.size() : 0)}">Tổng: 0</span></div>
+            </div>
+
+            <!-- 4. LỚP HỌC -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div class="card-title">Danh sách lớp học</div>
+                    <button type="button" class="btn-export" onclick="exportOneTable('tblClasses')">Xuất Excel</button>
                 </div>
+                <div class="table-wrap">
+                    <table class="data-table" id="tblClasses" data-sheet="Lớp học">
+                        <thead>
+                        <tr><th>#</th><th>ID</th><th>Tên lớp học</th><th>Khóa học</th><th>Giáo viên</th><th>Thời gian</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr class="academic-filter-row" th:each="row, iter : ${classDetailRows}" th:if="${classDetailRows != null and !classDetailRows.isEmpty()}">
+                            <td th:text="${iter.index + 1}">1</td>
+                            <td th:text="${row[0] != null ? row[0] : '-'}">-</td>
+                            <td style="font-weight:700; color:#0f172a;" th:text="${row[1] != null ? row[1].toString() : 'Lớp học'}">Lớp học</td>
+                            <td th:text="${row[3] != null and !#strings.isEmpty(#strings.trim(row[3].toString())) ? #strings.trim(row[3].toString()) : 'Chưa gắn khóa học'}">-</td>
+                            <td th:text="${row[5] != null and !#strings.isEmpty(#strings.trim(row[5].toString())) ? #strings.trim(row[5].toString()) : 'Chưa phân công'}">-</td>
+                            <td th:text="${row[8] != null and !#strings.isEmpty(#strings.trim(row[8].toString())) ? #strings.trim(row[8].toString()) : '-'}">-</td>
+                        </tr>
+                        <tr th:if="${classDetailRows == null or classDetailRows.isEmpty()}"><td colspan="6" class="empty-row">Chưa có dữ liệu lớp học.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer-note"><span>Lớp học</span><span th:text="${'Tổng: ' + (classDetailRows != null ? classDetailRows.size() : 0)}">Tổng: 0</span></div>
+            </div>
+
+            <!-- 5. PHÂN CÔNG GIẢNG DẠY -->
+            <div class="card">
+                <div class="card-header-flex">
+                    <div class="card-title">Danh sách phân công giảng dạy</div>
+                    <button type="button" class="btn-export" onclick="exportOneTable('tblAssignments')">Xuất Excel</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table" id="tblAssignments" data-sheet="Phân công giảng dạy">
+                        <thead>
+                        <tr><th>#</th><th>Giáo viên</th><th>Khóa / Lớp</th><th>Môn học</th><th>Số lượng lớp</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr class="academic-filter-row" th:each="item, iter : ${assignmentItems}" th:if="${assignmentItems != null and !assignmentItems.isEmpty()}">
+                            <td th:text="${iter.index + 1}">1</td>
+                            <td><strong th:text="${item.teacherName}">-</strong></td>
+                            <td th:text="${item.className != null and !#strings.isEmpty(item.className) ? item.className : (item.courseName != null and !#strings.isEmpty(item.courseName) ? item.courseName : 'Toàn bộ')}">-</td>
+                            <td th:text="${item.subjectName}">-</td>
+                            <td><span class="pill-code" th:text="${item.classCount + ' lớp'}">0 lớp</span></td>
+                        </tr>
+                        <tr th:if="${assignmentItems == null or assignmentItems.isEmpty()}"><td colspan="5" class="empty-row">Chưa có dữ liệu phân công giảng dạy.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer-note"><span>Phân công giảng dạy</span><span th:text="${'Tổng: ' + (assignmentItems != null ? assignmentItems.size() : 0)}">Tổng: 0</span></div>
             </div>
         </section>
     </main>
@@ -855,6 +869,99 @@
                 setTimeout(() => { msg.style.display = "none"; }, 350);
             }, 4000);
         });
+    })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+    /* ===== Xuất Excel (.xlsx) từ các bảng trên trang tổng quan ===== */
+    function tableToAoa(tbl) {
+        const head = Array.from(tbl.querySelectorAll("thead th")).map(th => th.textContent.replace(/\s+/g, " ").trim());
+        const rows = Array.from(tbl.querySelectorAll("tbody tr"))
+            .filter(tr => !tr.querySelector(".empty-row"))
+            .map(tr => Array.from(tr.children).map(td => {
+                const t = td.textContent.replace(/\s+/g, " ").trim();
+                return /^\d+$/.test(t) && t.length < 12 ? Number(t) : t;
+            }));
+        return [head].concat(rows);
+    }
+    function sheetName(tbl) { return (tbl.getAttribute("data-sheet") || "Sheet").slice(0, 31); }
+    function todayStamp() {
+        const d = new Date(), p = n => String(n).padStart(2, "0");
+        return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+    }
+    function autoWidth(aoa) {
+        const w = [];
+        aoa.forEach(r => r.forEach((v, i) => { w[i] = Math.max(w[i] || 6, Math.min(60, String(v).length + 2)); }));
+        return w.map(wch => ({ wch }));
+    }
+    function downloadWorkbook(tables, fileName) {
+        if (window.XLSX) {
+            const wb = XLSX.utils.book_new();
+            tables.forEach(tbl => {
+                const aoa = tableToAoa(tbl);
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws["!cols"] = autoWidth(aoa);
+                XLSX.utils.book_append_sheet(wb, ws, sheetName(tbl));
+            });
+            XLSX.writeFile(wb, fileName + ".xlsx");
+            return;
+        }
+        /* Dự phòng khi không tải được thư viện: Excel XML (mở được bằng Excel) */
+        const esc = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        let xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>'
+            + '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+            + '<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>';
+        tables.forEach(tbl => {
+            xml += '<Worksheet ss:Name="' + esc(sheetName(tbl)) + '"><Table>';
+            tableToAoa(tbl).forEach((r, ri) => {
+                xml += "<Row>" + r.map(v => '<Cell' + (ri === 0 ? ' ss:StyleID="h"' : '') + '><Data ss:Type="'
+                    + (typeof v === "number" ? "Number" : "String") + '">' + esc(v) + "</Data></Cell>").join("") + "</Row>";
+            });
+            xml += "</Table></Worksheet>";
+        });
+        xml += "</Workbook>";
+        const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName + ".xls";
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+    function exportOneTable(id) {
+        const tbl = document.getElementById(id);
+        if (!tbl) return;
+        downloadWorkbook([tbl], "BaoCao_" + sheetName(tbl).replace(/[^\p{L}\p{N}]+/gu, "_") + "_" + todayStamp());
+    }
+    function exportAllTables() {
+        const ids = ["tblDepartments", "tblCourses", "tblSubjects", "tblClasses", "tblAssignments"];
+        const tables = ids.map(id => document.getElementById(id)).filter(Boolean);
+        downloadWorkbook(tables, "BaoCao_TongQuanDaoTao_" + todayStamp());
+    }
+</script>
+<button type="button" class="btn-back-top" id="btnBackTop" title="Về đầu trang" aria-label="Về đầu trang">&#8593;</button>
+<script>
+    (function () {
+        const btn = document.getElementById("btnBackTop");
+        const content = document.querySelector(".content");
+        function scroller() {
+            return content && content.scrollHeight > content.clientHeight && getComputedStyle(content).overflowY === "auto" ? content : window;
+        }
+        function pos() {
+            const sc = scroller();
+            return sc === window ? { top: window.scrollY, max: document.documentElement.scrollHeight - window.innerHeight }
+                                 : { top: sc.scrollTop, max: sc.scrollHeight - sc.clientHeight };
+        }
+        function update() {
+            const p = pos();
+            btn.classList.toggle("show", p.top > 300 || (p.max > 0 && p.top >= p.max - 40));
+        }
+        if (content) content.addEventListener("scroll", update);
+        window.addEventListener("scroll", update);
+        btn.addEventListener("click", function () {
+            const sc = scroller();
+            if (sc === window) window.scrollTo({ top: 0, behavior: "smooth" });
+            else sc.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        update();
     })();
 </script>
 </body>

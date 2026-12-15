@@ -497,7 +497,7 @@
                         <span th:text="${(unreadNotificationsCount != null ? unreadNotificationsCount : 0) + ' chưa đọc'}">0 chưa đọc</span>
                     </div>
                     <div class="notif-list">
-                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''">
+                        <div class="notif-item" th:each="n : ${headerNotifications}" th:classappend="${n.unread} ? 'unread' : ''" th:attr="data-href=${n.id != null and n.id > 0} ? @{/academic/notifications/{id}/open(id=${n.id})} : ''" th:style="${n.id != null and n.id > 0} ? 'cursor:pointer;' : ''" onclick="if (this.dataset.href) window.location.href = this.dataset.href;">
                             <div th:text="${n.title}">Thông báo</div>
                             <div class="notif-time" th:text="${n.time}">Hôm nay</div>
                         </div>

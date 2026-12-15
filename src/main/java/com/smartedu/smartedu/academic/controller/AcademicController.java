@@ -623,7 +623,10 @@ public class AcademicController {
         List<NotificationItem> notifications = new ArrayList<>();
         long unreadCount = 0L;
 
+        Object currentUserIdObj = model.getAttribute("currentUserId");
+        Long currentUserId = currentUserIdObj instanceof Number nUid ? nUid.longValue() : null;
         String notifTable = firstExistingTable("notifications", "notification");
+        String userCol = notifTable != null ? firstExistingColumn(notifTable, "user_id", "users_id_user", "id_user") : null;
         if (notifTable != null) {
             String idCol = firstExistingColumn(notifTable, "id_notification", "notification_id", "id");
             String titleCol = firstExistingColumn(notifTable, "title", "message", "content", "description");
@@ -638,9 +641,13 @@ public class AcademicController {
                         titleCol + ", " +
                         (timeCol != null ? timeCol : "NULL") + ", " +
                         (readCol != null ? readCol : "0") +
-                        " FROM " + notifTable + orderBy + " LIMIT 8";
+                        " FROM " + notifTable +
+                        (userCol != null ? " WHERE " + userCol + " = :uId" : "") +
+                        orderBy + " LIMIT 10";
 
-                List<Object[]> rows = safeNativeQueryList(sql);
+                List<Object[]> rows = userCol != null
+                        ? (currentUserId != null ? safeNativeQueryList(sql, Map.of("uId", currentUserId)) : new ArrayList<>())
+                        : safeNativeQueryList(sql);
                 long idx = 1L;
                 for (Object[] r : rows) {
                     long idVal = r[0] instanceof Number num ? num.longValue() : idx++;
@@ -660,11 +667,12 @@ public class AcademicController {
         }
 
         if (notifications.isEmpty()) {
-            notifications.add(new NotificationItem(1L, "Chưa có thông báo mới cho bộ phận đào tạo.", "Hôm nay", false));
+            notifications.add(new NotificationItem(0L, "Chưa có thông báo mới cho bộ phận đào tạo.", "Hôm nay", false));
         }
 
         model.addAttribute("headerNotifications", notifications);
         model.addAttribute("unreadNotificationsCount", unreadCount);
+
     }
 
     private String formatShortTime(Object raw, DateTimeFormatter fmt) {
@@ -2284,6 +2292,16 @@ public class AcademicController {
             return "redirect:/academic/departments";
         }
 
+        String subjDeptCol = tableExists("subjects") ? firstExistingColumn("subjects", "department_id", "departments_id_department", "id_department") : null;
+        if (subjDeptCol != null) {
+            long subjectCount = countSafe("SELECT COUNT(*) FROM subjects WHERE " + subjDeptCol + " = :dId", Map.of("dId", departmentId));
+            if (subjectCount > 0) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Không thể xóa Khoa / Bộ môn #" + departmentId + " vì đang có " + subjectCount + " môn học thuộc khoa này.");
+                return "redirect:/academic/departments";
+            }
+        }
+
         String sql = "DELETE FROM departments WHERE " + pkCol + " = ?";
         try {
             int deleted = runInTransaction(() -> {
@@ -2675,6 +2693,14 @@ public class AcademicController {
         String joinTable = firstExistingTable("course_subjects", "courses_subjects");
         if (joinTable != null) {
             String cCol = firstExistingColumn(joinTable, "course_id", "courses_id_course", "id_course");
+            long subjectCount = cCol != null
+                    ? countSafe("SELECT COUNT(*) FROM " + joinTable + " WHERE " + cCol + " = :cId", Map.of("cId", courseId))
+                    : 0L;
+            if (subjectCount > 0) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Không thể xóa khóa học #" + courseId + " vì đang có " + subjectCount + " môn học trong khóa.");
+                return "redirect:/academic/courses";
+            }
             if (cCol != null) {
                 var delJoin = entityManager.createNativeQuery("DELETE FROM " + joinTable + " WHERE " + cCol + " = ?");
                 delJoin.setParameter(1, courseId);
@@ -3013,6 +3039,18 @@ public class AcademicController {
             return "redirect:/academic/classes";
         }
 
+        if (tableExists("class_enrollments")) {
+            String ceCol = firstExistingColumn("class_enrollments", "class_id", "classes_id_class", "id_class");
+            long studentCount = ceCol != null
+                    ? countSafe("SELECT COUNT(*) FROM class_enrollments WHERE " + ceCol + " = :cId", Map.of("cId", classId))
+                    : 0L;
+            if (studentCount > 0) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Không thể xóa lớp học #" + classId + " vì đang có " + studentCount + " học sinh trong lớp.");
+                return "redirect:/academic/classes";
+            }
+        }
+
         String classJoinTable = firstExistingTable("class_subjects", "classes_subjects");
         if (classJoinTable != null) {
             String csClassCol = firstExistingColumn(classJoinTable, "class_id", "classes_id_class", "id_class");
@@ -3303,6 +3341,12 @@ public class AcademicController {
             return "redirect:/academic/assignments";
         }
 
+        String blockReason = assignmentDeleteBlockReason(teacherId, subjectId, classId);
+        if (blockReason != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không thể xóa phân công giảng dạy vì " + blockReason + ".");
+            return "redirect:/academic/assignments";
+        }
+
         int deleted = deleteAssignmentInternal(teacherId, subjectId, classId, courseId);
         if (deleted > 0) {
             redirectAttributes.addFlashAttribute("successMessage", "Đã xóa phân công giảng dạy.");
@@ -3322,6 +3366,7 @@ public class AcademicController {
         }
 
         int deletedRows = 0;
+        int blockedRows = 0;
         for (String rawKey : selectedKeys) {
             if (rawKey == null || rawKey.isBlank()) {
                 continue;
@@ -3335,6 +3380,10 @@ public class AcademicController {
             Long clId = parsePositiveLongOrNull(parts[2]);
             Long sId = parsePositiveLongOrNull(parts[3]);
             if (tId != null) {
+                if (assignmentDeleteBlockReason(tId, sId, clId) != null) {
+                    blockedRows++;
+                    continue;
+                }
                 int removed = deleteAssignmentInternal(tId, sId, clId, coId);
                 if (removed > 0) {
                     deletedRows++;
@@ -3344,10 +3393,54 @@ public class AcademicController {
 
         if (deletedRows > 0) {
             redirectAttributes.addFlashAttribute("successMessage", "Đã xóa thành công " + deletedRows + " mục phân công giảng dạy.");
-        } else {
+        }
+        if (blockedRows > 0) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Không xóa " + blockedRows
+                    + " mục phân công vì giáo viên đã tạo bài học, câu hỏi hoặc bài kiểm tra.");
+        } else if (deletedRows == 0) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy phân công giảng dạy hợp lệ để xóa.");
         }
         return "redirect:/academic/assignments";
+    }
+
+    /** Đếm số dòng an toàn (bảng hoặc cột không tồn tại thì trả 0). */
+    private long countSafe(String sql, Map<String, Object> params) {
+        try {
+            var q = entityManager.createNativeQuery(sql);
+            params.forEach(q::setParameter);
+            Object n = q.getSingleResult();
+            return n instanceof Number num ? num.longValue() : 0L;
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    /** Lý do không được xóa phân công: giáo viên đã tạo bài học, câu hỏi hoặc bài kiểm tra. Null nếu xóa được. */
+    private String assignmentDeleteBlockReason(Long teacherId, Long subjectId, Long classId) {
+        if (teacherId == null) return null;
+        boolean hasSubject = subjectId != null && subjectId > 0;
+        boolean hasClass = classId != null && classId > 0;
+        Map<String, Object> p = new HashMap<>();
+        p.put("tId", teacherId);
+        StringBuilder where = new StringBuilder(" WHERE teacher_id = :tId");
+        if (hasSubject) { where.append(" AND subject_id = :sId"); p.put("sId", subjectId); }
+        if (hasClass) { where.append(" AND class_id = :cId"); p.put("cId", classId); }
+        long lessons = tableExists("teacher_lessons") ? countSafe("SELECT COUNT(*) FROM teacher_lessons" + where, p) : 0L;
+        long exams = tableExists("teacher_class_exams") ? countSafe("SELECT COUNT(*) FROM teacher_class_exams" + where, p) : 0L;
+        long questions = 0L;
+        if (tableExists("questions")) {
+            Map<String, Object> qp = new HashMap<>();
+            qp.put("tId", teacherId);
+            String qSql = "SELECT COUNT(*) FROM questions WHERE created_by = :tId";
+            if (hasSubject) { qSql += " AND subject_id = :sId"; qp.put("sId", subjectId); }
+            questions = countSafe(qSql, qp);
+        }
+        if (lessons + exams + questions == 0) return null;
+        List<String> parts = new ArrayList<>();
+        if (lessons > 0) parts.add(lessons + " bài học");
+        if (questions > 0) parts.add(questions + " câu hỏi trong ngân hàng");
+        if (exams > 0) parts.add(exams + " bài kiểm tra");
+        return "giáo viên đã tạo " + String.join(", ", parts);
     }
 
     private Long parsePositiveLongOrNull(String raw) {

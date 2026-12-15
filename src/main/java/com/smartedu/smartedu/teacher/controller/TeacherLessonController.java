@@ -6,6 +6,8 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +43,9 @@ public class TeacherLessonController {
 
     private final AssignmentRepository assignmentRepository;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -60,10 +65,15 @@ public class TeacherLessonController {
                               Principal principal) {
         TeacherContext ctx = resolveTeacherContext(principal);
 
+        // Địa chỉ trang có thể thiếu subjectId (vd. quay về từ ngân hàng câu hỏi): tự lấy môn giáo viên dạy ở lớp này
+        if (subjectId == null && classId != null && ctx.teacherId != null) {
+            subjectId = resolveSubjectForClass(ctx.teacherId, classId);
+        }
+
         RowMap classInfo = buildClassInfo(ctx, classId, subjectId);
         RowList students = loadStudentsByClassId(classId);
         classInfo.put("studentCount", students.size());
-        RowList studentScoresList = classId != null ? buildGradebookForClass(classId, students) : new RowList();
+        RowList studentScoresList = classId != null ? buildGradebookForClass(classId, subjectId, students) : new RowList();
 
         RowList lessons = new RowList();
         RowList exams = new RowList();
@@ -87,10 +97,10 @@ public class TeacherLessonController {
 
             try {
                 List rawLessons = entityManager.createNativeQuery(
-                        "SELECT id_lesson, lesson_order, title, summary, content "
+                        "SELECT id_lesson, lesson_order, title, summary, content, created_at "
                                 + "FROM teacher_lessons "
                                 + "WHERE class_id = :classId AND (:subjId = 0 OR subject_id = :subjId) "
-                                + "ORDER BY lesson_order ASC, id_lesson ASC"
+                                + "ORDER BY created_at ASC, id_lesson ASC"
                 ).setParameter("classId", classId).setParameter("subjId", effSubjectId).getResultList();
 
                 for (Object raw : rawLessons) {
@@ -127,6 +137,7 @@ public class TeacherLessonController {
 
                     RowMap cItem = new RowMap();
                     cItem.put("kind", "LESSON");
+                    cItem.put("sortDate", toSortDate(r.length > 5 ? r[5] : null));
                     cItem.put("sortOrder", ord);
                     cItem.put("seqId", lId);
                     cItem.put("badge", "Bài học #" + ord);
@@ -139,9 +150,35 @@ public class TeacherLessonController {
             } catch (Exception ignored) {
             }
 
+            // Đồng bộ giờ thi giữa kỳ / cuối kỳ theo lịch Academic (exam_schedules) để danh sách và thứ tự luôn đúng
+            if (subjectId != null && subjectId > 0) {
+                for (String syncCat : List.of("MIDTERM", "FINAL")) {
+                    try {
+                        RowMap cfgSync = resolveAcademicExamConfig(classId, subjectId, syncCat);
+                        Object at = cfgSync.get("scheduledAt");
+                        if (at instanceof LocalDateTime atDt) {
+                            final Integer syncClassId = classId;
+                            final Integer syncSubjectId = subjectId;
+                            final int syncDur = ((Number) cfgSync.get("durationMinutes")).intValue();
+                            transactionTemplate.executeWithoutResult(txStatus -> entityManager.createNativeQuery(
+                                            "UPDATE teacher_class_exams SET due_date = :due, duration_minutes = :dur "
+                                                    + "WHERE class_id = :cId AND subject_id = :sId AND UPPER(exam_category) = :cat "
+                                                    + "AND (due_date IS NULL OR due_date <> :due OR duration_minutes IS NULL OR duration_minutes <> :dur)")
+                                    .setParameter("due", java.sql.Timestamp.valueOf(atDt))
+                                    .setParameter("dur", syncDur)
+                                    .setParameter("cId", syncClassId)
+                                    .setParameter("sId", syncSubjectId)
+                                    .setParameter("cat", syncCat)
+                                    .executeUpdate());
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+
             try {
                 List rawExams = entityManager.createNativeQuery(
-                        "SELECT id_exam, title, exam_category, duration_minutes, due_date, approval_status, display_order, notes, mcq_question_ids, fill_question_ids "
+                        "SELECT id_exam, title, exam_category, duration_minutes, due_date, approval_status, display_order, notes, mcq_question_ids, fill_question_ids, created_at "
                                 + "FROM teacher_class_exams "
                                 + "WHERE class_id = :classId AND (:subjId = 0 OR subject_id = :subjId) "
                                 + "ORDER BY CASE WHEN display_order > 0 THEN display_order ELSE id_exam END ASC, id_exam ASC"
@@ -160,9 +197,11 @@ public class TeacherLessonController {
                     String mcqCsv = r.length > 8 && r[8] != null ? String.valueOf(r[8]) : "";
                     String fillCsv = r.length > 9 && r[9] != null ? String.valueOf(r[9]) : "";
                     boolean needsApproval = "MIDTERM".equals(cat) || "FINAL".equals(cat);
+                    boolean isAssigned = "ASSIGNED".equals(status);
                     boolean isApprovedForStudent = !needsApproval
                             || "APPROVED".equals(status)
-                            || "ACTIVE".equals(status);
+                            || "ACTIVE".equals(status)
+                            || isAssigned;
 
                     int mcqCount = parseCsvIds(mcqCsv).size();
                     int fillCount = "QUIZ_15M".equals(cat) ? 0 : parseCsvIds(fillCsv).size();
@@ -201,15 +240,33 @@ public class TeacherLessonController {
                         editingExam = ex;
                     }
 
-                    // Chỉ khi Academic duyệt (hoặc bài 15p) mới hiển thị vào danh sách bài học để giao cho học sinh làm
-                    if (isApprovedForStudent) {
+                    // Luôn hiển thị bài kiểm tra trong danh sách; trạng thái quyết định nút Giao bài / Gửi yêu cầu
+                    {
                         RowMap cItem = new RowMap();
                         cItem.put("kind", "EXAM");
+                        LocalDateTime examDate = parseFlexibleDateTime("-".equals(due) ? null : due);
+                        cItem.put("sortDate", examDate != null ? examDate : toSortDate(r.length > 10 ? r[10] : null));
                         cItem.put("sortOrder", effectiveOrder);
                         cItem.put("seqId", eId);
                         cItem.put("badge", categoryLabel(cat));
                         cItem.put("title", String.valueOf(ex.get("title")));
-                        cItem.put("meta", "Thời lượng: " + dur + " phút · Hạn nộp: " + due);
+                        LocalDateTime startDt = parseFlexibleDateTime("-".equals(due) ? null : due);
+                        String startText = startDt != null ? startDt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "chưa đặt";
+                        String endText = startDt != null ? startDt.plusMinutes(dur).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "";
+                        cItem.put("id", eId);
+                        cItem.put("examCategory", cat);
+                        cItem.put("approvalStatus", status);
+                        cItem.put("assigned", isAssigned);
+                        cItem.put("canAssign", isApprovedForStudent);
+                        cItem.put("requestedApproval", status.startsWith("PENDING"));
+                        cItem.put("canEdit", !isAssigned);
+                        cItem.put("durationMinutes", dur);
+                        cItem.put("startTime", startText);
+                        cItem.put("endTime", endText);
+                        cItem.put("assignUrl", "/teacher/class-detail/exams/" + eId + "/assign");
+                        cItem.put("meta", "Thời lượng: " + dur + " phút · Bắt đầu: " + startText
+                                + (endText.isEmpty() ? "" : " · Kết thúc: " + endText)
+                                + " · Trạng thái: " + (isAssigned ? "Đã giao" : (status.startsWith("PENDING") ? "Chờ Academic duyệt" : "Chưa giao")));
                         cItem.put("statusLabel", approvalStatusLabel(cat, status));
                         cItem.put("scoresUrl", ex.get("scoresUrl"));
                         cItem.put("editUrl", ex.get("editUrl"));
@@ -221,9 +278,32 @@ public class TeacherLessonController {
             } catch (Exception ignored) {
             }
 
+            // Sắp xếp theo ngày: bài học theo ngày tạo, bài kiểm tra theo thời gian bắt đầu.
+            // Cùng thời điểm thì bài học đứng trước bài kiểm tra.
             curriculumItems.sort(Comparator
-                    .comparingInt((RowMap m) -> (Integer) m.getOrDefault("sortOrder", Integer.MAX_VALUE))
+                    .comparing((RowMap m) -> (LocalDateTime) m.get("sortDate"),
+                            Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparingInt(m -> "LESSON".equals(m.get("kind")) ? 0 : 1)
                     .thenComparingLong(m -> (Long) m.getOrDefault("seqId", 0L)));
+            int stt = 0;
+            int lessonNo = 0;
+            for (RowMap item : curriculumItems) {
+                stt++;
+                item.put("stt", stt);
+                item.put("sortOrder", stt);
+                if ("LESSON".equals(item.get("kind"))) {
+                    lessonNo++;
+                    RowMap lessonRef = (RowMap) item.get("lessonRef");
+                    String lTitle = lessonRef != null ? String.valueOf(lessonRef.get("title")) : "-";
+                    item.put("badge", "#" + stt + " · Bài học");
+                    item.put("title", "Bài " + lessonNo + ": " + lTitle);
+                    if (lessonRef != null) lessonRef.put("lessonNumber", lessonNo);
+                } else {
+                    item.put("badge", "#" + stt + " · " + item.get("badge"));
+                    RowMap examRef = (RowMap) item.get("examRef");
+                    if (examRef != null) examRef.put("displayOrder", stt);
+                }
+            }
         }
 
         String normalizedView = (view != null && !view.isBlank()) ? view.trim().toLowerCase(Locale.ROOT) : "lessons";
@@ -236,6 +316,7 @@ public class TeacherLessonController {
             initialCategory = String.valueOf(editingExam.get("examCategory"));
         } else if (("create-quiz15".equals(normalizedView) || "create-midterm".equals(normalizedView) || "create-final".equals(normalizedView))
                 && existingExamByCategory.containsKey(initialCategory)) {
+            // Đã có bài cùng loại: mở lại bài đó để chỉnh sửa, không tạo bài mới
             editingExam = existingExamByCategory.get(initialCategory);
         }
 
@@ -243,8 +324,7 @@ public class TeacherLessonController {
         RowMap cfgMidterm = resolveAcademicExamConfig(classId, subjectId, "MIDTERM");
         RowMap cfgFinal = resolveAcademicExamConfig(classId, subjectId, "FINAL");
         if (existingExamByCategory.containsKey("QUIZ_15M")) cfgQuiz15.put("durationMinutes", existingExamByCategory.get("QUIZ_15M").get("durationMinutes"));
-        if (existingExamByCategory.containsKey("MIDTERM")) cfgMidterm.put("durationMinutes", existingExamByCategory.get("MIDTERM").get("durationMinutes"));
-        if (existingExamByCategory.containsKey("FINAL")) cfgFinal.put("durationMinutes", existingExamByCategory.get("FINAL").get("durationMinutes"));
+        // Giữa kỳ / cuối kỳ: luôn lấy thời lượng theo cấu hình Academic (exam_schedules)
 
         int suggestedMidtermOrder = Math.max(nextLessonOrder, maxQuiz15Order) + 1;
         int suggestedFinalOrder = Math.max(suggestedMidtermOrder, maxMidtermOrder) + 1;
@@ -289,9 +369,9 @@ public class TeacherLessonController {
         }
 
         int reqMcqCount = (editingExam != null && ((Integer) editingExam.getOrDefault("mcqCount", 0)) > 0)
-                ? (Integer) editingExam.get("mcqCount") : maxMcqForCategory(initialCategory);
+                ? maxMcqForCategory(initialCategory) : maxMcqForCategory(initialCategory);
         int reqFillCount = (editingExam != null && !"QUIZ_15M".equals(initialCategory) && ((Integer) editingExam.getOrDefault("fillCount", 0)) > 0)
-                ? (Integer) editingExam.get("fillCount") : maxFillForCategory(initialCategory);
+                ? maxFillForCategory(initialCategory) : maxFillForCategory(initialCategory);
 
         populateCommonModel(model, ctx, "assessments");
         model.addAttribute("activeClassId", classId);
@@ -309,6 +389,14 @@ public class TeacherLessonController {
         model.addAttribute("editingLesson", editingLesson);
         model.addAttribute("editingExam", editingExam);
         model.addAttribute("existingExamsByCategory", new LinkedHashMap<>(existingExamByCategory));
+        model.addAttribute("hasLessons", !lessons.isEmpty());
+        model.addAttribute("questionCatalog", loadQuestionCatalog(subjectId));
+        String subjNameForTitle = classInfo.get("subjectName") != null ? String.valueOf(classInfo.get("subjectName")) : "";
+        String titleSuffix = (subjNameForTitle.isBlank() || "-".equals(subjNameForTitle)) ? "" : " - " + subjNameForTitle;
+        model.addAttribute("defaultExamTitle", categoryLabel(initialCategory) + titleSuffix);
+        model.addAttribute("quiz15Assigned", isCategoryAssigned(existingExamByCategory, "QUIZ_15M"));
+        model.addAttribute("midtermAssigned", isCategoryAssigned(existingExamByCategory, "MIDTERM"));
+        model.addAttribute("finalAssigned", isCategoryAssigned(existingExamByCategory, "FINAL"));
         model.addAttribute("pendingApprovalExams", exams.stream()
                 .filter(e -> Boolean.TRUE.equals(e.get("requiresAcademicApproval")) && !Boolean.TRUE.equals(e.get("canAssignToStudents")))
                 .toList());
@@ -1173,11 +1261,12 @@ public class TeacherLessonController {
         String scheduleInput = "";
         String scheduleRaw = "";
         LocalDateTime scheduledAt = null;
+        String endInput = "";
 
         if (!"QUIZ_15M".equals(cat) && subjectId != null && subjectId > 0) {
             try {
                 List rows = entityManager.createNativeQuery(
-                                "SELECT exam_date, start_time, duration_minutes FROM exam_schedules "
+                                "SELECT exam_date, start_time, duration_minutes, end_time FROM exam_schedules "
                                         + "WHERE subject_id = :sId AND UPPER(TRIM(exam_type)) = :exType ORDER BY id DESC LIMIT 1"
                         )
                         .setParameter("sId", subjectId)
@@ -1198,6 +1287,9 @@ public class TeacherLessonController {
                         scheduleInput = datePart + "T" + tStr;
                         scheduleRaw = datePart + " " + tStr;
                         scheduledAt = parseFlexibleDateTime(scheduleRaw);
+                        String eStr = r.length > 3 && r[3] != null ? String.valueOf(r[3]).trim() : "";
+                        if (eStr.length() == 4 && eStr.charAt(1) == ':') eStr = "0" + eStr;
+                        if (eStr.length() >= 5) endInput = datePart + "T" + eStr.substring(0, 5);
                     }
                 }
             } catch (Exception ignored) {
@@ -1210,6 +1302,11 @@ public class TeacherLessonController {
         cfg.put("scheduleInput", scheduleInput);
         cfg.put("scheduleRaw", scheduleRaw);
         cfg.put("scheduledAt", scheduledAt);
+        if (endInput.isEmpty() && scheduledAt != null) {
+            endInput = scheduledAt.plusMinutes(duration).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+        }
+        cfg.put("endTimeInput", endInput);
+        cfg.put("configured", !scheduleInput.isEmpty());
         return cfg;
     }
 
@@ -1358,10 +1455,13 @@ public class TeacherLessonController {
         try {
             List stuList = assignmentRepository.findStudentsByClassId(classId);
             if (stuList != null) {
+                java.util.Set<Integer> seenIds = new java.util.HashSet<>();
                 for (Object raw : stuList) {
                     Object[] r = (Object[]) raw;
+                    Integer sid = r[0] != null ? ((Number) r[0]).intValue() : null;
+                    if (sid != null && !seenIds.add(sid)) continue;
                     RowMap stu = new RowMap();
-                    stu.put("studentId", r[0] != null ? ((Number) r[0]).intValue() : null);
+                    stu.put("studentId", sid);
                     stu.put("username", r[1] != null ? String.valueOf(r[1]) : "-");
                     stu.put("fullName", r[2] != null ? String.valueOf(r[2]) : "-");
                     stu.put("email", r[3] != null ? String.valueOf(r[3]) : "-");
@@ -1373,6 +1473,100 @@ public class TeacherLessonController {
         } catch (Exception ignored) {
         }
         return students;
+    }
+
+    private static final java.util.regex.Pattern INLINE_OPTIONS = java.util.regex.Pattern.compile(
+            "(?:^|\\s)A[.)]\\s*(.*?)\\s+B[.)]\\s*(.*?)\\s+C[.)]\\s*(.*?)\\s+D[.)]\\s*(.*)$",
+            java.util.regex.Pattern.DOTALL);
+
+    /**
+     * Danh sách câu hỏi của môn để form "Xem chi tiết câu hỏi đã chọn" hiển thị nội dung,
+     * độ khó và các đáp án A/B/C/D (mỗi đáp án một dòng).
+     */
+    private List<Map<String, Object>> loadQuestionCatalog(Integer subjectId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try {
+            List rows = entityManager.createNativeQuery(
+                            "SELECT id_question, content, question_type, difficulty_level, options, correct_answer "
+                                    + "FROM questions WHERE (:sId = 0 OR subject_id = :sId) ORDER BY id_question ASC")
+                    .setParameter("sId", subjectId != null ? subjectId : 0)
+                    .getResultList();
+            for (Object raw : rows) {
+                Object[] r = (Object[]) raw;
+                String content = r[1] != null ? String.valueOf(r[1]).trim() : "";
+                String type = r[2] != null ? String.valueOf(r[2]).trim().toUpperCase(Locale.ROOT) : "MULTIPLE_CHOICE";
+                List<String> opts = new ArrayList<>();
+                String optRaw = r[4] != null ? String.valueOf(r[4]).trim() : "";
+                if (!optRaw.isEmpty()) {
+                    String body = optRaw;
+                    if (body.startsWith("[") && body.endsWith("]")) body = body.substring(1, body.length() - 1);
+                    String[] parts = body.contains("\n") ? body.split("\\r?\\n")
+                            : (body.contains("\",") ? body.split("\",\\s*\"") : (body.contains("|") ? body.split("\\|") : body.split(";")));
+                    for (String p : parts) {
+                        String t = p.trim().replaceAll("^[\"']|[\"']$", "").trim();
+                        if (!t.isEmpty()) opts.add(t);
+                    }
+                }
+                if (opts.isEmpty() && !"FILL_BLANK".equals(type)) {
+                    java.util.regex.Matcher mt = INLINE_OPTIONS.matcher(content);
+                    if (mt.find()) {
+                        String stem = content.substring(0, mt.start()).trim();
+                        opts.add(mt.group(1).trim());
+                        opts.add(mt.group(2).trim());
+                        opts.add(mt.group(3).trim());
+                        opts.add(mt.group(4).trim());
+                        content = stem;
+                    }
+                } else {
+                    for (int i = 0; i < opts.size(); i++) {
+                        opts.set(i, opts.get(i).replaceFirst("^[A-Fa-f][.)]\\s*", ""));
+                    }
+                }
+                Map<String, Object> q = new LinkedHashMap<>();
+                q.put("idQuestion", ((Number) r[0]).intValue());
+                q.put("content", content);
+                q.put("questionType", type);
+                q.put("difficultyLevel", r[3] != null ? String.valueOf(r[3]) : "");
+                q.put("optionA", opts.size() > 0 ? opts.get(0) : "");
+                q.put("optionB", opts.size() > 1 ? opts.get(1) : "");
+                q.put("optionC", opts.size() > 2 ? opts.get(2) : "");
+                q.put("optionD", opts.size() > 3 ? opts.get(3) : "");
+                q.put("correctAnswer", r[5] != null ? String.valueOf(r[5]).trim() : "");
+                out.add(q);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private Integer resolveSubjectForClass(Integer teacherId, Integer classId) {
+        try {
+            for (Object raw : assignmentRepository.findAssignedSubjectsByTeacherId(teacherId)) {
+                Object[] r = (Object[]) raw;
+                Integer cId = r[0] != null ? ((Number) r[0]).intValue() : null;
+                if (classId.equals(cId) && r[2] != null) {
+                    return ((Number) r[2]).intValue();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private boolean isCategoryAssigned(Map<String, RowMap> byCat, String cat) {
+        RowMap ex = byCat.get(cat);
+        return ex != null && "ASSIGNED".equals(String.valueOf(ex.get("approvalStatus")));
+    }
+
+    private LocalDateTime toSortDate(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof java.sql.Timestamp ts) return ts.toLocalDateTime();
+        if (raw instanceof LocalDateTime ldt) return ldt;
+        try {
+            return parseFlexibleDateTime(String.valueOf(raw));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private int nextSequenceOrder(Integer classId, Integer subjectId) {
@@ -1446,57 +1640,80 @@ public class TeacherLessonController {
         return "-";
     }
 
-    private RowList buildGradebookForClass(Integer classId, RowList students) {
+    /**
+     * Bảng điểm lớp:
+     *  B1, B2, B3 = 3 bài tập về nhà có điểm cao nhất (mỗi bài 5%)
+     *  KT 15p = 15%, Giữa kỳ = 20%, Cuối kỳ = 50%
+     * Điểm bài kiểm tra lấy từ teacher_exam_submissions (giáo viên lưu ở bảng kết quả).
+     */
+    private RowList buildGradebookForClass(Integer classId, Integer subjectId, RowList students) {
         RowList list = new RowList();
+        int effSubjectId = subjectId != null ? subjectId : 0;
         for (RowMap stu : students) {
             Integer studentId = (Integer) stu.get("studentId");
-            Double b1 = null, b2 = null, b3 = null, gk = null, ck = null;
+            List<Double> hwScores = new ArrayList<>();
+            Double kt15 = null, gk = null, ck = null;
 
-            if (studentId != null) {
+            if (studentId != null && classId != null) {
                 try {
-                    String sql = "SELECT sg.score_value, a.assessment_type, a.assessment_title "
-                            + "FROM student_grades sg "
-                            + "JOIN student_submissions ss ON ss.id_submission = sg.submission_id "
-                            + "JOIN assessments a ON a.id_assessment = ss.assessment_id "
-                            + "WHERE ss.student_id = :studentId AND a.class_id = :classId "
-                            + "ORDER BY ss.submitted_at ASC, sg.id_grade ASC";
-                    List scoreRows = entityManager.createNativeQuery(sql)
-                            .setParameter("studentId", studentId)
-                            .setParameter("classId", classId)
+                    List hwRows = entityManager.createNativeQuery(
+                                    "SELECT MAX(hs.score) AS best "
+                                            + "FROM teacher_homework_submissions hs "
+                                            + "JOIN teacher_lesson_homeworks hw ON hw.id_homework = hs.homework_id "
+                                            + "WHERE hs.student_id = :stId AND hs.score IS NOT NULL "
+                                            + "AND hw.class_id = :cId AND (:sId = 0 OR hw.subject_id = :sId) "
+                                            + "GROUP BY hs.homework_id "
+                                            + "ORDER BY best DESC")
+                            .setParameter("stId", studentId)
+                            .setParameter("cId", classId)
+                            .setParameter("sId", effSubjectId)
+                            .setMaxResults(3)
                             .getResultList();
+                    for (Object v : hwRows) {
+                        if (v != null) hwScores.add(((Number) v).doubleValue());
+                    }
+                } catch (Exception ignored) {
+                }
 
-                    List<Double> hwScores = new ArrayList<>();
-                    for (Object raw : scoreRows) {
-                        Object[] sr = (Object[]) raw;
-                        if (sr[0] == null) continue;
-                        double val = ((Number) sr[0]).doubleValue();
-                        String type = sr[1] != null ? String.valueOf(sr[1]).trim().toUpperCase(Locale.ROOT) : "";
-                        String title = sr[2] != null ? String.valueOf(sr[2]).trim().toUpperCase(Locale.ROOT) : "";
-
-                        if (type.contains("MIDTERM") || type.contains("GK") || title.contains("GIỮA KỲ") || title.contains("GIUA KY") || title.contains("GK")) {
+                try {
+                    List exRows = entityManager.createNativeQuery(
+                                    "SELECT e.exam_category, s.score "
+                                            + "FROM teacher_exam_submissions s "
+                                            + "JOIN teacher_class_exams e ON e.id_exam = s.exam_id "
+                                            + "WHERE s.student_id = :stId AND s.score IS NOT NULL "
+                                            + "AND e.class_id = :cId AND (:sId = 0 OR e.subject_id = :sId) "
+                                            + "ORDER BY s.updated_at DESC")
+                            .setParameter("stId", studentId)
+                            .setParameter("cId", classId)
+                            .setParameter("sId", effSubjectId)
+                            .getResultList();
+                    for (Object raw : exRows) {
+                        Object[] r = (Object[]) raw;
+                        if (r[1] == null) continue;
+                        String cat = r[0] != null ? String.valueOf(r[0]).trim().toUpperCase(Locale.ROOT) : "";
+                        double val = ((Number) r[1]).doubleValue();
+                        if ("MIDTERM".equals(cat)) {
                             if (gk == null) gk = val;
-                        } else if (type.contains("FINAL") || type.contains("CK") || title.contains("CUỐI KỲ") || title.contains("CUOI KY") || title.contains("CK")) {
+                        } else if ("FINAL".equals(cat)) {
                             if (ck == null) ck = val;
                         } else {
-                            hwScores.add(val);
+                            if (kt15 == null) kt15 = val;
                         }
                     }
-
-                    if (!hwScores.isEmpty()) b1 = hwScores.get(0);
-                    if (hwScores.size() > 1) b2 = hwScores.get(1);
-                    if (hwScores.size() > 2) b3 = hwScores.get(2);
                 } catch (Exception ignored) {
                 }
             }
 
-            double avg = (b1 != null ? b1 : 0.0) * 0.05
-                    + (b2 != null ? b2 : 0.0) * 0.05
-                    + (b3 != null ? b3 : 0.0) * 0.05
-                    + (gk != null ? gk : 0.0) * 0.35
-                    + (ck != null ? ck : 0.0) * 0.50;
+            Double b1 = hwScores.size() > 0 ? hwScores.get(0) : null;
+            Double b2 = hwScores.size() > 1 ? hwScores.get(1) : null;
+            Double b3 = hwScores.size() > 2 ? hwScores.get(2) : null;
+
+            double avg = nz(b1) * 0.05 + nz(b2) * 0.05 + nz(b3) * 0.05
+                    + nz(kt15) * 0.15 + nz(gk) * 0.20 + nz(ck) * 0.50;
             double roundedAvg = Math.round(avg * 100.0) / 100.0;
 
             RowMap row = new RowMap();
+            row.put("studentId", studentId);
             row.put("username", stu.get("username"));
             row.put("fullName", stu.get("fullName"));
             row.put("email", stu.get("email"));
@@ -1504,12 +1721,17 @@ public class TeacherLessonController {
             row.put("b1", b1 != null ? formatScore(b1) : "-");
             row.put("b2", b2 != null ? formatScore(b2) : "-");
             row.put("b3", b3 != null ? formatScore(b3) : "-");
+            row.put("quiz15", kt15 != null ? formatScore(kt15) : "-");
             row.put("gk", gk != null ? formatScore(gk) : "-");
             row.put("ck", ck != null ? formatScore(ck) : "-");
             row.put("avg", String.format(Locale.US, "%.2f", roundedAvg));
             list.add(row);
         }
         return list;
+    }
+
+    private static double nz(Double v) {
+        return v != null ? v : 0.0;
     }
 
     private String formatScore(Double val) {
