@@ -39,7 +39,7 @@ public class AcademicExamModelAdvice {
                 long id = ((Number) r[0]).longValue();
                 String cat = AcademicExamApprovalController.normalizeCategory(r[2] != null ? String.valueOf(r[2]) : "");
                 String title = (r[1] != null ? String.valueOf(r[1]) : "-") + " (" + AcademicExamApprovalController.categoryLabel(cat) + ")";
-                String where = (r[3] != null ? r[3] : "-") + " · " + (r[4] != null ? r[4] : "-") + " · GV: " + (r[5] != null ? r[5] : "-");
+                String where = (r[4] != null ? r[4] : "-") + " · GV: " + (r[5] != null ? r[5] : "-");
                 out.add(new Object[]{id, title, where, "/academic/exams/review/" + id});
             }
         } catch (Exception ignored) {
@@ -67,7 +67,7 @@ public class AcademicExamModelAdvice {
                 long id = ((Number) r[0]).longValue();
                 String cat = AcademicExamApprovalController.normalizeCategory(r[2] != null ? String.valueOf(r[2]) : "");
                 String title = (r[1] != null ? String.valueOf(r[1]) : "-") + " (" + AcademicExamApprovalController.categoryLabel(cat) + ")";
-                String where = (r[3] != null ? r[3] : "-") + " · " + (r[4] != null ? r[4] : "-") + " · GV: " + (r[5] != null ? r[5] : "-");
+                String where = (r[4] != null ? r[4] : "-") + " · GV: " + (r[5] != null ? r[5] : "-");
                 java.time.LocalDateTime start = null;
                 if (r[6] instanceof java.sql.Timestamp ts) start = ts.toLocalDateTime();
                 else if (r[6] instanceof java.time.LocalDateTime ldt) start = ldt;

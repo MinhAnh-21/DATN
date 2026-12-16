@@ -398,6 +398,22 @@
             font-size: 12.5px;
             border-radius: 8px;
         }
+        .random-pick-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 10px; padding:10px 12px; border:1px dashed #c7d2fe; border-radius:10px; background:#f8faff; }
+        .random-pick-label { font-weight:600; font-size:14px; }
+        .random-pick-input { width:110px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+        .random-pick-hint { font-size:13px; color:#475569; }
+        .random-pick-hint.err { color:#b91c1c; }
+        .diff-summary { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 12px; font-size:13px; }
+        .diff-summary .ds-box { border:1px solid #e2e8f0; border-radius:10px; padding:8px 12px; background:#fff; }
+        .diff-summary .ds-title { font-weight:700; margin-right:6px; }
+        .diff-summary .ds-chip { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; background:#f1f5f9; }
+        .diff-summary button.ds-chip { border:0; font:inherit; cursor:pointer; }
+        .diff-summary button.ds-chip:hover { outline:2px solid #93c5fd; }
+        .diff-summary button.ds-title { background:transparent; padding:2px 4px; margin-left:0; border-radius:6px; }
+        .sel-only-note { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 12px; padding:8px 12px; border-radius:10px; background:#eff6ff; color:#1e3a8a; font-size:14px; }
+        .diff-summary .ds-chip.easy { background:#dcfce7; color:#166534; }
+        .diff-summary .ds-chip.medium { background:#fef9c3; color:#854d0e; }
+        .diff-summary .ds-chip.hard { background:#fee2e2; color:#991b1b; }
         .row-difficulty-select {
             width: auto;
             min-width: 132px;
@@ -740,6 +756,18 @@
                     </div>
                 </div>
 
+                <div class="random-pick-bar" th:if="${isSelectForExamMode == true and bankQuestions != null and !#lists.isEmpty(bankQuestions)}">
+                    <span class="random-pick-label">Chọn ngẫu nhiên trong danh sách đang lọc:</span>
+                    <input type="number" id="randomPickCount" class="form-control random-pick-input" min="1" step="1" placeholder="Số câu">
+                    <button type="button" id="btnRandomPick" class="btn btn-outline">Chọn ngẫu nhiên</button>
+                    <span class="random-pick-hint" id="randomPickHint"></span>
+                </div>
+                <div class="diff-summary" id="bankDifficultySummary" th:if="${bankQuestions != null and !#lists.isEmpty(bankQuestions)}"></div>
+                <div class="sel-only-note" id="bankSelectedOnlyNote" style="display:none;">
+                    <span class="sel-only-text"></span>
+                    <button type="button" id="btnShowAllBank" class="btn btn-outline">Xem tất cả câu hỏi</button>
+                </div>
+
                 <form id="bankQuestionsActionForm"
                       th:action="${isSelectForExamMode == true ? '/teacher/questions/add-to-exam' : '/teacher/questions/delete-selected'}"
                       method="post">
@@ -974,6 +1002,7 @@
         let activeTypeFilter = "ALL";
         let activeDifficultyFilter = "ALL";
         let searchKeyword = "";
+        let bankSelectedOnly = false;
         let draftActionIntent = "SAVE";
         let activeToastContext = "DRAFT";
         let mismatchWarningTimer = null;
@@ -1378,7 +1407,9 @@
                 const matchesType = activeTypeFilter === "ALL" || rowType.includes(activeTypeFilter);
                 const matchesDiff = activeDifficultyFilter === "ALL" || rowDiff === activeDifficultyFilter;
                 const matchesSearch = !searchKeyword || row.textContent.toLowerCase().includes(searchKeyword);
-                row.style.display = (matchesType && matchesDiff && matchesSearch) ? "" : "none";
+                const bankCb = row.querySelector(".bank-row-check");
+                const matchesSelected = !bankSelectedOnly || !bankCb || bankCb.checked;
+                row.style.display = (matchesType && matchesDiff && matchesSearch && matchesSelected) ? "" : "none";
             });
             syncTenRowScrollHeight();
             window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
@@ -1395,6 +1426,7 @@
                 }
                 btn.classList.add("active");
                 activeTypeFilter = btn.getAttribute("data-type-filter") || "ALL";
+                setBankSelectedOnly(false);
                 applyFilters();
             });
         });
@@ -1404,6 +1436,7 @@
 
         function onDifficultyChange(val) {
             activeDifficultyFilter = (val || "ALL").toUpperCase();
+            setBankSelectedOnly(false);
             if (draftDiffSelect && draftDiffSelect.value !== activeDifficultyFilter) {
                 draftDiffSelect.value = activeDifficultyFilter;
             }
@@ -1578,6 +1611,7 @@
             if (counter) {
                 counter.textContent = "Đã chọn: " + checkedCount + " câu";
             }
+            renderBankDifficultySummary(checkedBoxes);
 
             if (isSelectForExamMode) {
                 let mcqCount = 0;
@@ -1621,6 +1655,168 @@
                 selectAllBank.checked = allBankBoxes.length > 0 && checkedCount === allBankBoxes.length;
             }
         }
+
+        function rowDifficultyOf(cb) {
+            const tr = cb.closest("tr");
+            const sel = tr ? tr.querySelector(".row-difficulty-select") : null;
+            const d = ((sel && sel.value) || (tr && tr.getAttribute("data-difficulty")) || "MEDIUM").toUpperCase();
+            return (d === "EASY" || d === "HARD") ? d : "MEDIUM";
+        }
+
+        function renderBankDifficultySummary(checkedBoxes) {
+            const box = document.getElementById("bankDifficultySummary");
+            if (!box) return;
+            const groups = [
+                { key: "MULTIPLE_CHOICE", label: "Trắc nghiệm" },
+                { key: "FILL_BLANK", label: "Điền từ" }
+            ];
+            const counts = {};
+            groups.forEach(g => counts[g.key] = { EASY: 0, MEDIUM: 0, HARD: 0, total: 0 });
+            checkedBoxes.forEach(cb => {
+                const qt = (cb.getAttribute("data-qtype") || "MULTIPLE_CHOICE").toUpperCase() === "FILL_BLANK" ? "FILL_BLANK" : "MULTIPLE_CHOICE";
+                const d = rowDifficultyOf(cb);
+                counts[qt][d]++;
+                counts[qt].total++;
+            });
+            let html = "";
+            groups.forEach(g => {
+                if (g.key === "FILL_BLANK" && isSelectForExamMode && maxFillAllowed <= 0) return;
+                const c = counts[g.key];
+                let limit = "";
+                if (isSelectForExamMode) {
+                    const max = g.key === "FILL_BLANK" ? maxFillAllowed : maxMcqAllowed;
+                    limit = "/" + max;
+                }
+                const chip = (diff, cls, text, n) => '<button type="button" class="ds-chip ' + cls + '" data-ds-type="' + g.key
+                    + '" data-ds-diff="' + diff + '" data-ds-count="' + n + '" title="Xem các câu đã chọn">' + text + '</button>';
+                html += '<div class="ds-box">' + chip("ALL", "ds-title", g.label + ': ' + c.total + limit + ' câu', c.total)
+                    + chip("EASY", "easy", "Dễ " + c.EASY, c.EASY)
+                    + chip("MEDIUM", "medium", "Trung bình " + c.MEDIUM, c.MEDIUM)
+                    + chip("HARD", "hard", "Khó " + c.HARD, c.HARD) + '</div>';
+            });
+            box.innerHTML = html;
+        }
+
+        function setBankSelectedOnly(on, labelText, count) {
+            bankSelectedOnly = !!on;
+            const note = document.getElementById("bankSelectedOnlyNote");
+            if (!note) return;
+            if (bankSelectedOnly) {
+                note.style.display = "";
+                const t = note.querySelector(".sel-only-text");
+                if (t) t.textContent = "Đang xem " + count + " câu đã chọn: " + labelText + ".";
+            } else {
+                note.style.display = "none";
+            }
+        }
+
+        const bankSummaryBox = document.getElementById("bankDifficultySummary");
+        if (bankSummaryBox) {
+            bankSummaryBox.addEventListener("click", (e) => {
+                const chip = e.target.closest("[data-ds-type]");
+                if (!chip) return;
+                const yBefore = window.scrollY;
+                const type = chip.getAttribute("data-ds-type");
+                const diff = chip.getAttribute("data-ds-diff");
+                const count = chip.getAttribute("data-ds-count") || "0";
+                // Loại câu
+                activeTypeFilter = type;
+                const bankSection = document.getElementById("questionBankCoverSection");
+                if (bankSection) {
+                    bankSection.querySelectorAll(".filter-pill").forEach(b => {
+                        b.classList.toggle("active", (b.getAttribute("data-type-filter") || "ALL") === type);
+                    });
+                }
+                // Độ khó
+                activeDifficultyFilter = diff;
+                if (bankDiffSelect) bankDiffSelect.value = diff;
+                if (draftDiffSelect) draftDiffSelect.value = diff;
+                // Số câu
+                const input = document.getElementById("randomPickCount");
+                if (input) input.value = count;
+                const hint = document.getElementById("randomPickHint");
+                if (hint) { hint.textContent = ""; hint.classList.remove("err"); }
+                const typeLabel = type === "FILL_BLANK" ? "Điền từ" : "Trắc nghiệm";
+                const diffLabel = diff === "EASY" ? "Dễ" : diff === "MEDIUM" ? "Trung bình" : diff === "HARD" ? "Khó" : "tất cả độ khó";
+                setBankSelectedOnly(true, typeLabel + " · " + diffLabel, count);
+                applyFilters();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+            });
+        }
+
+        const btnShowAllBank = document.getElementById("btnShowAllBank");
+        if (btnShowAllBank) {
+            btnShowAllBank.addEventListener("click", () => {
+                const yBefore = window.scrollY;
+                setBankSelectedOnly(false);
+                applyFilters();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+            });
+        }
+
+        const btnRandomPick = document.getElementById("btnRandomPick");
+        if (btnRandomPick) {
+            btnRandomPick.addEventListener("click", () => {
+                const yBefore = window.scrollY;
+                const input = document.getElementById("randomPickCount");
+                const hint = document.getElementById("randomPickHint");
+                const n = parseInt(input ? input.value : "", 10);
+                const setHint = (msg, isErr) => {
+                    if (!hint) return;
+                    hint.textContent = msg;
+                    hint.classList.toggle("err", !!isErr);
+                };
+                const raw = input ? String(input.value).trim() : "";
+                if (!/^\d+$/.test(raw) || !n || n < 1) {
+                    setHint("Số câu phải là số nguyên lớn hơn 0.", true);
+                    if (input) input.focus();
+                    return;
+                }
+                if (bankSelectedOnly) {
+                    setBankSelectedOnly(false);
+                    applyFilters();
+                }
+                const visible = Array.from(document.querySelectorAll(".bank-row-check")).filter(cb => {
+                    const tr = cb.closest("tr");
+                    return tr && tr.style.display !== "none";
+                });
+                if (visible.length === 0) {
+                    setHint("Không có câu hỏi nào trong bộ lọc hiện tại.", true);
+                    return;
+                }
+                // Bỏ chọn các câu đang hiển thị rồi chọn ngẫu nhiên lại; câu đã chọn ở bộ lọc khác vẫn giữ nguyên
+                visible.forEach(cb => cb.checked = false);
+                const pool = visible.slice();
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+                }
+                const take = Math.min(n, pool.length);
+                pool.slice(0, take).forEach(cb => cb.checked = true);
+                if (take < n) {
+                    setHint("Bộ lọc này chỉ có " + pool.length + " câu, đã chọn cả " + take + " câu.", true);
+                } else {
+                    setHint("Đã chọn ngẫu nhiên " + take + " câu trong bộ lọc hiện tại.", false);
+                }
+                if (input) input.value = "";
+                updateBankCounter();
+                window.scrollTo({ top: yBefore, left: 0, behavior: "instant" });
+            });
+        }
+
+        const randomPickInput = document.getElementById("randomPickCount");
+        if (randomPickInput && btnRandomPick) {
+            randomPickInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    btnRandomPick.click();
+                }
+            });
+        }
+
+        document.querySelectorAll('.row-difficulty-select[data-scope="BANK"]').forEach(sel => {
+            sel.addEventListener("change", () => updateBankCounter());
+        });
 
         const selectAllBank = document.getElementById("selectAllBankQuestions");
         if (selectAllBank) {

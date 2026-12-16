@@ -531,7 +531,7 @@
                     <div class="hw-title" th:text="${h['title']}">Bài tập</div>
                     <span class="pill" th:classappend="${h['stateClass']}" th:text="${h['stateText']}">Đang mở</span>
                 </div>
-                <div class="hw-time">Bắt đầu: <b th:text="${h['startText']}">-</b><span class="dot"> · </span>Kết thúc: <b th:text="${h['endText']}">-</b></div>
+                <div class="hw-time">Giao lúc: <b th:text="${h['startText']}">-</b><span class="dot"> · </span>Hạn nộp: <b th:text="${h['endText']}">-</b></div>
                 <div class="item-sub" style="margin-top:6px;font-size:13px;color:#334155;" th:if="${!#strings.isEmpty(h['description'])}" th:text="${h['description']}"></div>
                 <div class="item-sub" th:if="${h['files'] != null and !h['files'].isEmpty()}" style="margin-top:6px;">
                     Tệp đề bài:

@@ -772,6 +772,13 @@
             cursor: pointer;
         }
         .btn-save-item:hover { background: #1565c0; }
+        .saved-item-card.clickable { cursor: pointer; }
+        .saved-item-card.clickable:hover { border-color: #93c5fd; background: #f8fbff; }
+        .saved-item-card.is-editing { outline: 2px solid #1976d2; background: #eff6ff; }
+        .edited-badge { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:11px; font-weight:600; }
+        .editing-note { font-size:12px; color:#1e3a8a; background:#eff6ff; border-radius:8px; padding:6px 8px; }
+        .save-row { display:flex; gap:8px; align-items:center; }
+        .btn-cancel-edit { background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:6px 12px; font-weight:600; cursor:pointer; }
 
         .form-actions-row {
             display: flex;
@@ -1320,7 +1327,7 @@
                         <textarea name="content" class="form-control lesson-content-box" th:text="${editingLesson['content']}"></textarea>
                     </div>
                     <div class="content-composer-hint">
-                        Các file/link/bài tập đã đăng tải nằm ở bên dưới như lúc thêm mới — nhấn <strong>Gỡ</strong> trên mục nào cần xóa hoặc thêm mới trực tiếp.
+                        Các file/link/bài tập đã đăng tải nằm ở bên dưới. <strong>Bấm vào một mục</strong> để đưa thông tin lên form và sửa lại, nhấn <strong>Gỡ</strong> để xóa. Không bấm mục nào thì form để trống để thêm mới.
                     </div>
                     <div class="composer-3-cols">
                         <div class="composer-box">
@@ -1333,7 +1340,8 @@
                                 <label>Link video</label>
                                 <input type="text" id="editVideoUrlInput" class="form-control" placeholder="https://youtube.com/...">
                             </div>
-                            <button type="button" class="btn-save-item" onclick="addEditVideoItem()">Lưu</button>
+                            <div class="editing-note" id="editVideoEditingNote" style="display:none;"></div>
+                            <div class="save-row"><button type="button" class="btn-save-item" id="editVideoSaveBtn" onclick="addEditVideoItem()">Lưu</button><button type="button" class="btn-cancel-edit" id="editVideoCancelBtn" style="display:none;" onclick="cancelEditExisting()">Hủy sửa</button></div>
                             <div class="saved-items-list" id="editSavedVideosList"></div>
                         </div>
 
@@ -1347,7 +1355,8 @@
                                 <label>Ghi chú tài liệu</label>
                                 <input type="text" id="editDocNoteInput" class="form-control" placeholder="VD: Slide chương 1">
                             </div>
-                            <button type="button" class="btn-save-item" onclick="addEditDocItem()">Lưu</button>
+                            <div class="editing-note" id="editDocEditingNote" style="display:none;"></div>
+                            <div class="save-row"><button type="button" class="btn-save-item" id="editDocSaveBtn" onclick="addEditDocItem()">Lưu</button><button type="button" class="btn-cancel-edit" id="editDocCancelBtn" style="display:none;" onclick="cancelEditExisting()">Hủy sửa</button></div>
                             <div class="saved-items-list" id="editSavedDocsList"></div>
                         </div>
 
@@ -1358,13 +1367,9 @@
                                 <input type="text" id="editHwTitleInput" class="form-control" placeholder="VD: Bài tập tuần 1">
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
-                                <label>Thời gian bắt đầu</label>
-                                <input type="datetime-local" id="editHwDueInput" class="form-control" onchange="autoFillHwEnd('edit')">
-                            </div>
-                            <div class="form-field" style="margin-bottom:0;">
-                                <label>Thời gian kết thúc</label>
+                                <label>Hạn nộp (thời gian kết thúc)</label>
                                 <input type="datetime-local" id="editHwEndInput" class="form-control">
-                                <div style="font-size:12px;color:#64748b;margin-top:2px;">Tự đặt sau thời gian bắt đầu 1 tuần, bạn có thể sửa lại.</div>
+                                <div style="font-size:12px;color:#64748b;margin-top:2px;">Bỏ trống thì hạn nộp là 1 tuần kể từ lúc lưu. Học sinh làm được bài ngay khi lưu.</div>
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
                                 <label>Nội dung / yêu cầu bài tập</label>
@@ -1374,7 +1379,8 @@
                                 <label>Tệp đính kèm bài tập</label>
                                 <input type="file" id="editHwFilesInput" class="form-control" multiple>
                             </div>
-                            <button type="button" class="btn-save-item" onclick="addEditHwItem()">Lưu</button>
+                            <div class="editing-note" id="editHwEditingNote" style="display:none;"></div>
+                            <div class="save-row"><button type="button" class="btn-save-item" id="editHwSaveBtn" onclick="addEditHwItem()">Lưu</button><button type="button" class="btn-cancel-edit" id="editHwCancelBtn" style="display:none;" onclick="cancelEditExisting()">Hủy sửa</button></div>
                             <div class="saved-items-list" id="editSavedHwsList"></div>
                         </div>
                     </div>
@@ -1467,13 +1473,9 @@
                                     <input type="text" id="createHwTitleInput" class="form-control" placeholder="VD: Bài tập tuần 1">
                                 </div>
                                 <div class="form-field" style="margin-bottom:0;">
-                                    <label>Thời gian bắt đầu</label>
-                                    <input type="datetime-local" id="createHwDueInput" class="form-control" onchange="autoFillHwEnd('create')">
-                                </div>
-                                <div class="form-field" style="margin-bottom:0;">
-                                    <label>Thời gian kết thúc</label>
+                                    <label>Hạn nộp (thời gian kết thúc)</label>
                                     <input type="datetime-local" id="createHwEndInput" class="form-control">
-                                    <div style="font-size:12px;color:#64748b;margin-top:2px;">Tự đặt sau thời gian bắt đầu 1 tuần, bạn có thể sửa lại.</div>
+                                    <div style="font-size:12px;color:#64748b;margin-top:2px;">Bỏ trống thì hạn nộp là 1 tuần kể từ lúc lưu. Học sinh làm được bài ngay khi lưu.</div>
                                 </div>
                                 <div class="form-field" style="margin-bottom:0;">
                                     <label>Nội dung / yêu cầu bài tập</label>
@@ -2384,40 +2386,74 @@
         renderCreateComposer();
     }
 
-    // Chọn thời gian bắt đầu thì thời gian kết thúc tự đặt sau đó 1 tuần (vẫn sửa lại được).
-    function autoFillHwEnd(prefix) {
-        const dueEl = document.getElementById(prefix + "HwDueInput");
-        const endEl = document.getElementById(prefix + "HwEndInput");
-        if (!dueEl || !endEl || !dueEl.value) return;
-        const d = new Date(dueEl.value);
-        if (isNaN(d.getTime())) return;
-        d.setDate(d.getDate() + 7);
-        const pad = n => String(n).padStart(2, "0");
-        endEl.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate())
-            + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    // Bài tập chỉ còn hạn nộp; bỏ trống thì server đặt 1 tuần kể từ lúc lưu.
+    function hwEndIsValid(end) {
+        if (!end) return true;
+        const d = new Date(end);
+        if (isNaN(d.getTime())) { alert("Hạn nộp không hợp lệ."); return false; }
+        if (d.getTime() <= Date.now()) { alert("Hạn nộp phải sau thời điểm hiện tại."); return false; }
+        return true;
+    }
+
+    function toLocalInput(val) {
+        if (!val) return "";
+        let v = String(val).trim().replace(" ", "T");
+        return v.length > 16 ? v.substring(0, 16) : v;
+    }
+
+    function setFilesOnInput(inputEl, files) {
+        if (!inputEl) return;
+        try {
+            const dt = new DataTransfer();
+            (files || []).forEach(f => dt.items.add(f));
+            inputEl.files = dt.files;
+        } catch (e) {
+            inputEl.value = "";
+        }
+    }
+
+    // Bấm vào mục vừa thêm (chưa lưu bài học) để đưa ngược lên form sửa lại.
+    function popNewItem(listName, idx, prefix) {
+        const lists = { createVideos, createDocs, createHws, editNewVideos, editNewDocs, editNewHws };
+        const arr = lists[listName];
+        if (!arr || !arr[idx]) return;
+        if (prefix === "edit" && editingItem) cancelEditExisting();
+        const item = arr.splice(idx, 1)[0];
+        const $ = id => document.getElementById(prefix + id);
+        if (listName.endsWith("Videos")) {
+            if ($("VideoTitleInput")) $("VideoTitleInput").value = item.title || "";
+            if ($("VideoUrlInput")) $("VideoUrlInput").value = item.url || "";
+            $("VideoTitleInput")?.focus();
+        } else if (listName.endsWith("Docs")) {
+            if ($("DocNoteInput")) $("DocNoteInput").value = item.note || "";
+            setFilesOnInput($("DocFilesInput"), item.files);
+            $("DocNoteInput")?.focus();
+        } else {
+            if ($("HwTitleInput")) $("HwTitleInput").value = item.title || "";
+            if ($("HwEndInput")) $("HwEndInput").value = item.end || "";
+            if ($("HwDescInput")) $("HwDescInput").value = item.desc || "";
+            setFilesOnInput($("HwFilesInput"), item.files);
+            $("HwTitleInput")?.focus();
+        }
+        if (prefix === "create") renderCreateComposer(); else renderEditComposer();
     }
 
     function addCreateHwItem() {
         const titleEl = document.getElementById("createHwTitleInput");
-        const dueEl = document.getElementById("createHwDueInput");
         const endEl = document.getElementById("createHwEndInput");
         const descEl = document.getElementById("createHwDescInput");
         const filesEl = document.getElementById("createHwFilesInput");
 
         const title = (titleEl?.value || "").trim();
-        const due = (dueEl?.value || "").trim();
+        const due = "";
         const end = (endEl?.value || "").trim();
         const desc = (descEl?.value || "").trim();
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
         if (!title && !desc && !files.length) return;
-        if (due && end && end <= due) {
-            alert("Thời gian kết thúc phải sau thời gian bắt đầu.");
-            return;
-        }
+        if (!hwEndIsValid(end)) return;
 
         createHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
         if (titleEl) titleEl.value = "";
-        if (dueEl) dueEl.value = "";
         if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
         if (filesEl) filesEl.value = "";
@@ -2433,33 +2469,32 @@
         if (!vList || !dList || !hList || !hiddenContainer || !formEl) return;
 
         vList.innerHTML = createVideos.map((v, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('createVideos', ${idx}, 'create')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(v.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="createVideos.splice(${idx},1);renderCreateComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();createVideos.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
                 ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
             </div>
         `).join("");
 
         dList.innerHTML = createDocs.map((d, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('createDocs', ${idx}, 'create')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(d.note || (d.files.length ? (d.files.length + " tệp tài liệu") : "Tài liệu"))}</span>
-                    <button type="button" class="btn-remove-mini" onclick="createDocs.splice(${idx},1);renderCreateComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();createDocs.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
                 ${d.files.length ? `<div class="saved-files-tags">${d.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");
 
         hList.innerHTML = createHws.map((h, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('createHws', ${idx}, 'create')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(h.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="createHws.splice(${idx},1);renderCreateComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();createHws.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
-                ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
-                ${h.end ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.end.replace("T", " "))}</div>` : ""}
+                <div class="saved-item-sub">Hạn nộp: ${h.end ? escapeHtml(h.end.replace("T", " ")) : "1 tuần kể từ lúc lưu"}</div>
                 ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
@@ -2516,6 +2551,85 @@
     const editNewVideos = [];
     const editNewDocs = [];
     const editNewHws = [];
+    let editingItem = null;          // { kind: "video" | "doc" | "hw", id }
+    const editedVideos = {};
+    const editedDocs = {};
+    const editedHws = {};
+
+    function findExisting(kind, id) {
+        if (!editingLessonObj) return null;
+        const list = kind === "video" ? editingLessonObj.videos : kind === "doc" ? editingLessonObj.documents : editingLessonObj.homeworks;
+        return (list || []).find(x => x && x.id === id) || null;
+    }
+
+    function setEditButtons() {
+        const kinds = { video: "Video", doc: "Doc", hw: "Hw" };
+        Object.keys(kinds).forEach(k => {
+            const K = kinds[k];
+            const on = editingItem && editingItem.kind === k;
+            const btn = document.getElementById("edit" + K + "SaveBtn");
+            const cancel = document.getElementById("edit" + K + "CancelBtn");
+            const note = document.getElementById("edit" + K + "EditingNote");
+            if (btn) btn.textContent = on ? "Cập nhật" : "Lưu";
+            if (cancel) cancel.style.display = on ? "" : "none";
+            if (note && !on) { note.style.display = "none"; note.textContent = ""; }
+        });
+    }
+
+    function clearEditInputs(kind) {
+        const ids = kind === "video" ? ["editVideoTitleInput", "editVideoUrlInput"]
+            : kind === "doc" ? ["editDocNoteInput", "editDocFilesInput"]
+            : ["editHwTitleInput", "editHwEndInput", "editHwDescInput", "editHwFilesInput"];
+        ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+    }
+
+    // Bấm vào video / tài liệu / bài tập đã có: đưa toàn bộ thông tin lên form để sửa.
+    function startEditExisting(kind, id) {
+        const orig = findExisting(kind, id);
+        if (!orig) return;
+        if (editingItem) clearEditInputs(editingItem.kind);
+        clearEditInputs(kind);
+        editingItem = { kind, id };
+        const note = document.getElementById(kind === "video" ? "editVideoEditingNote" : kind === "doc" ? "editDocEditingNote" : "editHwEditingNote");
+        if (kind === "video") {
+            const v = editedVideos[id] || { title: orig.title, url: orig.contentOrUrl };
+            document.getElementById("editVideoTitleInput").value = v.title || "";
+            document.getElementById("editVideoUrlInput").value = v.url || "";
+            if (note) note.textContent = "Đang sửa video: " + (orig.title || "");
+            document.getElementById("editVideoTitleInput").focus();
+        } else if (kind === "doc") {
+            const d = editedDocs[id] || { note: orig.contentOrUrl || "", files: [] };
+            document.getElementById("editDocNoteInput").value = d.note || "";
+            setFilesOnInput(document.getElementById("editDocFilesInput"), d.files);
+            if (note) note.textContent = "Đang sửa tài liệu. Tệp hiện tại: " + (orig.fileName || "không có")
+                + ". Chọn tệp mới nếu muốn thay tệp này.";
+            document.getElementById("editDocNoteInput").focus();
+        } else {
+            const h = editedHws[id] || { title: orig.title, end: orig.endDateInput || toLocalInput(orig.endDate), desc: orig.description, files: [] };
+            document.getElementById("editHwTitleInput").value = h.title || "";
+            document.getElementById("editHwEndInput").value = h.end || "";
+            document.getElementById("editHwDescInput").value = h.desc || "";
+            setFilesOnInput(document.getElementById("editHwFilesInput"), h.files);
+            const names = (orig.files || []).map(f => f.fileName).join(", ");
+            if (note) note.textContent = "Đang sửa bài tập. Tệp đã đính kèm: " + (names || "không có")
+                + ". Chọn thêm tệp nếu muốn đính kèm thêm.";
+            document.getElementById("editHwTitleInput").focus();
+        }
+        if (note) note.style.display = "";
+        setEditButtons();
+        renderEditComposer();
+    }
+
+    function finishEditExisting() {
+        if (editingItem) clearEditInputs(editingItem.kind);
+        editingItem = null;
+        setEditButtons();
+        renderEditComposer();
+    }
+
+    function cancelEditExisting() {
+        finishEditExisting();
+    }
 
     if (editingLessonObj) {
         (editingLessonObj.videos || []).forEach(v => {
@@ -2534,6 +2648,12 @@
         const urlEl = document.getElementById("editVideoUrlInput");
         const title = (titleEl?.value || "").trim();
         const url = (urlEl?.value || "").trim();
+        if (editingItem && editingItem.kind === "video") {
+            if (!url) { alert("Link video không được để trống."); return; }
+            editedVideos[editingItem.id] = { title: title || url, url };
+            finishEditExisting();
+            return;
+        }
         if (!title && !url) return;
         editNewVideos.push({ title: title || url, url });
         if (titleEl) titleEl.value = "";
@@ -2546,6 +2666,11 @@
         const noteEl = document.getElementById("editDocNoteInput");
         const note = (noteEl?.value || "").trim();
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+        if (editingItem && editingItem.kind === "doc") {
+            editedDocs[editingItem.id] = { note, files: files.slice(0, 1) };
+            finishEditExisting();
+            return;
+        }
         if (!files.length && !note) return;
         editNewDocs.push({ note, files });
         if (filesEl) filesEl.value = "";
@@ -2555,25 +2680,26 @@
 
     function addEditHwItem() {
         const titleEl = document.getElementById("editHwTitleInput");
-        const dueEl = document.getElementById("editHwDueInput");
         const endEl = document.getElementById("editHwEndInput");
         const descEl = document.getElementById("editHwDescInput");
         const filesEl = document.getElementById("editHwFilesInput");
 
         const title = (titleEl?.value || "").trim();
-        const due = (dueEl?.value || "").trim();
+        const due = "";
         const end = (endEl?.value || "").trim();
         const desc = (descEl?.value || "").trim();
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
-        if (!title && !desc && !files.length) return;
-        if (due && end && end <= due) {
-            alert("Thời gian kết thúc phải sau thời gian bắt đầu.");
+        if (editingItem && editingItem.kind === "hw") {
+            if (!hwEndIsValid(end)) return;
+            editedHws[editingItem.id] = { title: title || "Bài tập về nhà", end, desc, files };
+            finishEditExisting();
             return;
         }
+        if (!title && !desc && !files.length) return;
+        if (!hwEndIsValid(end)) return;
 
         editNewHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
         if (titleEl) titleEl.value = "";
-        if (dueEl) dueEl.value = "";
         if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
         if (filesEl) filesEl.value = "";
@@ -2594,66 +2720,80 @@
         const existingDocs = (editingLessonObj.documents || []).filter(d => keptMaterialIds.includes(d.id));
         const existingHws = (editingLessonObj.homeworks || []).filter(h => keptHomeworkIds.includes(h.id));
 
-        let vHtml = existingVideos.map(v => `
-            <div class="saved-item-card">
+        const isEd = (k, id) => editingItem && editingItem.kind === k && editingItem.id === id ? " is-editing" : "";
+        const badge = '<span class="edited-badge">đã sửa</span>';
+        let vHtml = existingVideos.map(v => {
+            const e = editedVideos[v.id];
+            const t = e ? e.title : v.title;
+            const u = e ? e.url : v.contentOrUrl;
+            return `
+            <div class="saved-item-card clickable${isEd("video", v.id)}" title="Bấm để sửa" onclick="startEditExisting('video', ${v.id})">
                 <div class="saved-item-top">
-                    <span>${escapeHtml(v.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeKeptMaterial(${v.id})">Gỡ</button>
+                    <span>${escapeHtml(t)}${e ? badge : ""}</span>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();removeKeptMaterial(${v.id})">Gỡ</button>
                 </div>
-                ${v.contentOrUrl ? `<div class="saved-item-sub">${escapeHtml(v.contentOrUrl)}</div>` : ""}
-            </div>
-        `).join("");
+                ${u ? `<div class="saved-item-sub">${escapeHtml(u)}</div>` : ""}
+            </div>`;
+        }).join("");
         vHtml += editNewVideos.map((v, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('editNewVideos', ${idx}, 'edit')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(v.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="editNewVideos.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();editNewVideos.splice(${idx},1);renderEditComposer();">Gỡ</button>
                 </div>
                 ${v.url ? `<div class="saved-item-sub">${escapeHtml(v.url)}</div>` : ""}
             </div>
         `).join("");
         vList.innerHTML = vHtml;
 
-        let dHtml = existingDocs.map(d => `
-            <div class="saved-item-card">
+        let dHtml = existingDocs.map(d => {
+            const e = editedDocs[d.id];
+            const name = e && e.files && e.files.length ? e.files[0].name : (d.fileName || d.title || "Tài liệu");
+            const n = e ? e.note : d.contentOrUrl;
+            return `
+            <div class="saved-item-card clickable${isEd("doc", d.id)}" title="Bấm để sửa" onclick="startEditExisting('doc', ${d.id})">
                 <div class="saved-item-top">
-                    <span>${escapeHtml(d.fileName || d.title || "Tài liệu")}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeKeptMaterial(${d.id})">Gỡ</button>
+                    <span>${escapeHtml(name)}${e ? badge : ""}</span>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();removeKeptMaterial(${d.id})">Gỡ</button>
                 </div>
-                ${d.contentOrUrl ? `<div class="saved-item-sub">${escapeHtml(d.contentOrUrl)}</div>` : ""}
-            </div>
-        `).join("");
+                ${n ? `<div class="saved-item-sub">${escapeHtml(n)}</div>` : ""}
+            </div>`;
+        }).join("");
         dHtml += editNewDocs.map((d, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('editNewDocs', ${idx}, 'edit')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(d.note || (d.files.length ? (d.files.length + " tệp tài liệu") : "Tài liệu"))}</span>
-                    <button type="button" class="btn-remove-mini" onclick="editNewDocs.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();editNewDocs.splice(${idx},1);renderEditComposer();">Gỡ</button>
                 </div>
                 ${d.files.length ? `<div class="saved-files-tags">${d.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");
         dList.innerHTML = dHtml;
 
-        let hHtml = existingHws.map(h => `
-            <div class="saved-item-card">
+        let hHtml = existingHws.map(h => {
+            const e = editedHws[h.id];
+            const t = e ? e.title : h.title;
+            const end = e && e.end ? e.end.replace("T", " ") : (h.endDate || "");
+            const desc = e ? e.desc : h.description;
+            const files = (h.files || []).map(f => f.fileName).concat(e && e.files ? e.files.map(f => f.name + " (mới)") : []);
+            return `
+            <div class="saved-item-card clickable${isEd("hw", h.id)}" title="Bấm để sửa" onclick="startEditExisting('hw', ${h.id})">
                 <div class="saved-item-top">
-                    <span>${escapeHtml(h.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="removeKeptHomework(${h.id})">Gỡ</button>
+                    <span>${escapeHtml(t)}${e ? badge : ""}</span>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();removeKeptHomework(${h.id})">Gỡ</button>
                 </div>
-                ${h.dueDate ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.dueDate)}</div>` : ""}
-                ${h.endDate ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.endDate)}</div>` : ""}
-                ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
-                ${(h.files && h.files.length) ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.fileName)}</span>`).join("")}</div>` : ""}
-            </div>
-        `).join("");
+                ${end ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(end)}</div>` : ""}
+                ${desc ? `<div class="saved-item-sub">${escapeHtml(desc)}</div>` : ""}
+                ${files.length ? `<div class="saved-files-tags">${files.map(f => `<span class="file-pill">${escapeHtml(f)}</span>`).join("")}</div>` : ""}
+            </div>`;
+        }).join("");
         hHtml += editNewHws.map((h, idx) => `
-            <div class="saved-item-card">
+            <div class="saved-item-card clickable" title="Bấm để sửa lại" onclick="popNewItem('editNewHws', ${idx}, 'edit')">
                 <div class="saved-item-top">
                     <span>${escapeHtml(h.title)}</span>
-                    <button type="button" class="btn-remove-mini" onclick="editNewHws.splice(${idx},1);renderEditComposer();">Gỡ</button>
+                    <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();editNewHws.splice(${idx},1);renderEditComposer();">Gỡ</button>
                 </div>
-                ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
-                ${h.end ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.end.replace("T", " "))}</div>` : ""}
+                <div class="saved-item-sub">Hạn nộp: ${h.end ? escapeHtml(h.end.replace("T", " ")) : "1 tuần kể từ lúc lưu"}</div>
                 ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
@@ -2707,16 +2847,63 @@
             });
         });
 
+        const appendFile = (name, file) => {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            const fi = document.createElement("input");
+            fi.type = "file";
+            fi.name = name;
+            fi.className = "synced-edit-file-input";
+            fi.style.display = "none";
+            fi.files = dt.files;
+            formEl.appendChild(fi);
+        };
+        Object.keys(editedVideos).forEach(k => {
+            const id = Number(k);
+            if (!keptMaterialIds.includes(id)) return;
+            const e = editedVideos[k];
+            dynHtml += `<input type="hidden" name="editVideoIds" value="${id}">`;
+            dynHtml += `<input type="hidden" name="editVideoTitles" value="${escapeHtml(e.title)}">`;
+            dynHtml += `<input type="hidden" name="editVideoUrls" value="${escapeHtml(e.url)}">`;
+        });
+        Object.keys(editedDocs).forEach(k => {
+            const id = Number(k);
+            if (!keptMaterialIds.includes(id)) return;
+            const e = editedDocs[k];
+            const files = e.files || [];
+            dynHtml += `<input type="hidden" name="editDocIds" value="${id}">`;
+            dynHtml += `<input type="hidden" name="editDocNotes" value="${escapeHtml(e.note)}">`;
+            dynHtml += `<input type="hidden" name="editDocFileCounts" value="${files.length}">`;
+            files.forEach(f => appendFile("editDocFiles", f));
+        });
+        Object.keys(editedHws).forEach(k => {
+            const id = Number(k);
+            if (!keptHomeworkIds.includes(id)) return;
+            const e = editedHws[k];
+            const files = e.files || [];
+            dynHtml += `<input type="hidden" name="editHwIds" value="${id}">`;
+            dynHtml += `<input type="hidden" name="editHwTitles" value="${escapeHtml(e.title)}">`;
+            dynHtml += `<input type="hidden" name="editHwDescs" value="${escapeHtml(e.desc || "")}">`;
+            dynHtml += `<input type="hidden" name="editHwEnds" value="${escapeHtml(e.end || "")}">`;
+            dynHtml += `<input type="hidden" name="editHwFileCounts" value="${files.length}">`;
+            files.forEach(f => appendFile("editHwFiles", f));
+        });
+
         dynHiddenEl.innerHTML = dynHtml;
     }
 
     function removeKeptMaterial(matId) {
+        if (editingItem && editingItem.id === matId && editingItem.kind !== "hw") cancelEditExisting();
+        delete editedVideos[matId];
+        delete editedDocs[matId];
         const idx = keptMaterialIds.indexOf(matId);
         if (idx >= 0) keptMaterialIds.splice(idx, 1);
         renderEditComposer();
     }
 
     function removeKeptHomework(hwId) {
+        if (editingItem && editingItem.kind === "hw" && editingItem.id === hwId) cancelEditExisting();
+        delete editedHws[hwId];
         const idx = keptHomeworkIds.indexOf(hwId);
         if (idx >= 0) keptHomeworkIds.splice(idx, 1);
         renderEditComposer();

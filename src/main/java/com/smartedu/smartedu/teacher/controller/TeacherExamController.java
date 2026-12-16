@@ -60,9 +60,9 @@ public class TeacherExamController {
                                     + "LEFT JOIN classes c ON c.id_class = e.class_id "
                                     + "LEFT JOIN subjects s ON s.id_subject = e.subject_id "
                                     + "LEFT JOIN users u ON u.id_user = e.teacher_id "
-                                    + "WHERE e.class_id = :cId AND e.subject_id = :sId AND UPPER(e.exam_category) = :cat "
+                                    + "WHERE e.class_id IN (:cIds) AND e.subject_id = :sId AND UPPER(e.exam_category) = :cat "
                                     + "ORDER BY e.id_exam DESC LIMIT 1")
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", subjectId)
                     .setParameter("cat", cat)
                     .getResultList();
@@ -144,7 +144,7 @@ public class TeacherExamController {
             }
             resolvedDueDate = normalizeDateTimeString(dueDate);
         } else {
-            String cfgSchedule = String.valueOf(academicCfg.getOrDefault("scheduleRaw", "")).trim();
+            String cfgSchedule = scheduleRawOf(academicCfg);
             if (cfgSchedule.isEmpty() && dueDate != null && !dueDate.isBlank()) {
                 cfgSchedule = normalizeDateTimeString(dueDate);
             }
@@ -332,7 +332,11 @@ public class TeacherExamController {
             }
 
             RowMap academicCfg = resolveAcademicExamConfig(resolvedClassId, resolvedSubjectId, cat);
-            String liveSchedule = String.valueOf(academicCfg.getOrDefault("scheduleRaw", "")).trim();
+            // scheduleRaw là null khi không có lịch Academic (luôn như vậy với bài 15 phút);
+            // String.valueOf(null) cho ra chữ "null" và ghi đè mất thời gian bắt đầu giáo viên đã đặt.
+            Object liveRaw = academicCfg.get("scheduleRaw");
+            String liveSchedule = liveRaw != null ? String.valueOf(liveRaw).trim() : "";
+            if ("null".equalsIgnoreCase(liveSchedule)) liveSchedule = "";
             String finalDueToSave = !liveSchedule.isEmpty() ? liveSchedule : existingDue;
 
             int updated = entityManager.createNativeQuery(
@@ -377,6 +381,18 @@ public class TeacherExamController {
                                                 Integer subjectId,
                                                 String category,
                                                 String dueDate) {
+        if (examId == null || classId == null) return;
+        // Giao bài cho học sinh của mọi lớp cùng môn mà giáo viên này dạy
+        for (Integer cls : siblingClassIds(classId, subjectId)) {
+            syncAssignedExamToOneClass(examId, cls, subjectId, category, dueDate);
+        }
+    }
+
+    private void syncAssignedExamToOneClass(Long examId,
+                                            Integer classId,
+                                            Integer subjectId,
+                                            String category,
+                                            String dueDate) {
         if (examId == null || classId == null) return;
         try {
             Object existsObj = entityManager.createNativeQuery(
@@ -435,10 +451,10 @@ public class TeacherExamController {
             if (cat != null && !cat.isBlank()) {
                 List<?> list = entityManager.createNativeQuery(
                                 "SELECT id_exam FROM teacher_class_exams "
-                                        + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) "
+                                        + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) "
                                         + "AND UPPER(TRIM(exam_category)) = :cat ORDER BY id_exam DESC LIMIT 1"
                         )
-                        .setParameter("cId", classId)
+                        .setParameter("cIds", siblingClassIds(classId, subjectId))
                         .setParameter("sId", effSubj)
                         .setParameter("cat", cat)
                         .getResultList();
@@ -446,10 +462,10 @@ public class TeacherExamController {
             }
             List<?> fallback = entityManager.createNativeQuery(
                             "SELECT id_exam FROM teacher_class_exams "
-                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) "
+                                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) "
                                     + "ORDER BY id_exam DESC LIMIT 1"
                     )
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .getResultList();
             if (fallback != null && !fallback.isEmpty()) return fallback.get(0);
@@ -651,7 +667,7 @@ public class TeacherExamController {
         if ("QUIZ_15M".equals(cat)) {
             resolvedDue = normalizeDateTimeString(dueDate);
         } else {
-            String cfgSchedule = String.valueOf(academicCfg.getOrDefault("scheduleRaw", "")).trim();
+            String cfgSchedule = scheduleRawOf(academicCfg);
             if (cfgSchedule.isEmpty() && dueDate != null && !dueDate.isBlank()) {
                 cfgSchedule = normalizeDateTimeString(dueDate);
             }
@@ -1047,9 +1063,9 @@ public class TeacherExamController {
         try {
             List<?> rows = entityManager.createNativeQuery(
                             "SELECT id_exam, exam_category, approval_status, duration_minutes, due_date "
-                                    + "FROM teacher_class_exams WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)"
+                                    + "FROM teacher_class_exams WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)"
                     )
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .getResultList();
             for (Object raw : rows) {
@@ -1352,6 +1368,13 @@ public class TeacherExamController {
         return cfg;
     }
 
+    /** Lịch Academic dạng chuỗi; trả về "" khi không có lịch (không để lọt chữ "null"). */
+    private static String scheduleRawOf(Map<String, Object> cfg) {
+        Object v = cfg != null ? cfg.get("scheduleRaw") : null;
+        String s = v != null ? String.valueOf(v).trim() : "";
+        return "null".equalsIgnoreCase(s) ? "" : s;
+    }
+
     private String normalizeExamCategory(String raw) {
         if (raw == null || raw.isBlank()) return "QUIZ_15M";
         String c = raw.trim().toUpperCase(Locale.ROOT);
@@ -1447,9 +1470,9 @@ public class TeacherExamController {
         try {
             Object res = entityManager.createNativeQuery(
                             "SELECT COALESCE(MAX(display_order), 0) FROM teacher_class_exams "
-                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) AND UPPER(TRIM(exam_category)) = :cat"
+                                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) AND UPPER(TRIM(exam_category)) = :cat"
                     )
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .setParameter("cat", category.trim().toUpperCase(Locale.ROOT))
                     .getSingleResult();
@@ -1465,8 +1488,8 @@ public class TeacherExamController {
         try {
             List<?> rows = entityManager.createNativeQuery(
                             "SELECT exam_category, approval_status FROM teacher_class_exams "
-                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)")
-                    .setParameter("cId", classId)
+                                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)")
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", subjectId != null ? subjectId : 0)
                     .getResultList();
             for (Object raw : rows) {
@@ -1483,8 +1506,8 @@ public class TeacherExamController {
     private int countLessons(Integer classId, Integer subjectId) {
         try {
             Object v = entityManager.createNativeQuery(
-                            "SELECT COUNT(*) FROM teacher_lessons WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)")
-                    .setParameter("cId", classId)
+                            "SELECT COUNT(*) FROM teacher_lessons WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)")
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", subjectId != null ? subjectId : 0)
                     .getSingleResult();
             return v != null ? ((Number) v).intValue() : 0;
@@ -1499,15 +1522,15 @@ public class TeacherExamController {
         int maxExam = 0;
         try {
             Object r1 = entityManager.createNativeQuery(
-                    "SELECT COALESCE(MAX(lesson_order), 0) FROM teacher_lessons WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)"
-            ).setParameter("cId", classId).setParameter("sId", effSubj).getSingleResult();
+                    "SELECT COALESCE(MAX(lesson_order), 0) FROM teacher_lessons WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)"
+            ).setParameter("cIds", siblingClassIds(classId, subjectId)).setParameter("sId", effSubj).getSingleResult();
             if (r1 != null) maxLesson = ((Number) r1).intValue();
         } catch (Exception ignored) {
         }
         try {
             Object r2 = entityManager.createNativeQuery(
-                    "SELECT COALESCE(MAX(display_order), 0) FROM teacher_class_exams WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)"
-            ).setParameter("cId", classId).setParameter("sId", effSubj).getSingleResult();
+                    "SELECT COALESCE(MAX(display_order), 0) FROM teacher_class_exams WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)"
+            ).setParameter("cIds", siblingClassIds(classId, subjectId)).setParameter("sId", effSubj).getSingleResult();
             if (r2 != null) maxExam = ((Number) r2).intValue();
         } catch (Exception ignored) {
         }
@@ -1519,10 +1542,10 @@ public class TeacherExamController {
         int effSubj = subjectId != null ? subjectId : 0;
         try {
             String sql = "SELECT COUNT(*) FROM teacher_class_exams "
-                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) AND UPPER(TRIM(exam_category)) = :cat "
+                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) AND UPPER(TRIM(exam_category)) = :cat "
                     + (excludeExamId != null ? "AND id_exam <> :exId " : "");
             Query q = entityManager.createNativeQuery(sql)
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .setParameter("cat", category.trim().toUpperCase(Locale.ROOT));
             if (excludeExamId != null) q.setParameter("exId", excludeExamId);
@@ -1721,5 +1744,31 @@ public class TeacherExamController {
             this.gender = gender;
             this.avatar = avatar;
         }
+    }
+
+    /**
+     * Các lớp "cùng môn, cùng giáo viên": mọi lớp mà (các) giáo viên dạy môn này ở lớp classId cũng đang dạy môn đó.
+     * Bài học, bài tập, bài kiểm tra của giáo viên cho một môn được dùng chung cho tất cả các lớp này.
+     */
+    private List<Integer> siblingClassIds(Integer classId, Integer subjectId) {
+        List<Integer> ids = new ArrayList<>();
+        if (classId == null) {
+            ids.add(-1);
+            return ids;
+        }
+        ids.add(classId);
+        if (subjectId == null || subjectId <= 0) return ids;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT DISTINCT c2.class_id FROM class_subject_teachers c1 "
+                                    + "JOIN class_subject_teachers c2 ON c2.teacher_id = c1.teacher_id AND c2.subject_id = c1.subject_id "
+                                    + "WHERE c1.class_id = :cId AND c1.subject_id = :sId AND c2.class_id IS NOT NULL")
+                    .setParameter("cId", classId).setParameter("sId", subjectId).getResultList();
+            for (Object o : rows) {
+                if (o instanceof Number n && !ids.contains(n.intValue())) ids.add(n.intValue());
+            }
+        } catch (Exception ignored) {
+        }
+        return ids;
     }
 }

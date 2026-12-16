@@ -828,6 +828,19 @@ public class TeacherLessonController {
                                @RequestParam(value = "hwDescriptions", required = false) List<String> hwDescriptions,
                                @RequestParam(value = "hwFileCounts", required = false) List<Integer> hwFileCounts,
                                @RequestParam(value = "hwFiles", required = false) List<MultipartFile> hwFiles,
+                               @RequestParam(value = "editVideoIds", required = false) List<Long> editVideoIds,
+                               @RequestParam(value = "editVideoTitles", required = false) List<String> editVideoTitles,
+                               @RequestParam(value = "editVideoUrls", required = false) List<String> editVideoUrls,
+                               @RequestParam(value = "editDocIds", required = false) List<Long> editDocIds,
+                               @RequestParam(value = "editDocNotes", required = false) List<String> editDocNotes,
+                               @RequestParam(value = "editDocFileCounts", required = false) List<Integer> editDocFileCounts,
+                               @RequestParam(value = "editDocFiles", required = false) List<MultipartFile> editDocFiles,
+                               @RequestParam(value = "editHwIds", required = false) List<Long> editHwIds,
+                               @RequestParam(value = "editHwTitles", required = false) List<String> editHwTitles,
+                               @RequestParam(value = "editHwDescs", required = false) List<String> editHwDescs,
+                               @RequestParam(value = "editHwEnds", required = false) List<String> editHwEnds,
+                               @RequestParam(value = "editHwFileCounts", required = false) List<Integer> editHwFileCounts,
+                               @RequestParam(value = "editHwFiles", required = false) List<MultipartFile> editHwFiles,
                                RedirectAttributes ra) {
         try {
             entityManager.createNativeQuery(
@@ -844,6 +857,10 @@ public class TeacherLessonController {
 
             deleteUnkeptMaterials(lessonId, keepMaterialIds);
             deleteUnkeptHomeworks(lessonId, keepHomeworkIds);
+            applyExistingItemEdits(lessonId,
+                    editVideoIds, editVideoTitles, editVideoUrls,
+                    editDocIds, editDocNotes, editDocFileCounts, editDocFiles,
+                    editHwIds, editHwTitles, editHwDescs, editHwEnds, editHwFileCounts, editHwFiles);
 
             List<String> validVideoTitles = new ArrayList<>();
             List<String> validVideos = new ArrayList<>();
@@ -975,6 +992,117 @@ public class TeacherLessonController {
             }
         }
         return totalSavedHws;
+    }
+
+    private static String at(List<String> list, int i) {
+        return list != null && i < list.size() && list.get(i) != null ? list.get(i).trim() : "";
+    }
+
+    private static int countAt(List<Integer> list, int i) {
+        return list != null && i < list.size() && list.get(i) != null ? Math.max(0, list.get(i)) : 0;
+    }
+
+    /** Sửa trực tiếp video, tài liệu, bài tập đã có của bài học (giữ nguyên mã, nên bài nộp của học sinh không bị mất). */
+    private void applyExistingItemEdits(long lessonId,
+                                        List<Long> videoIds, List<String> videoTitles, List<String> videoUrls,
+                                        List<Long> docIds, List<String> docNotes, List<Integer> docFileCounts, List<MultipartFile> docFiles,
+                                        List<Long> hwIds, List<String> hwTitles, List<String> hwDescs, List<String> hwEnds,
+                                        List<Integer> hwFileCounts, List<MultipartFile> hwFiles) throws Exception {
+        Path uploadDir = Paths.get(System.getProperty("java.io.tmpdir"), "smartedu-materials");
+        Files.createDirectories(uploadDir);
+
+        if (videoIds != null) {
+            for (int i = 0; i < videoIds.size(); i++) {
+                Long id = videoIds.get(i);
+                if (id == null) continue;
+                String url = at(videoUrls, i);
+                String title = at(videoTitles, i);
+                if (url.isEmpty() && title.isEmpty()) continue;
+                entityManager.createNativeQuery(
+                                "UPDATE teacher_lesson_materials SET title = :t, content_or_url = :u "
+                                        + "WHERE id_material = :id AND lesson_id = :lId AND material_type = 'VIDEO'")
+                        .setParameter("t", title.isEmpty() ? url : title)
+                        .setParameter("u", url)
+                        .setParameter("id", id).setParameter("lId", lessonId)
+                        .executeUpdate();
+            }
+        }
+
+        List<MultipartFile> dFiles = docFiles != null ? docFiles : Collections.emptyList();
+        int dCursor = 0;
+        if (docIds != null) {
+            for (int i = 0; i < docIds.size(); i++) {
+                Long id = docIds.get(i);
+                int cnt = countAt(docFileCounts, i);
+                MultipartFile newFile = null;
+                for (int k = 0; k < cnt && dCursor < dFiles.size(); k++, dCursor++) {
+                    MultipartFile mf = dFiles.get(dCursor);
+                    if (newFile == null && mf != null && !mf.isEmpty()) newFile = mf;
+                }
+                if (id == null) continue;
+                String note = at(docNotes, i);
+                if (newFile != null) {
+                    String orig = newFile.getOriginalFilename() != null
+                            ? Paths.get(newFile.getOriginalFilename()).getFileName().toString() : "document";
+                    String stored = UUID.randomUUID() + "_" + orig;
+                    Files.copy(newFile.getInputStream(), uploadDir.resolve(stored), StandardCopyOption.REPLACE_EXISTING);
+                    entityManager.createNativeQuery(
+                                    "UPDATE teacher_lesson_materials SET title = :t, content_or_url = :n, file_name = :f, stored_file_name = :sf "
+                                            + "WHERE id_material = :id AND lesson_id = :lId AND material_type = 'DOCUMENT'")
+                            .setParameter("t", orig).setParameter("n", note)
+                            .setParameter("f", orig).setParameter("sf", stored)
+                            .setParameter("id", id).setParameter("lId", lessonId)
+                            .executeUpdate();
+                } else {
+                    entityManager.createNativeQuery(
+                                    "UPDATE teacher_lesson_materials SET content_or_url = :n, "
+                                            + "title = CASE WHEN file_name IS NULL OR file_name = '' THEN :n ELSE title END "
+                                            + "WHERE id_material = :id AND lesson_id = :lId AND material_type = 'DOCUMENT'")
+                            .setParameter("n", note)
+                            .setParameter("id", id).setParameter("lId", lessonId)
+                            .executeUpdate();
+                }
+            }
+        }
+
+        List<MultipartFile> hFiles = hwFiles != null ? hwFiles : Collections.emptyList();
+        int hCursor = 0;
+        if (hwIds != null) {
+            ensureHomeworkEndDateColumn();
+            for (int i = 0; i < hwIds.size(); i++) {
+                Long id = hwIds.get(i);
+                int cnt = countAt(hwFileCounts, i);
+                List<MultipartFile> added = new ArrayList<>();
+                for (int k = 0; k < cnt && hCursor < hFiles.size(); k++, hCursor++) {
+                    MultipartFile mf = hFiles.get(hCursor);
+                    if (mf != null && !mf.isEmpty()) added.add(mf);
+                }
+                if (id == null) continue;
+                String title = at(hwTitles, i);
+                String end = at(hwEnds, i).replace('T', ' ');
+                int updated = entityManager.createNativeQuery(
+                                "UPDATE teacher_lesson_homeworks SET title = :t, description = :d, "
+                                        + "end_date = CASE WHEN :e <> '' THEN :e ELSE end_date END "
+                                        + "WHERE id_homework = :id AND lesson_id = :lId")
+                        .setParameter("t", title.isEmpty() ? "Bài tập về nhà" : title)
+                        .setParameter("d", at(hwDescs, i))
+                        .setParameter("e", end)
+                        .setParameter("id", id).setParameter("lId", lessonId)
+                        .executeUpdate();
+                if (updated == 0) continue;
+                for (MultipartFile mf : added) {
+                    String orig = mf.getOriginalFilename() != null
+                            ? Paths.get(mf.getOriginalFilename()).getFileName().toString() : "homework-file";
+                    String stored = UUID.randomUUID() + "_" + orig;
+                    Files.copy(mf.getInputStream(), uploadDir.resolve(stored), StandardCopyOption.REPLACE_EXISTING);
+                    entityManager.createNativeQuery(
+                                    "INSERT INTO teacher_lesson_homework_files (homework_id, file_name, stored_file_name) "
+                                            + "VALUES (:hwId, :fileName, :storedFileName)")
+                            .setParameter("hwId", id).setParameter("fileName", orig).setParameter("storedFileName", stored)
+                            .executeUpdate();
+                }
+            }
+        }
     }
 
     private void deleteUnkeptMaterials(long lessonId, List<Long> keepMaterialIds) {
@@ -1113,6 +1241,10 @@ public class TeacherLessonController {
                     ? hwDueDates.get(h).replace('T', ' ').trim() : "";
             String hEnd = (hwEndDates != null && h < hwEndDates.size() && hwEndDates.get(h) != null)
                     ? hwEndDates.get(h).replace('T', ' ').trim() : "";
+            if (hDue.isEmpty()) {
+                // Bài tập không còn chọn thời gian bắt đầu: mở cho học sinh ngay khi lưu
+                hDue = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            }
             if (hEnd.isEmpty() && !hDue.isEmpty()) {
                 LocalDateTime startAt = parseFlexibleDateTime(hDue);
                 if (startAt != null) {
@@ -1265,7 +1397,14 @@ public class TeacherLessonController {
                 item.put("dueDate", !rawDue.isBlank() ? rawDue : "Không giới hạn");
                 item.put("dueDateInput", inputDue);
                 String rawEnd = h.length > 5 && h[5] != null ? String.valueOf(h[5]).trim() : "";
+                if (rawEnd.isBlank() && !rawDue.isBlank()) {
+                    LocalDateTime st = parseFlexibleDateTime(rawDue);
+                    if (st != null) rawEnd = st.plusDays(7).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                }
                 item.put("endDate", rawEnd);
+                String inputEnd = rawEnd.isBlank() ? "" : rawEnd.replace(" ", "T");
+                if (inputEnd.length() > 16) inputEnd = inputEnd.substring(0, 16);
+                item.put("endDateInput", inputEnd);
                 item.put("files", hwFilesByHwId.getOrDefault(hwId, new RowList()));
                 map.computeIfAbsent(lId, k -> new RowList()).add(item);
             }
