@@ -497,7 +497,9 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr class="enrolled-row" th:each="l : ${lessonItems}">
+                    <tr class="enrolled-row" th:each="l : ${lessonItems}"
+                        th:classappend="${l['detailUrl'] != null} ? ' row-link' : ''"
+                        th:attr="data-href=${l['detailUrl']}">
                         <td th:text="${'#' + l['order']}">#1</td>
                         <td>
                             <strong th:text="${l['title']}">Bài học</strong>
@@ -706,6 +708,9 @@
             window.history.replaceState(null, "", url.toString());
         }
         buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+        document.querySelectorAll("tr.row-link[data-href]").forEach(tr => {
+            tr.addEventListener("click", () => { window.location.href = tr.dataset.href; });
+        });
         show(initialTab);
     })();
 </script>

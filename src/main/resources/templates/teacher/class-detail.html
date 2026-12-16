@@ -1138,15 +1138,15 @@
             </button>
             <button type="button" id="btnActionMidterm" class="action-btn"
                     th:classappend="${activeView == 'create-midterm'} ? ' active' : ''"
-                    th:disabled="${midtermAssigned == true}"
-                    th:title="${midtermAssigned == true ? 'Bài giữa kỳ đã được duyệt và giao, không thể tạo thêm' : 'Tạo bài giữa kỳ'}"
+                    th:disabled="${midtermAssigned == true or hasLessons == false}"
+                    th:title="${midtermAssigned == true ? 'Bài giữa kỳ đã được duyệt và giao, không thể tạo thêm' : (hasLessons == false ? 'Cần có ít nhất 1 bài học trước khi tạo bài giữa kỳ' : 'Tạo bài giữa kỳ')}"
                     onclick="openExamCreator('MIDTERM', 'btnActionMidterm')">
                 <span>Tạo bài giữa kỳ</span>
             </button>
             <button type="button" id="btnActionFinal" class="action-btn"
                     th:classappend="${activeView == 'create-final'} ? ' active' : ''"
-                    th:disabled="${finalAssigned == true}"
-                    th:title="${finalAssigned == true ? 'Bài cuối kỳ đã được duyệt và giao, không thể tạo thêm' : 'Tạo bài cuối kỳ'}"
+                    th:disabled="${finalAssigned == true or hasLessons == false}"
+                    th:title="${finalAssigned == true ? 'Bài cuối kỳ đã được duyệt và giao, không thể tạo thêm' : (hasLessons == false ? 'Cần có ít nhất 1 bài học trước khi tạo bài cuối kỳ' : 'Tạo bài cuối kỳ')}"
                     onclick="openExamCreator('FINAL', 'btnActionFinal')">
                 <span>Tạo bài cuối kỳ</span>
             </button>
@@ -1359,7 +1359,12 @@
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
                                 <label>Thời gian bắt đầu</label>
-                                <input type="datetime-local" id="editHwDueInput" class="form-control">
+                                <input type="datetime-local" id="editHwDueInput" class="form-control" onchange="autoFillHwEnd('edit')">
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
+                                <label>Thời gian kết thúc</label>
+                                <input type="datetime-local" id="editHwEndInput" class="form-control">
+                                <div style="font-size:12px;color:#64748b;margin-top:2px;">Tự đặt sau thời gian bắt đầu 1 tuần, bạn có thể sửa lại.</div>
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
                                 <label>Nội dung / yêu cầu bài tập</label>
@@ -1463,7 +1468,12 @@
                                 </div>
                                 <div class="form-field" style="margin-bottom:0;">
                                     <label>Thời gian bắt đầu</label>
-                                    <input type="datetime-local" id="createHwDueInput" class="form-control">
+                                    <input type="datetime-local" id="createHwDueInput" class="form-control" onchange="autoFillHwEnd('create')">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Thời gian kết thúc</label>
+                                    <input type="datetime-local" id="createHwEndInput" class="form-control">
+                                    <div style="font-size:12px;color:#64748b;margin-top:2px;">Tự đặt sau thời gian bắt đầu 1 tuần, bạn có thể sửa lại.</div>
                                 </div>
                                 <div class="form-field" style="margin-bottom:0;">
                                     <label>Nội dung / yêu cầu bài tập</label>
@@ -2374,21 +2384,41 @@
         renderCreateComposer();
     }
 
+    // Chọn thời gian bắt đầu thì thời gian kết thúc tự đặt sau đó 1 tuần (vẫn sửa lại được).
+    function autoFillHwEnd(prefix) {
+        const dueEl = document.getElementById(prefix + "HwDueInput");
+        const endEl = document.getElementById(prefix + "HwEndInput");
+        if (!dueEl || !endEl || !dueEl.value) return;
+        const d = new Date(dueEl.value);
+        if (isNaN(d.getTime())) return;
+        d.setDate(d.getDate() + 7);
+        const pad = n => String(n).padStart(2, "0");
+        endEl.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate())
+            + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
     function addCreateHwItem() {
         const titleEl = document.getElementById("createHwTitleInput");
         const dueEl = document.getElementById("createHwDueInput");
+        const endEl = document.getElementById("createHwEndInput");
         const descEl = document.getElementById("createHwDescInput");
         const filesEl = document.getElementById("createHwFilesInput");
 
         const title = (titleEl?.value || "").trim();
         const due = (dueEl?.value || "").trim();
+        const end = (endEl?.value || "").trim();
         const desc = (descEl?.value || "").trim();
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
         if (!title && !desc && !files.length) return;
+        if (due && end && end <= due) {
+            alert("Thời gian kết thúc phải sau thời gian bắt đầu.");
+            return;
+        }
 
-        createHws.push({ title: title || "Bài tập về nhà", due, desc, files });
+        createHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
         if (titleEl) titleEl.value = "";
         if (dueEl) dueEl.value = "";
+        if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
         if (filesEl) filesEl.value = "";
         renderCreateComposer();
@@ -2429,6 +2459,7 @@
                     <button type="button" class="btn-remove-mini" onclick="createHws.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
                 ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
+                ${h.end ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.end.replace("T", " "))}</div>` : ""}
                 ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
@@ -2461,6 +2492,7 @@
         createHws.forEach(h => {
             hiddenHtml += `<input type="hidden" name="hwTitles" value="${escapeHtml(h.title)}">`;
             hiddenHtml += `<input type="hidden" name="hwDueDates" value="${escapeHtml(h.due)}">`;
+            hiddenHtml += `<input type="hidden" name="hwEndDates" value="${escapeHtml(h.end || "")}">`;
             hiddenHtml += `<input type="hidden" name="hwDescriptions" value="${escapeHtml(h.desc)}">`;
             hiddenHtml += `<input type="hidden" name="hwFileCounts" value="${h.files.length}">`;
             h.files.forEach(file => {
@@ -2524,18 +2556,25 @@
     function addEditHwItem() {
         const titleEl = document.getElementById("editHwTitleInput");
         const dueEl = document.getElementById("editHwDueInput");
+        const endEl = document.getElementById("editHwEndInput");
         const descEl = document.getElementById("editHwDescInput");
         const filesEl = document.getElementById("editHwFilesInput");
 
         const title = (titleEl?.value || "").trim();
         const due = (dueEl?.value || "").trim();
+        const end = (endEl?.value || "").trim();
         const desc = (descEl?.value || "").trim();
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
         if (!title && !desc && !files.length) return;
+        if (due && end && end <= due) {
+            alert("Thời gian kết thúc phải sau thời gian bắt đầu.");
+            return;
+        }
 
-        editNewHws.push({ title: title || "Bài tập về nhà", due, desc, files });
+        editNewHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
         if (titleEl) titleEl.value = "";
         if (dueEl) dueEl.value = "";
+        if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
         if (filesEl) filesEl.value = "";
         renderEditComposer();
@@ -2602,6 +2641,7 @@
                     <button type="button" class="btn-remove-mini" onclick="removeKeptHomework(${h.id})">Gỡ</button>
                 </div>
                 ${h.dueDate ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.dueDate)}</div>` : ""}
+                ${h.endDate ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.endDate)}</div>` : ""}
                 ${h.description ? `<div class="saved-item-sub">${escapeHtml(h.description)}</div>` : ""}
                 ${(h.files && h.files.length) ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.fileName)}</span>`).join("")}</div>` : ""}
             </div>
@@ -2613,6 +2653,7 @@
                     <button type="button" class="btn-remove-mini" onclick="editNewHws.splice(${idx},1);renderEditComposer();">Gỡ</button>
                 </div>
                 ${h.due ? `<div class="saved-item-sub">Bắt đầu: ${escapeHtml(h.due.replace("T", " "))}</div>` : ""}
+                ${h.end ? `<div class="saved-item-sub">Kết thúc: ${escapeHtml(h.end.replace("T", " "))}</div>` : ""}
                 ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
@@ -2650,6 +2691,7 @@
         editNewHws.forEach(h => {
             dynHtml += `<input type="hidden" name="hwTitles" value="${escapeHtml(h.title)}">`;
             dynHtml += `<input type="hidden" name="hwDueDates" value="${escapeHtml(h.due)}">`;
+            dynHtml += `<input type="hidden" name="hwEndDates" value="${escapeHtml(h.end || "")}">`;
             dynHtml += `<input type="hidden" name="hwDescriptions" value="${escapeHtml(h.desc)}">`;
             dynHtml += `<input type="hidden" name="hwFileCounts" value="${h.files.length}">`;
             h.files.forEach(file => {

@@ -1011,7 +1011,8 @@
                             th:attr="data-teacher-id=${item.teacherId},
                                      data-course-id=${item.courseId != null ? item.courseId : ''},
                                      data-class-id=${item.classId != null ? item.classId : ''},
-                                     data-subject-id=${item.subjectId != null ? item.subjectId : ''}">
+                                     data-subject-id=${item.subjectId != null ? item.subjectId : ''},
+                                     data-subject-ids=${item.subjectIds != null ? item.subjectIds : ''}">
                             <td th:text="${iter.index + 1}">1</td>
                             <td><strong th:text="${item.teacherName}">-</strong></td>
                             <td>
@@ -1021,8 +1022,8 @@
                                 <span th:if="${(item.className == null or #strings.isEmpty(item.className)) and (item.courseName == null or #strings.isEmpty(item.courseName))}">Toàn bộ</span>
                             </td>
                             <td>
-                                <span th:if="${item.subjectId != null and item.subjectId == 0}" class="pill-all-subjects" th:text="${item.subjectName}">Toàn bộ môn học</span>
-                                <span th:if="${item.subjectId == null or item.subjectId != 0}" th:text="${item.subjectName}">-</span>
+                                <span th:if="${item.subjectName == 'Toàn bộ môn học'}" class="pill-all-subjects" th:text="${item.subjectName}">Toàn bộ môn học</span>
+                                <span th:if="${item.subjectName != 'Toàn bộ môn học'}" th:text="${item.subjectName}">-</span>
                             </td>
                             <td><span class="pill-code" th:text="${item.classCount + ' lớp'}">0 lớp</span></td>
                             <td onclick="event.stopPropagation();">
@@ -1545,8 +1546,12 @@
             const classNum = clId ? Number(clId) : null;
             const subNum = sId ? Number(sId) : 0;
 
+            const rowSubjectIds = (row.getAttribute("data-subject-ids") || "")
+                .split(",").map(Number).filter(v => !isNaN(v) && v > 0);
             let initialSubjectIds = [];
-            if (subNum > 0) {
+            if (rowSubjectIds.length > 0) {
+                initialSubjectIds = rowSubjectIds;
+            } else if (subNum > 0) {
                 initialSubjectIds = [subNum];
             } else if (classNum) {
                 const assignedForClass = Array.from(getAssignedSubjectsSetForClass(classNum, false));

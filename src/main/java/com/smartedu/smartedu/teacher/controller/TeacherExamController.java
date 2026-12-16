@@ -112,8 +112,8 @@ public class TeacherExamController {
             return redirectDetail(classId, subjectId, "lessons", cat);
         }
 
-        if ("QUIZ_15M".equals(cat) && countLessons(classId, subjectId) == 0) {
-            ra.addFlashAttribute("flashError", "Cần có ít nhất 1 bài học trước khi tạo bài kiểm tra 15 phút.");
+        if (countLessons(classId, subjectId) == 0) {
+            ra.addFlashAttribute("flashError", "Cần có ít nhất 1 bài học trước khi tạo bài kiểm tra.");
             return redirectDetail(classId, subjectId, "lessons", cat);
         }
 

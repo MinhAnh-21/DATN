@@ -89,19 +89,19 @@ public class TeacherLessonController {
             int effSubjectId = subjectId != null ? subjectId : 0;
             nextLessonOrder = resolveLessonOrderBeforeUpcomingExams(classId, subjectId, null);
 
-            Map<Long, RowList> hwFilesByHwId = loadHomeworkFilesMap(classId);
+            Map<Long, RowList> hwFilesByHwId = loadHomeworkFilesMap(siblingClassIds(classId, subjectId));
             Map<Long, RowList> videosByLesson = new HashMap<>();
             Map<Long, RowList> docsByLesson = new HashMap<>();
             loadMaterialsMaps(videosByLesson, docsByLesson);
-            Map<Long, RowList> hwsByLesson = loadHomeworksByLessonMap(classId, hwFilesByHwId);
+            Map<Long, RowList> hwsByLesson = loadHomeworksByLessonMap(siblingClassIds(classId, subjectId), hwFilesByHwId);
 
             try {
                 List rawLessons = entityManager.createNativeQuery(
                         "SELECT id_lesson, lesson_order, title, summary, content, created_at "
                                 + "FROM teacher_lessons "
-                                + "WHERE class_id = :classId AND (:subjId = 0 OR subject_id = :subjId) "
+                                + "WHERE class_id IN (:classIds) AND (:subjId = 0 OR subject_id = :subjId) "
                                 + "ORDER BY created_at ASC, id_lesson ASC"
-                ).setParameter("classId", classId).setParameter("subjId", effSubjectId).getResultList();
+                ).setParameter("classIds", siblingClassIds(classId, subjectId)).setParameter("subjId", effSubjectId).getResultList();
 
                 for (Object raw : rawLessons) {
                     Object[] r = (Object[]) raw;
@@ -162,11 +162,11 @@ public class TeacherLessonController {
                             final int syncDur = ((Number) cfgSync.get("durationMinutes")).intValue();
                             transactionTemplate.executeWithoutResult(txStatus -> entityManager.createNativeQuery(
                                             "UPDATE teacher_class_exams SET due_date = :due, duration_minutes = :dur "
-                                                    + "WHERE class_id = :cId AND subject_id = :sId AND UPPER(exam_category) = :cat "
+                                                    + "WHERE class_id IN (:cIds) AND subject_id = :sId AND UPPER(exam_category) = :cat "
                                                     + "AND (due_date IS NULL OR due_date <> :due OR duration_minutes IS NULL OR duration_minutes <> :dur)")
                                     .setParameter("due", java.sql.Timestamp.valueOf(atDt))
                                     .setParameter("dur", syncDur)
-                                    .setParameter("cId", syncClassId)
+                                    .setParameter("cIds", siblingClassIds(syncClassId, syncSubjectId))
                                     .setParameter("sId", syncSubjectId)
                                     .setParameter("cat", syncCat)
                                     .executeUpdate());
@@ -180,9 +180,9 @@ public class TeacherLessonController {
                 List rawExams = entityManager.createNativeQuery(
                         "SELECT id_exam, title, exam_category, duration_minutes, due_date, approval_status, display_order, notes, mcq_question_ids, fill_question_ids, created_at "
                                 + "FROM teacher_class_exams "
-                                + "WHERE class_id = :classId AND (:subjId = 0 OR subject_id = :subjId) "
+                                + "WHERE class_id IN (:classIds) AND (:subjId = 0 OR subject_id = :subjId) "
                                 + "ORDER BY CASE WHEN display_order > 0 THEN display_order ELSE id_exam END ASC, id_exam ASC"
-                ).setParameter("classId", classId).setParameter("subjId", effSubjectId).getResultList();
+                ).setParameter("classIds", siblingClassIds(classId, subjectId)).setParameter("subjId", effSubjectId).getResultList();
 
                 for (Object raw : rawExams) {
                     Object[] r = (Object[]) raw;
@@ -485,10 +485,11 @@ public class TeacherLessonController {
         } catch (Exception ignored) {
         }
 
+        ensureHomeworkEndDateColumn();
         RowList homeworks = new RowList();
         try {
             List rawHws = entityManager.createNativeQuery(
-                            "SELECT id_homework, title, description, due_date "
+                            "SELECT id_homework, title, description, due_date, end_date "
                                     + "FROM teacher_lesson_homeworks WHERE lesson_id = :lId ORDER BY id_homework ASC"
                     )
                     .setParameter("lId", lessonId)
@@ -523,6 +524,7 @@ public class TeacherLessonController {
                 item.put("title", h[1] != null ? String.valueOf(h[1]) : "-");
                 item.put("description", h[2] != null ? String.valueOf(h[2]) : "");
                 item.put("dueDate", h[3] != null && !String.valueOf(h[3]).isBlank() ? String.valueOf(h[3]) : "Không giới hạn");
+                item.put("endDate", h.length > 4 && h[4] != null && !String.valueOf(h[4]).isBlank() ? String.valueOf(h[4]) : "Không giới hạn");
                 item.put("files", hwFiles);
                 homeworks.add(item);
             }
@@ -746,6 +748,7 @@ public class TeacherLessonController {
                                @RequestParam(value = "docFiles", required = false) List<MultipartFile> docFiles,
                                @RequestParam(value = "hwTitles", required = false) List<String> hwTitles,
                                @RequestParam(value = "hwDueDates", required = false) List<String> hwDueDates,
+                               @RequestParam(value = "hwEndDates", required = false) List<String> hwEndDates,
                                @RequestParam(value = "hwDescriptions", required = false) List<String> hwDescriptions,
                                @RequestParam(value = "hwFileCounts", required = false) List<Integer> hwFileCounts,
                                @RequestParam(value = "hwFiles", required = false) List<MultipartFile> hwFiles,
@@ -794,7 +797,7 @@ public class TeacherLessonController {
             saveLessonAttachments(lessonId, classId, subjectId,
                     validVideoTitles, validVideos,
                     docNotes, docFileCounts, allDocFiles,
-                    hwTitles, hwDueDates, hwDescriptions, hwFileCounts, allHwFiles);
+                    hwTitles, hwDueDates, hwEndDates, hwDescriptions, hwFileCounts, allHwFiles);
 
             ra.addFlashAttribute("flashSuccess", "Đã tạo bài học (thứ tự #" + resolvedOrder + ") và lưu video, tài liệu, bài tập.");
         } catch (Exception ex) {
@@ -821,6 +824,7 @@ public class TeacherLessonController {
                                @RequestParam(value = "docFiles", required = false) List<MultipartFile> docFiles,
                                @RequestParam(value = "hwTitles", required = false) List<String> hwTitles,
                                @RequestParam(value = "hwDueDates", required = false) List<String> hwDueDates,
+                               @RequestParam(value = "hwEndDates", required = false) List<String> hwEndDates,
                                @RequestParam(value = "hwDescriptions", required = false) List<String> hwDescriptions,
                                @RequestParam(value = "hwFileCounts", required = false) List<Integer> hwFileCounts,
                                @RequestParam(value = "hwFiles", required = false) List<MultipartFile> hwFiles,
@@ -851,7 +855,7 @@ public class TeacherLessonController {
             saveLessonAttachments(lessonId, classId, subjectId,
                     validVideoTitles, validVideos,
                     docNotes, docFileCounts, allDocFiles,
-                    hwTitles, hwDueDates, hwDescriptions, hwFileCounts, allHwFiles);
+                    hwTitles, hwDueDates, hwEndDates, hwDescriptions, hwFileCounts, allHwFiles);
 
             long remainingHws = ((Number) entityManager.createNativeQuery(
                     "SELECT COUNT(*) FROM teacher_lesson_homeworks WHERE lesson_id = :lId"
@@ -1034,9 +1038,11 @@ public class TeacherLessonController {
                                        List<MultipartFile> allDocFiles,
                                        List<String> hwTitles,
                                        List<String> hwDueDates,
+                                       List<String> hwEndDates,
                                        List<String> hwDescriptions,
                                        List<Integer> hwFileCounts,
                                        List<MultipartFile> allHwFiles) throws Exception {
+        ensureHomeworkEndDateColumn();
         for (int i = 0; i < validVideos.size(); i++) {
             entityManager.createNativeQuery(
                             "INSERT INTO teacher_lesson_materials (lesson_id, material_type, title, content_or_url, file_name, stored_file_name) "
@@ -1105,6 +1111,14 @@ public class TeacherLessonController {
                     ? hwTitles.get(h).trim() : "";
             String hDue = (hwDueDates != null && h < hwDueDates.size() && hwDueDates.get(h) != null)
                     ? hwDueDates.get(h).replace('T', ' ').trim() : "";
+            String hEnd = (hwEndDates != null && h < hwEndDates.size() && hwEndDates.get(h) != null)
+                    ? hwEndDates.get(h).replace('T', ' ').trim() : "";
+            if (hEnd.isEmpty() && !hDue.isEmpty()) {
+                LocalDateTime startAt = parseFlexibleDateTime(hDue);
+                if (startAt != null) {
+                    hEnd = startAt.plusDays(7).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                }
+            }
             String hDesc = (hwDescriptions != null && h < hwDescriptions.size() && hwDescriptions.get(h) != null)
                     ? hwDescriptions.get(h).trim() : "";
             int fCnt = (hwFileCounts != null && h < hwFileCounts.size() && hwFileCounts.get(h) != null)
@@ -1119,8 +1133,8 @@ public class TeacherLessonController {
             if (!hTitle.isBlank() || !hDesc.isBlank() || !groupFiles.isEmpty()) {
                 String finalTitle = !hTitle.isBlank() ? hTitle : "Bài tập về nhà";
                 entityManager.createNativeQuery(
-                                "INSERT INTO teacher_lesson_homeworks (lesson_id, class_id, subject_id, title, description, due_date) "
-                                        + "VALUES (:lId, :cId, :sId, :title, :desc, :due)"
+                                "INSERT INTO teacher_lesson_homeworks (lesson_id, class_id, subject_id, title, description, due_date, end_date) "
+                                        + "VALUES (:lId, :cId, :sId, :title, :desc, :due, :endDate)"
                         )
                         .setParameter("lId", lessonId)
                         .setParameter("cId", classId)
@@ -1128,6 +1142,7 @@ public class TeacherLessonController {
                         .setParameter("title", finalTitle)
                         .setParameter("desc", hDesc)
                         .setParameter("due", hDue)
+                        .setParameter("endDate", hEnd)
                         .executeUpdate();
 
                 long homeworkId = ((Number) entityManager.createNativeQuery("SELECT LAST_INSERT_ID()").getSingleResult()).longValue();
@@ -1151,15 +1166,15 @@ public class TeacherLessonController {
         }
     }
 
-    private Map<Long, RowList> loadHomeworkFilesMap(Integer classId) {
+    private Map<Long, RowList> loadHomeworkFilesMap(List<Integer> classIds) {
         Map<Long, RowList> map = new HashMap<>();
         try {
             List rawHwFiles = entityManager.createNativeQuery(
                     "SELECT f.id_hw_file, f.homework_id, f.file_name, f.stored_file_name "
                             + "FROM teacher_lesson_homework_files f "
                             + "JOIN teacher_lesson_homeworks h ON h.id_homework = f.homework_id "
-                            + "WHERE h.class_id = :classId ORDER BY f.id_hw_file ASC"
-            ).setParameter("classId", classId).getResultList();
+                            + "WHERE h.class_id IN (:classIds) ORDER BY f.id_hw_file ASC"
+            ).setParameter("classIds", classIds).getResultList();
             for (Object o : rawHwFiles) {
                 Object[] f = (Object[]) o;
                 if (f[1] == null) continue;
@@ -1207,13 +1222,34 @@ public class TeacherLessonController {
         }
     }
 
-    private Map<Long, RowList> loadHomeworksByLessonMap(Integer classId, Map<Long, RowList> hwFilesByHwId) {
+    private static volatile boolean homeworkEndDateColumnChecked = false;
+
+    /** Thêm cột end_date (thời gian kết thúc bài tập về nhà) vào bảng teacher_lesson_homeworks nếu chưa có. */
+    private void ensureHomeworkEndDateColumn() {
+        if (homeworkEndDateColumnChecked) return;
+        try {
+            Number n = (Number) entityManager.createNativeQuery(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                            + "AND TABLE_NAME = 'teacher_lesson_homeworks' AND COLUMN_NAME = 'end_date'"
+            ).getSingleResult();
+            if (n == null || n.longValue() == 0L) {
+                entityManager.createNativeQuery(
+                        "ALTER TABLE teacher_lesson_homeworks ADD COLUMN end_date VARCHAR(30) NULL"
+                ).executeUpdate();
+            }
+            homeworkEndDateColumnChecked = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private Map<Long, RowList> loadHomeworksByLessonMap(List<Integer> classIds, Map<Long, RowList> hwFilesByHwId) {
+        ensureHomeworkEndDateColumn();
         Map<Long, RowList> map = new HashMap<>();
         try {
             List rawHws = entityManager.createNativeQuery(
-                    "SELECT id_homework, lesson_id, title, description, due_date "
-                            + "FROM teacher_lesson_homeworks WHERE class_id = :classId ORDER BY id_homework ASC"
-            ).setParameter("classId", classId).getResultList();
+                    "SELECT id_homework, lesson_id, title, description, due_date, end_date "
+                            + "FROM teacher_lesson_homeworks WHERE class_id IN (:classIds) ORDER BY id_homework ASC"
+            ).setParameter("classIds", classIds).getResultList();
             for (Object o : rawHws) {
                 Object[] h = (Object[]) o;
                 if (h[1] == null) continue;
@@ -1228,6 +1264,8 @@ public class TeacherLessonController {
                 item.put("description", h[3] != null ? String.valueOf(h[3]) : "");
                 item.put("dueDate", !rawDue.isBlank() ? rawDue : "Không giới hạn");
                 item.put("dueDateInput", inputDue);
+                String rawEnd = h.length > 5 && h[5] != null ? String.valueOf(h[5]).trim() : "";
+                item.put("endDate", rawEnd);
                 item.put("files", hwFilesByHwId.getOrDefault(hwId, new RowList()));
                 map.computeIfAbsent(lId, k -> new RowList()).add(item);
             }
@@ -1333,10 +1371,10 @@ public class TeacherLessonController {
             List rows = entityManager.createNativeQuery(
                             "SELECT display_order, due_date, exam_category "
                                     + "FROM teacher_class_exams "
-                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) "
+                                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) "
                                     + "ORDER BY display_order ASC, id_exam ASC"
                     )
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .getResultList();
             for (Object raw : rows) {
@@ -1372,9 +1410,9 @@ public class TeacherLessonController {
         try {
             entityManager.createNativeQuery(
                             "UPDATE teacher_class_exams SET display_order = display_order + 1 "
-                                    + "WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId) AND display_order >= :ord"
+                                    + "WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId) AND display_order >= :ord"
                     )
-                    .setParameter("cId", classId)
+                    .setParameter("cIds", siblingClassIds(classId, subjectId))
                     .setParameter("sId", effSubj)
                     .setParameter("ord", targetOrder)
                     .executeUpdate();
@@ -1575,15 +1613,15 @@ public class TeacherLessonController {
         int maxExam = 0;
         try {
             Object r1 = entityManager.createNativeQuery(
-                    "SELECT COALESCE(MAX(lesson_order), 0) FROM teacher_lessons WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)"
-            ).setParameter("cId", classId).setParameter("sId", effSubj).getSingleResult();
+                    "SELECT COALESCE(MAX(lesson_order), 0) FROM teacher_lessons WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)"
+            ).setParameter("cIds", siblingClassIds(classId, subjectId)).setParameter("sId", effSubj).getSingleResult();
             if (r1 != null) maxLesson = ((Number) r1).intValue();
         } catch (Exception ignored) {
         }
         try {
             Object r2 = entityManager.createNativeQuery(
-                    "SELECT COALESCE(MAX(display_order), 0) FROM teacher_class_exams WHERE class_id = :cId AND (:sId = 0 OR subject_id = :sId)"
-            ).setParameter("cId", classId).setParameter("sId", effSubj).getSingleResult();
+                    "SELECT COALESCE(MAX(display_order), 0) FROM teacher_class_exams WHERE class_id IN (:cIds) AND (:sId = 0 OR subject_id = :sId)"
+            ).setParameter("cIds", siblingClassIds(classId, subjectId)).setParameter("sId", effSubj).getSingleResult();
             if (r2 != null) maxExam = ((Number) r2).intValue();
         } catch (Exception ignored) {
         }
@@ -1661,11 +1699,11 @@ public class TeacherLessonController {
                                             + "FROM teacher_homework_submissions hs "
                                             + "JOIN teacher_lesson_homeworks hw ON hw.id_homework = hs.homework_id "
                                             + "WHERE hs.student_id = :stId AND hs.score IS NOT NULL "
-                                            + "AND hw.class_id = :cId AND (:sId = 0 OR hw.subject_id = :sId) "
+                                            + "AND hw.class_id IN (:cIds) AND (:sId = 0 OR hw.subject_id = :sId) "
                                             + "GROUP BY hs.homework_id "
                                             + "ORDER BY best DESC")
                             .setParameter("stId", studentId)
-                            .setParameter("cId", classId)
+                            .setParameter("cIds", siblingClassIds(classId, subjectId))
                             .setParameter("sId", effSubjectId)
                             .setMaxResults(3)
                             .getResultList();
@@ -1681,10 +1719,10 @@ public class TeacherLessonController {
                                             + "FROM teacher_exam_submissions s "
                                             + "JOIN teacher_class_exams e ON e.id_exam = s.exam_id "
                                             + "WHERE s.student_id = :stId AND s.score IS NOT NULL "
-                                            + "AND e.class_id = :cId AND (:sId = 0 OR e.subject_id = :sId) "
+                                            + "AND e.class_id IN (:cIds) AND (:sId = 0 OR e.subject_id = :sId) "
                                             + "ORDER BY s.updated_at DESC")
                             .setParameter("stId", studentId)
-                            .setParameter("cId", classId)
+                            .setParameter("cIds", siblingClassIds(classId, subjectId))
                             .setParameter("sId", effSubjectId)
                             .getResultList();
                     for (Object raw : exRows) {
@@ -1779,6 +1817,32 @@ public class TeacherLessonController {
         model.addAttribute("currentUserRoleLabel", "Giáo viên");
         model.addAttribute("currentUserAvatarInitial", ctx.initial);
         model.addAttribute("activeMenu", activeMenu);
+    }
+
+    /**
+     * Các lớp "cùng môn, cùng giáo viên": mọi lớp mà (các) giáo viên dạy môn này ở lớp classId cũng đang dạy môn đó.
+     * Bài học, bài tập, bài kiểm tra của giáo viên cho một môn được dùng chung cho tất cả các lớp này.
+     */
+    private List<Integer> siblingClassIds(Integer classId, Integer subjectId) {
+        List<Integer> ids = new ArrayList<>();
+        if (classId == null) {
+            ids.add(-1);
+            return ids;
+        }
+        ids.add(classId);
+        if (subjectId == null || subjectId <= 0) return ids;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT DISTINCT c2.class_id FROM class_subject_teachers c1 "
+                                    + "JOIN class_subject_teachers c2 ON c2.teacher_id = c1.teacher_id AND c2.subject_id = c1.subject_id "
+                                    + "WHERE c1.class_id = :cId AND c1.subject_id = :sId AND c2.class_id IS NOT NULL")
+                    .setParameter("cId", classId).setParameter("sId", subjectId).getResultList();
+            for (Object o : rows) {
+                if (o instanceof Number n && !ids.contains(n.intValue())) ids.add(n.intValue());
+            }
+        } catch (Exception ignored) {
+        }
+        return ids;
     }
 
     private static class RowMap extends LinkedHashMap<String, Object> {

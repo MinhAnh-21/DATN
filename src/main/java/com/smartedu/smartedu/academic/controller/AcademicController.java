@@ -104,7 +104,8 @@ public class AcademicController {
             String className,
             Long subjectId,
             String subjectName,
-            int classCount
+            int classCount,
+            String subjectIds
     ) {
     }
 
@@ -3747,11 +3748,6 @@ public class AcademicController {
             }
         }
 
-        Map<Long, Set<Long>> classRequiredSubjectsCache = new LinkedHashMap<>();
-        for (Long cid : classNameMap.keySet()) {
-            Long coId = classToCourseMap.get(cid);
-            classRequiredSubjectsCache.put(cid, new LinkedHashSet<>(loadSubjectIdsOfClass(cid, coId)));
-        }
 
         Set<String> seenPairs = new LinkedHashSet<>();
         Map<String, Set<Long>> teacherClassAssignedSubjects = new LinkedHashMap<>();
@@ -3787,7 +3783,7 @@ public class AcademicController {
                             String cName = cid != null ? classNameMap.getOrDefault(cid, "Lớp #" + cid) : "";
                             String coName = coId != null ? courseNameMap.getOrDefault(coId, "Khóa #" + coId) : "";
                             int classCount = (cid != null) ? 1 : countClassesHavingSubject(sid, null, null);
-                            rawCstItems.add(new AssignmentItem(tid, tName, coId, coName, cid, cName, sid, sName, classCount));
+                            rawCstItems.add(new AssignmentItem(tid, tName, coId, coName, cid, cName, sid, sName, classCount, String.valueOf(sid)));
                             if (cid != null) {
                                 teacherClassAssignedSubjects
                                         .computeIfAbsent(tid + "_" + cid, k -> new LinkedHashSet<>())
@@ -3799,19 +3795,24 @@ public class AcademicController {
             }
         }
 
+        // Gộp các môn của cùng một giáo viên trong cùng một lớp thành một dòng.
+        // Chỉ ghi "Toàn bộ môn học" khi giáo viên được phân công đủ mọi môn có trong hệ thống
+        // (đúng với danh sách môn hiện trong form); còn lại liệt kê tên từng môn đã chọn.
+        Set<Long> allSubjectIdSet = new LinkedHashSet<>(subjectNameMap.keySet());
         Set<String> emittedCollapsedClassPairs = new LinkedHashSet<>();
         for (AssignmentItem item : rawCstItems) {
             if (item.classId() != null && item.classId() > 0) {
                 String tcKey = item.teacherId() + "_" + item.classId();
                 Set<Long> assignedSubs = teacherClassAssignedSubjects.getOrDefault(tcKey, Set.of());
-                Set<Long> classAllSubs = classRequiredSubjectsCache.getOrDefault(item.classId(), Set.of());
-
-                boolean coversAllSubjectsOfClass = !classAllSubs.isEmpty()
-                        && assignedSubs.size() >= classAllSubs.size()
-                        && assignedSubs.containsAll(classAllSubs);
-
-                if (coversAllSubjectsOfClass) {
+                if (assignedSubs.size() > 1) {
                     if (emittedCollapsedClassPairs.add(tcKey)) {
+                        boolean coversAll = !allSubjectIdSet.isEmpty() && assignedSubs.containsAll(allSubjectIdSet);
+                        String label = coversAll
+                                ? "Toàn bộ môn học"
+                                : assignedSubs.stream()
+                                .map(sid -> subjectNameMap.getOrDefault(sid, "Môn #" + sid))
+                                .collect(Collectors.joining(", "));
+                        String idsCsv = assignedSubs.stream().map(String::valueOf).collect(Collectors.joining(","));
                         result.add(new AssignmentItem(
                                 item.teacherId(),
                                 item.teacherName(),
@@ -3820,8 +3821,9 @@ public class AcademicController {
                                 item.classId(),
                                 item.className(),
                                 0L,
-                                "Toàn bộ môn học",
-                                1
+                                label,
+                                1,
+                                idsCsv
                         ));
                     }
                     continue;
@@ -3843,7 +3845,7 @@ public class AcademicController {
                             String tName = teacherNameMap.getOrDefault(tid, "GV #" + tid);
                             String sName = subjectNameMap.getOrDefault(sid, "Môn #" + sid);
                             int classCount = countClassesHavingSubject(sid, null, null);
-                            result.add(new AssignmentItem(tid, tName, null, "", null, "", sid, sName, classCount));
+                            result.add(new AssignmentItem(tid, tName, null, "", null, "", sid, sName, classCount, String.valueOf(sid)));
                         }
                     }
                 }

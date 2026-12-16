@@ -377,6 +377,14 @@ public class AcademicExamApprovalController {
 
     private void syncAssignedExamToStudentTable(Long examId, Integer classId, Integer subjectId, String category, String dueDate) {
         if (examId == null || classId == null) return;
+        // Giao bài cho học sinh của mọi lớp cùng môn mà giáo viên này dạy
+        for (Integer cls : siblingClassIds(classId, subjectId)) {
+            syncAssignedExamToOneClass(examId, cls, subjectId, category, dueDate);
+        }
+    }
+
+    private void syncAssignedExamToOneClass(Long examId, Integer classId, Integer subjectId, String category, String dueDate) {
+        if (examId == null || classId == null) return;
         try {
             Object existsObj = entityManager.createNativeQuery(
                             "SELECT COUNT(*) FROM information_schema.tables "
@@ -436,5 +444,31 @@ public class AcademicExamApprovalController {
         if (status.contains("PENDING")) return "Chờ Academic duyệt";
         if ("DRAFT".equals(status)) return "Bản nháp";
         return status;
+    }
+
+    /**
+     * Các lớp "cùng môn, cùng giáo viên": mọi lớp mà (các) giáo viên dạy môn này ở lớp classId cũng đang dạy môn đó.
+     * Bài học, bài tập, bài kiểm tra của giáo viên cho một môn được dùng chung cho tất cả các lớp này.
+     */
+    private List<Integer> siblingClassIds(Integer classId, Integer subjectId) {
+        List<Integer> ids = new ArrayList<>();
+        if (classId == null) {
+            ids.add(-1);
+            return ids;
+        }
+        ids.add(classId);
+        if (subjectId == null || subjectId <= 0) return ids;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT DISTINCT c2.class_id FROM class_subject_teachers c1 "
+                                    + "JOIN class_subject_teachers c2 ON c2.teacher_id = c1.teacher_id AND c2.subject_id = c1.subject_id "
+                                    + "WHERE c1.class_id = :cId AND c1.subject_id = :sId AND c2.class_id IS NOT NULL")
+                    .setParameter("cId", classId).setParameter("sId", subjectId).getResultList();
+            for (Object o : rows) {
+                if (o instanceof Number n && !ids.contains(n.intValue())) ids.add(n.intValue());
+            }
+        } catch (Exception ignored) {
+        }
+        return ids;
     }
 }

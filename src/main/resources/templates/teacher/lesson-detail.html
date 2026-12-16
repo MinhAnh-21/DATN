@@ -473,7 +473,7 @@
                 Bài tập về nhà
             </div>
             <div class="item-meta" style="margin-bottom:8px;"
-                 th:text="'Hạn nộp: ' + ${grp['homework']['dueDate']} + (${!#strings.isEmpty(grp['homework']['description'])} ? ' · ' + ${grp['homework']['description']} : '')">
+                 th:text="'Bắt đầu: ' + ${grp['homework']['dueDate']} + ' · Kết thúc: ' + ${grp['homework']['endDate']} + (${!#strings.isEmpty(grp['homework']['description'])} ? ' · ' + ${grp['homework']['description']} : '')">
             </div>
             <div style="margin-bottom:10px;" th:if="${grp['homework']['files'] != null and !grp['homework']['files'].isEmpty()}">
                 <span style="font-size:12px;font-weight:600;">Tệp đề bài: </span>
