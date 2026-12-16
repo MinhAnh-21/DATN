@@ -41,6 +41,10 @@ import java.util.UUID;
 @RequestMapping("/teacher")
 public class TeacherLessonController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.notification.service.AppNotificationService notificationService;
+
+
     private final AssignmentRepository assignmentRepository;
 
     @Autowired
@@ -526,6 +530,12 @@ public class TeacherLessonController {
                 item.put("dueDate", h[3] != null && !String.valueOf(h[3]).isBlank() ? String.valueOf(h[3]) : "Không giới hạn");
                 item.put("endDate", h.length > 4 && h[4] != null && !String.valueOf(h[4]).isBlank() ? String.valueOf(h[4]) : "Không giới hạn");
                 item.put("files", hwFiles);
+                java.time.LocalDateTime hwEnd = reopenToLdt(h.length > 4 ? h[4] : null);
+                if (hwEnd == null) {
+                    java.time.LocalDateTime hwStart = reopenToLdt(h[3]);
+                    hwEnd = hwStart != null ? hwStart.plusDays(7) : null;
+                }
+                item.put("closed", hwEnd != null && java.time.LocalDateTime.now().isAfter(hwEnd));
                 homeworks.add(item);
             }
         } catch (Exception ignored) {
@@ -543,6 +553,22 @@ public class TeacherLessonController {
             for (Object raw : rawSubs) {
                 Object[] s = (Object[]) raw;
                 subByKey.put(s[1] + "_" + s[2], s);
+            }
+        } catch (Exception ignored) {
+        }
+
+        ensureHomeworkReopenTable();
+        Map<String, java.time.LocalDateTime> reopenByKey = new HashMap<>();
+        try {
+            List rawReopen = entityManager.createNativeQuery(
+                            "SELECT r.homework_id, r.student_id, r.reopened_until FROM teacher_homework_reopens r "
+                                    + "JOIN teacher_lesson_homeworks h ON h.id_homework = r.homework_id "
+                                    + "WHERE h.lesson_id = :lId AND r.reopened_until > NOW()")
+                    .setParameter("lId", lessonId)
+                    .getResultList();
+            for (Object raw : rawReopen) {
+                Object[] r = (Object[]) raw;
+                reopenByKey.put(r[0] + "_" + r[1], reopenToLdt(r[2]));
             }
         } catch (Exception ignored) {
         }
@@ -586,6 +612,15 @@ public class TeacherLessonController {
                 row.put("score", scoreVal != null ? formatScore(scoreVal) : "");
                 row.put("feedback", feedback);
                 row.put("submittedAt", !submittedAt.isBlank() ? submittedAt : "-");
+                java.time.LocalDateTime reopenUntil = reopenByKey.get(hwId + "_" + stuId);
+                boolean hwClosed = Boolean.TRUE.equals(hw.get("closed"));
+                row.put("reopened", reopenUntil != null);
+                row.put("reopenUntil", reopenUntil != null
+                        ? reopenUntil.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "");
+                row.put("canReopen", reopenUntil == null && (scoreVal != null || (hwClosed && !hasSubmitted)));
+                if (reopenUntil != null) {
+                    row.put("submissionStatus", "Đã mở cho nộp lại");
+                }
                 studentSubmissions.add(row);
             }
 
@@ -663,6 +698,88 @@ public class TeacherLessonController {
                 + (subjectId != null ? "&subjectId=" + subjectId : "");
     }
 
+    @PostMapping("/class-detail/submissions/reopen")
+    @Transactional
+    public String reopenHomework(@RequestParam("lessonId") Long lessonId,
+                                 @RequestParam(value = "classId", required = false) Integer classId,
+                                 @RequestParam(value = "subjectId", required = false) Integer subjectId,
+                                 @RequestParam("reopenKey") String reopenKey,
+                                 Principal principal, RedirectAttributes ra) {
+        String back = "redirect:/teacher/class-detail/lesson/" + lessonId
+                + "?classId=" + (classId != null ? classId : "")
+                + (subjectId != null ? "&subjectId=" + subjectId : "");
+        Long hwId;
+        Integer stuId;
+        try {
+            String[] parts = reopenKey.split("_");
+            hwId = Long.valueOf(parts[0]);
+            stuId = Integer.valueOf(parts[1]);
+        } catch (Exception ex) {
+            ra.addFlashAttribute("flashError", "Không xác định được học sinh cần mở bài.");
+            return back;
+        }
+        try {
+            Number owned = (Number) entityManager.createNativeQuery(
+                            "SELECT COUNT(*) FROM teacher_lesson_homeworks WHERE id_homework = :hwId AND lesson_id = :lId")
+                    .setParameter("hwId", hwId).setParameter("lId", lessonId).getSingleResult();
+            if (owned == null || owned.longValue() == 0) {
+                ra.addFlashAttribute("flashError", "Bài tập không thuộc bài học này.");
+                return back;
+            }
+            ensureHomeworkReopenTable();
+            java.time.LocalDateTime until = java.time.LocalDateTime.now().plusDays(7);
+            entityManager.createNativeQuery("DELETE FROM teacher_homework_reopens WHERE homework_id = :hwId AND student_id = :stId")
+                    .setParameter("hwId", hwId).setParameter("stId", stuId).executeUpdate();
+            entityManager.createNativeQuery(
+                            "INSERT INTO teacher_homework_reopens (homework_id, student_id, reopened_until, created_at) "
+                                    + "VALUES (:hwId, :stId, :until, NOW())")
+                    .setParameter("hwId", hwId).setParameter("stId", stuId)
+                    .setParameter("until", java.sql.Timestamp.valueOf(until)).executeUpdate();
+            try {
+                notificationService.notifyUser(stuId, "Bài tập được mở nộp lại",
+                        com.smartedu.smartedu.notification.service.AppNotificationService.withLink("Giáo viên đã mở cho bạn nộp lại bài tập đến "
+                                        + until.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + ".",
+                                "/student/lesson?lessonId=" + lessonId));
+            } catch (Exception ignored) {
+            }
+            ra.addFlashAttribute("flashSuccess", "Đã mở cho học sinh nộp lại bài đến "
+                    + until.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + ".");
+        } catch (Exception ex) {
+            ra.addFlashAttribute("flashError", "Không mở được bài: " + ex.getMessage());
+        }
+        return back;
+    }
+
+    private void ensureHomeworkReopenTable() {
+        try {
+            entityManager.createNativeQuery(
+                    "CREATE TABLE IF NOT EXISTS teacher_homework_reopens ("
+                            + "id_reopen BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                            + "homework_id BIGINT NOT NULL, "
+                            + "student_id INT NOT NULL, "
+                            + "reopened_until DATETIME NOT NULL, "
+                            + "created_at DATETIME NULL, "
+                            + "UNIQUE KEY uk_hw_reopen (homework_id, student_id))").executeUpdate();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static java.time.LocalDateTime reopenToLdt(Object v) {
+        if (v == null) return null;
+        if (v instanceof java.time.LocalDateTime ldt) return ldt;
+        if (v instanceof java.sql.Timestamp ts) return ts.toLocalDateTime();
+        if (v instanceof java.util.Date d) return new java.sql.Timestamp(d.getTime()).toLocalDateTime();
+        String t = String.valueOf(v).trim().replace('T', ' ');
+        if (t.isEmpty()) return null;
+        try {
+            if (t.length() == 16) t = t + ":00";
+            if (t.length() > 19) t = t.substring(0, 19);
+            return java.time.LocalDateTime.parse(t, java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     @PostMapping("/class-detail/submissions/batch-grade")
     @Transactional
     public String batchGradeSubmissions(@RequestParam("lessonId") Long lessonId,
@@ -733,6 +850,15 @@ public class TeacherLessonController {
                 + (subjectId != null ? "&subjectId=" + subjectId : "");
     }
 
+    /** Báo cho học sinh của mọi lớp cùng môn giáo viên dạy; nhấn thông báo mở trang bài học. */
+    private void notifyStudentsNewLesson(long lessonId, Integer classId, Integer subjectId, String title, String content) {
+        try {
+            notificationService.notifyStudentsOfClasses(siblingClassIds(classId, subjectId), title,
+                    com.smartedu.smartedu.notification.service.AppNotificationService.withLink(content, "/student/lesson?lessonId=" + lessonId));
+        } catch (Exception ignored) {
+        }
+    }
+
     @PostMapping("/class-detail/lessons")
     @Transactional
     public String createLesson(@RequestParam("classId") Integer classId,
@@ -799,6 +925,8 @@ public class TeacherLessonController {
                     docNotes, docFileCounts, allDocFiles,
                     hwTitles, hwDueDates, hwEndDates, hwDescriptions, hwFileCounts, allHwFiles);
 
+            notifyStudentsNewLesson(lessonId, classId, subjectId, "Bài học mới: " + title.trim(),
+                    "Giáo viên đã đăng bài học " + title.trim() + " kèm bài tập về nhà.");
             ra.addFlashAttribute("flashSuccess", "Đã tạo bài học (thứ tự #" + resolvedOrder + ") và lưu video, tài liệu, bài tập.");
         } catch (Exception ex) {
             ra.addFlashAttribute("flashError", "Không thể tạo bài học: " + ex.getMessage());
@@ -888,6 +1016,11 @@ public class TeacherLessonController {
                 throw new IllegalStateException("Mỗi bài học phải có ít nhất 1 trong 2: video bài học hoặc tài liệu bài học.");
             }
 
+            int newHwCount = countValidHwGroups(hwTitles, hwDescriptions, hwFileCounts, hwFiles != null ? hwFiles : Collections.emptyList());
+            if (newHwCount > 0) {
+                notifyStudentsNewLesson(lessonId, classId, subjectId, "Bài tập mới: " + title.trim(),
+                        "Giáo viên đã thêm " + newHwCount + " bài tập về nhà vào bài học " + title.trim() + ".");
+            }
             ra.addFlashAttribute("flashSuccess", "Đã cập nhật đầy đủ thông tin, tệp và nội dung bài học.");
         } catch (Exception ex) {
             ra.addFlashAttribute("flashError", "Không thể cập nhật bài học: " + ex.getMessage());

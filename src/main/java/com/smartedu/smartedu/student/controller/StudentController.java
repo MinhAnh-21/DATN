@@ -22,6 +22,11 @@ import java.util.Set;
 @RequestMapping("/student")
 public class StudentController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private StudentClassController studentClassController;
+
+
     private final EnrollmentRepository enrollmentRepository;
 
     @PersistenceContext
@@ -114,9 +119,9 @@ public class StudentController {
         model.addAttribute("submissionCount", submissionCount);
         model.addAttribute("avgScoreText", avgScoreText);
         model.addAttribute("enrolledClasses", enrolledClasses);
-        model.addAttribute("classSubjectGroups", buildClassSubjectGroups(enrolledClasses));
-        model.addAttribute("headerNotifications", Collections.emptyList());
-        model.addAttribute("unreadNotificationsCount", 0);
+        List<Map<String, Object>> groups = buildClassSubjectGroups(enrolledClasses);
+        model.addAttribute("classSubjectGroups", groups);
+        buildDashboardActivity(model, groups, studentId);
 
         return "student/dashboard";
     }
@@ -192,8 +197,6 @@ public class StudentController {
         model.addAttribute("currentUserRole", "STUDENT");
         model.addAttribute("currentUserRoleLabel", "Học sinh");
         model.addAttribute("currentUserAvatarInitial", initial);
-        model.addAttribute("headerNotifications", Collections.emptyList());
-        model.addAttribute("unreadNotificationsCount", 0);
         model.addAttribute("toastAutoHideSeconds", 4);
 
         return "student/profile";
@@ -203,6 +206,74 @@ public class StudentController {
      * Mỗi lớp học sinh đã tham gia -> danh sách môn học của lớp đó
      * (lấy từ phân công môn của lớp, môn của lớp và môn của khóa học).
      */
+
+    /**
+     * Bảng 2: bài học và bài kiểm tra của mọi môn trong lớp (lọc theo môn trên trang).
+     * Bảng 3: kỳ thi sắp diễn ra trong 24 giờ tới hoặc đang diễn ra mà học sinh chưa làm.
+     */
+    @SuppressWarnings("unchecked")
+    private void buildDashboardActivity(Model model, List<Map<String, Object>> groups, Integer studentId) {
+        List<Map<String, Object>> activity = new ArrayList<>();
+        List<Map<String, Object>> upcoming = new ArrayList<>();
+        List<Map<String, Object>> subjectOptions = new ArrayList<>();
+        java.util.Set<String> seenSubject = new java.util.HashSet<>();
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        if (studentId != null && groups != null) {
+            for (Map<String, Object> g : groups) {
+                Integer classId = (Integer) g.get("classId");
+                for (Map<String, Object> sub : (List<Map<String, Object>>) g.get("subjects")) {
+                    Integer subjectId = (Integer) sub.get("subjectId");
+                    if (classId == null || subjectId == null) continue;
+                    String key = classId + "-" + subjectId;
+                    if (!seenSubject.add(key)) continue;
+                    Map<String, Object> opt = new LinkedHashMap<>();
+                    opt.put("key", key);
+                    opt.put("label", sub.get("subjectName") + (groups.size() > 1 ? " (" + g.get("className") + ")" : ""));
+                    subjectOptions.add(opt);
+                    List<Map<String, Object>> items;
+                    try {
+                        items = studentClassController.loadLessonItems(classId, subjectId, studentId);
+                    } catch (Exception ex) {
+                        continue;
+                    }
+                    for (Map<String, Object> it : items) {
+                        it.put("subjectKey", key);
+                        it.put("subjectName", sub.get("subjectName"));
+                        activity.add(it);
+                        Object st = it.get("startAt");
+                        if ("EXAM".equals(it.get("kind")) && st instanceof java.time.LocalDateTime start
+                                && !Boolean.TRUE.equals(it.get("done"))) {
+                            int dur = it.get("durationMinutes") instanceof Number n ? n.intValue() : 0;
+                            java.time.LocalDateTime end = start.plusMinutes(Math.max(dur, 0));
+                            boolean running = !now.isBefore(start) && now.isBefore(end);
+                            boolean soon = now.isBefore(start) && !start.isAfter(now.plusDays(1));
+                            if (running || soon) {
+                                Map<String, Object> u = new LinkedHashMap<>(it);
+                                u.put("startText", start.format(fmt));
+                                u.put("endText", end.format(fmt));
+                                u.put("countdown", running ? "Đang diễn ra" : countdownText(now, start));
+                                u.put("running", running);
+                                upcoming.add(u);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        upcoming.sort(java.util.Comparator.comparing(m -> (java.time.LocalDateTime) m.get("startAt")));
+        model.addAttribute("activityItems", activity);
+        model.addAttribute("activitySubjects", subjectOptions);
+        model.addAttribute("upcomingExams", upcoming);
+    }
+
+    private static String countdownText(java.time.LocalDateTime now, java.time.LocalDateTime start) {
+        long minutes = java.time.Duration.between(now, start).toMinutes();
+        if (minutes < 60) return "Còn " + Math.max(minutes, 1) + " phút";
+        long h = minutes / 60, m = minutes % 60;
+        return "Còn " + h + " giờ" + (m > 0 ? " " + m + " phút" : "");
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> buildClassSubjectGroups(List<?> enrolledClasses) {
         List<Map<String, Object>> groups = new ArrayList<>();

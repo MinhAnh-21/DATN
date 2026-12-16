@@ -94,7 +94,7 @@ public class AppNotificationService {
                 Object[] r = (Object[]) raw;
                 Map<String, Object> m = new LinkedHashMap<>();
                 String title = r[1] != null ? r[1].toString() : "Thông báo";
-                String content = r[2] != null ? r[2].toString().replaceAll("\\s*\\[Mã đề #\\d+\\]", "") : "";
+                String content = r[2] != null ? r[2].toString().replaceAll("\\s*\\[Mã đề #\\d+\\]", "").replaceAll("\\s*\\[Link:[^\\]]*\\]", "") : "";
                 boolean unread = r[3] == null || ((Number) r[3]).intValue() == 0;
                 String time = "";
                 if (r[4] instanceof Timestamp ts) time = ts.toLocalDateTime().format(fmt);
@@ -180,6 +180,68 @@ public class AppNotificationService {
             return rows.isEmpty() || rows.get(0) == null ? null : ((Number) rows.get(0)).longValue();
         } catch (Exception ignored) {
             return null;
+        }
+    }
+
+    /** Ghi đường dẫn mở khi nhấn thông báo, dạng "[Link:/student/lesson?lessonId=9]" (không hiển thị). */
+    public static String withLink(String content, String link) {
+        return (content != null ? content : "") + (link != null && !link.isBlank() ? " [Link:" + link + "]" : "");
+    }
+
+    /** Lấy đường dẫn đã ghi trong thông báo; chỉ nhận đường dẫn nội bộ bắt đầu bằng prefix (ví dụ /student/). */
+    public static String linkOf(String text, String prefix) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[Link:([^\\]\\s]+)\\]").matcher(text);
+        if (!m.find()) return null;
+        String link = m.group(1);
+        return link.startsWith(prefix) && !link.startsWith("//") && !link.contains("..") ? link : null;
+    }
+
+    /** Gửi thông báo cho mọi học sinh đang học các lớp trong danh sách. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notifyStudentsOfClasses(java.util.Collection<Integer> classIds, String title, String content) {
+        if (classIds == null || classIds.isEmpty()) return;
+        try {
+            List<?> ids = entityManager.createNativeQuery(
+                            "SELECT DISTINCT student_id FROM class_enrollments WHERE class_id IN (:cIds) AND student_id IS NOT NULL")
+                    .setParameter("cIds", classIds)
+                    .getResultList();
+            for (Object id : ids) {
+                if (id == null) continue;
+                entityManager.createNativeQuery(
+                                "INSERT INTO notifications (user_id, title, content, is_read, created_at) "
+                                        + "VALUES (:uId, :title, :content, 0, NOW())")
+                        .setParameter("uId", ((Number) id).intValue())
+                        .setParameter("title", cut(title, 150))
+                        .setParameter("content", content != null ? content : "")
+                        .executeUpdate();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Gửi thông báo cho giáo viên dạy môn ở lớp (theo phân công class_subject_teachers). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notifyTeachersOfClassSubject(Integer classId, Integer subjectId, String title, String content) {
+        if (classId == null) return;
+        try {
+            List<?> ids = entityManager.createNativeQuery(
+                            "SELECT DISTINCT teacher_id FROM class_subject_teachers WHERE class_id = :cId "
+                                    + "AND (:sId = 0 OR subject_id = :sId) AND teacher_id IS NOT NULL")
+                    .setParameter("cId", classId)
+                    .setParameter("sId", subjectId != null ? subjectId : 0)
+                    .getResultList();
+            for (Object id : ids) {
+                if (id == null) continue;
+                entityManager.createNativeQuery(
+                                "INSERT INTO notifications (user_id, title, content, is_read, created_at) "
+                                        + "VALUES (:uId, :title, :content, 0, NOW())")
+                        .setParameter("uId", ((Number) id).intValue())
+                        .setParameter("title", cut(title, 150))
+                        .setParameter("content", content != null ? content : "")
+                        .executeUpdate();
+            }
+        } catch (Exception ignored) {
         }
     }
 

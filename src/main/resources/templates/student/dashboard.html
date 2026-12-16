@@ -332,6 +332,15 @@
         /* ===== Danh sách môn học / chi tiết môn ===== */
         .group-card + .group-card { margin-top: 14px; }
         .group-sub { font-size: 12.5px; color: #64748b; font-weight: 500; }
+        .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+        .pill.green { background: #dcfce7; color: #166534; }
+        .pill.blue { background: #dbeafe; color: #1e40af; }
+        .pill.orange { background: #ffedd5; color: #9a3412; }
+        .pill.gray { background: #f1f5f9; color: #475569; }
+        .pill.purple { background: #ede9fe; color: #5b21b6; }
+        .pill.red { background: #fee2e2; color: #991b1b; }
+        .filter-select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 13px; background: #fff; color: #0f172a; }
+        .dash-section { margin-top: 16px; }
         .row-link { cursor: pointer; }
         .row-link:hover td { background: #eff6ff !important; }
         .row-link td:first-child + td strong { color: #1565c0; }
@@ -381,10 +390,6 @@
             <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             <span>Khóa học</span>
         </a>
-        <a th:href="@{/examination}" class="nav-item">
-            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-            <span>Điểm số</span>
-        </a>
     </nav>
 </aside>
 
@@ -404,6 +409,16 @@
                     <div class="notif-popover-title">Thông báo</div>
                     <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
                         Không có thông báo mới.
+                    </div>
+                    <div th:if="${headerNotifications != null and !headerNotifications.isEmpty()}" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                        <div th:each="n : ${headerNotifications}"
+                             th:attr="data-href=@{/student/notifications/{id}/open(id=${n['id']})}"
+                             onclick="window.location.href = this.dataset.href;"
+                             th:style="${n['unread']} ? 'padding:8px 10px;border-radius:8px;font-size:12px;background:#eff6ff;color:#0f172a;cursor:pointer;' : 'padding:8px 10px;border-radius:8px;font-size:12px;background:#f8fafc;color:#334155;cursor:pointer;'">
+                            <div style="font-weight:600;" th:text="${n['title']}">Tiêu đề</div>
+                            <div style="margin-top:2px;" th:text="${n['content']}">Nội dung</div>
+                            <div style="margin-top:3px;font-size:11px;color:#64748b;" th:text="${n['time']}">Hôm nay</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -507,6 +522,83 @@
                 </table>
             </div>
         </section>
+
+        <section class="card dash-section" th:if="${classSubjectGroups != null and !classSubjectGroups.isEmpty()}">
+            <div class="card-header">
+                <div class="card-title">Danh sách bài học, bài kiểm tra trong lớp</div>
+                <select id="activitySubjectFilter" class="filter-select" aria-label="Lọc theo môn học">
+                    <option value="">Tất cả môn học</option>
+                    <option th:each="o : ${activitySubjects}" th:value="${o['key']}" th:text="${o['label']}">Môn</option>
+                </select>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th style="width:48px;">#</th>
+                        <th>Môn học</th>
+                        <th>Loại</th>
+                        <th>Tên</th>
+                        <th>Thời gian</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                    </thead>
+                    <tbody id="activityBody">
+                    <tr class="row-link activity-row" th:each="a : ${activityItems}"
+                        th:attr="data-subject=${a['subjectKey']},data-href=${a['detailUrl']}"
+                        onclick="if(this.dataset.href){window.location.href=this.dataset.href;}">
+                        <td class="activity-index">1</td>
+                        <td th:text="${a['subjectName']}">Môn</td>
+                        <td><span class="pill" th:classappend="${a['kind'] == 'LESSON'} ? 'gray' : 'purple'" th:text="${a['kindLabel']}">Bài học</span></td>
+                        <td><strong th:text="${a['title']}">Tên</strong></td>
+                        <td th:text="${a['timeText']}">-</td>
+                        <td><span class="pill" th:classappend="${a['statusClass']}" th:text="${a['statusText']}">-</span></td>
+                    </tr>
+                    <tr id="activityEmpty" th:style="${activityItems == null or activityItems.isEmpty()} ? '' : 'display:none;'">
+                        <td colspan="6" class="empty-box">Chưa có bài học hay bài kiểm tra nào.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card dash-section" th:if="${classSubjectGroups != null and !classSubjectGroups.isEmpty()}">
+            <div class="card-header">
+                <div class="card-title">Kỳ thi sắp diễn ra</div>
+                <div class="group-sub">Bài kiểm tra bắt đầu trong 24 giờ tới hoặc đang diễn ra</div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th style="width:48px;">#</th>
+                        <th>Môn học</th>
+                        <th>Bài kiểm tra</th>
+                        <th>Bắt đầu</th>
+                        <th>Kết thúc</th>
+                        <th>Thời gian làm bài</th>
+                        <th>Còn lại</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr class="row-link" th:each="u, it : ${upcomingExams}"
+                        th:attr="data-href=${u['detailUrl']}"
+                        onclick="if(this.dataset.href){window.location.href=this.dataset.href;}">
+                        <td th:text="${it.index + 1}">1</td>
+                        <td th:text="${u['subjectName']}">Môn</td>
+                        <td><strong th:text="${u['title']}">Bài</strong> <span class="pill purple" th:text="${u['kindLabel']}">15 phút</span></td>
+                        <td th:text="${u['startText']}">-</td>
+                        <td th:text="${u['endText']}">-</td>
+                        <td th:text="${u['durationMinutes'] + ' phút'}">15 phút</td>
+                        <td><span class="pill" th:classappend="${u['running']} ? 'red' : 'orange'" th:text="${u['countdown']}">Còn 2 giờ</span></td>
+                    </tr>
+                    <tr th:if="${upcomingExams == null or upcomingExams.isEmpty()}">
+                        <td colspan="7" class="empty-box">Không có kỳ thi nào trong 24 giờ tới.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </div>
 
@@ -599,6 +691,24 @@
                 });
             });
         }
+    })();
+
+    (function () {
+        const sel = document.getElementById("activitySubjectFilter");
+        const rows = Array.from(document.querySelectorAll("#activityBody .activity-row"));
+        const empty = document.getElementById("activityEmpty");
+        function apply() {
+            const v = sel ? sel.value : "";
+            let n = 0;
+            rows.forEach(r => {
+                const show = !v || r.dataset.subject === v;
+                r.style.display = show ? "" : "none";
+                if (show) { n++; r.querySelector(".activity-index").textContent = n; }
+            });
+            if (empty) empty.style.display = n === 0 ? "" : "none";
+        }
+        if (sel) sel.addEventListener("change", apply);
+        apply();
     })();
 </script>
 </body>

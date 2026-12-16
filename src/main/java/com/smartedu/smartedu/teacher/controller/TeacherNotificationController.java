@@ -22,6 +22,8 @@ public class TeacherNotificationController {
         Integer userId = principal != null ? notificationService.findUserId(principal.getName()) : null;
         String[] n = notificationService.openForUser(id, userId);
         if (n == null) return "redirect:/teacher/dashboard";
+        String link = AppNotificationService.linkOf(n[1], "/teacher/");
+        if (link != null) return "redirect:" + link;
         Long examId = AppNotificationService.examIdOf(n[1]);
         if (examId == null) {
             String t = n[0];

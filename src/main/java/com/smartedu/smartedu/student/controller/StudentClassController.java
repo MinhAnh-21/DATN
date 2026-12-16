@@ -45,6 +45,10 @@ import java.util.Map;
 @RequestMapping("/student")
 public class StudentClassController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.notification.service.AppNotificationService notificationService;
+
+
     private static final DateTimeFormatter VN_DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -55,6 +59,41 @@ public class StudentClassController {
 
     public StudentClassController(EnrollmentRepository enrollmentRepository) {
         this.enrollmentRepository = enrollmentRepository;
+    }
+
+    /** Các môn học của 1 lớp: id, tên, mô tả (khoa và giáo viên dạy). */
+    private List<Map<String, Object>> loadClassSubjects(Integer classId) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        try {
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = entityManager.createNativeQuery(
+                            "SELECT s.id_subject, s.subject_name, d.department_name, "
+                                    + "(SELECT GROUP_CONCAT(DISTINCT u.full_name SEPARATOR ', ') "
+                                    + "   FROM class_subject_teachers cst JOIN users u ON u.id_user = cst.teacher_id "
+                                    + "  WHERE cst.class_id = :cId AND cst.subject_id = s.id_subject) "
+                                    + "FROM subjects s LEFT JOIN departments d ON d.id_department = s.department_id "
+                                    + "WHERE s.id_subject IN ( "
+                                    + "   SELECT cst.subject_id FROM class_subject_teachers cst WHERE cst.class_id = :cId "
+                                    + "   UNION SELECT cs.subject_id FROM class_subjects cs WHERE cs.class_id = :cId "
+                                    + "   UNION SELECT csj.subject_id FROM course_subjects csj "
+                                    + "         JOIN classes c ON c.course_id = csj.course_id WHERE c.id_class = :cId ) "
+                                    + "ORDER BY s.subject_name")
+                    .setParameter("cId", classId).getResultList();
+            for (Object[] r : rows) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("subjectId", r[0] != null ? ((Number) r[0]).intValue() : null);
+                m.put("subjectName", str(r[1]));
+                String dept = r[2] != null ? String.valueOf(r[2]) : "";
+                String teachers = r[3] != null ? String.valueOf(r[3]) : "";
+                String desc = (teachers.isBlank() ? "Chưa phân công giáo viên" : "Giáo viên: " + teachers)
+                        + (dept.isBlank() ? "" : " · " + dept);
+                m.put("description", desc);
+                m.put("teachers", teachers);
+                list.add(m);
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
     }
 
     // ===================== LỚP HỌC CỦA TÔI =====================
@@ -78,6 +117,40 @@ public class StudentClassController {
                 item.put("enrolledAt", formatDateTime(r[6]));
                 item.put("studentCount", countLong(
                         "SELECT COUNT(DISTINCT student_id) FROM class_enrollments WHERE class_id = :cId", classId));
+                List<Map<String, Object>> classSubjects = loadClassSubjects(classId);
+                for (Map<String, Object> sub : classSubjects) {
+                    Integer sId = (Integer) sub.get("subjectId");
+                    try {
+                        sub.put("scores", sId != null ? loadMyScores(classId, sId, ctx.studentId) : null);
+                    } catch (Exception ex) {
+                        sub.put("scores", null);
+                    }
+                    int lessonCount = 0;
+                    int examCount = 0;
+                    if (sId != null) {
+                        try {
+                            for (Map<String, Object> li : loadLessonItems(classId, sId, ctx.studentId)) {
+                                if ("LESSON".equals(li.get("kind"))) lessonCount++;
+                                else examCount++;
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    sub.put("lessonCount", lessonCount);
+                    sub.put("examCount", examCount);
+                }
+                java.util.LinkedHashSet<String> teacherSet = new java.util.LinkedHashSet<>();
+                for (Map<String, Object> sub : classSubjects) {
+                    Object t = sub.get("teachers");
+                    if (t != null) {
+                        for (String part : String.valueOf(t).split(",")) {
+                            if (!part.isBlank()) teacherSet.add(part.trim());
+                        }
+                    }
+                }
+                item.put("subjectTeachers", String.join(", ", teacherSet));
+                item.put("subjects", classSubjects);
+                item.put("classmates", loadClassmates(classId, ctx.studentId));
                 classes.add(item);
             }
         }
@@ -131,7 +204,7 @@ public class StudentClassController {
         } catch (Exception ignored) {
         }
 
-        populateHeader(model, ctx, "home");
+        populateHeader(model, ctx, "classes");
         model.addAttribute("classId", classId);
         model.addAttribute("subjectId", subjectId);
         model.addAttribute("className", className);
@@ -203,6 +276,7 @@ public class StudentClassController {
             return "redirect:/student/dashboard";
         }
         ensureHomeworkEndDateColumn();
+        ensureHomeworkReopenTable();
         Integer classId = scope[0];
         Integer subjectId = scope[1];
 
@@ -264,11 +338,8 @@ public class StudentClassController {
                 m.put("description", r[2] != null ? String.valueOf(r[2]) : "");
                 m.put("startText", start != null ? start.format(VN_DATE_TIME) : "Không giới hạn");
                 m.put("endText", end != null ? end.format(VN_DATE_TIME) : "Không giới hạn");
-                boolean notOpen = start != null && now.isBefore(start);
+                // Bài tập không còn thời gian bắt đầu: học sinh nộp được ngay khi giáo viên lưu, chỉ chặn sau hạn nộp.
                 boolean closed = end != null && now.isAfter(end);
-                m.put("canSubmit", !notOpen && !closed);
-                m.put("stateText", closed ? "Đã hết hạn nộp" : (notOpen ? "Chưa đến giờ nộp" : "Đang mở nộp bài"));
-                m.put("stateClass", closed ? "gray" : (notOpen ? "blue" : "green"));
 
                 List<Map<String, Object>> files = new ArrayList<>();
                 try {
@@ -308,12 +379,26 @@ public class StudentClassController {
                 } catch (Exception ignored) {
                     m.put("submitted", false);
                 }
+                boolean graded = m.get("score") != null;
+                LocalDateTime reopenUntil = reopenUntil(hwId, ctx.studentId);
+                boolean reopened = reopenUntil != null;
+                m.put("graded", graded);
+                m.put("reopened", reopened);
+                m.put("canSubmit", reopened || (!graded && !closed));
+                m.put("canDelete", !graded && (reopened || !closed) && Boolean.TRUE.equals(m.get("submitted")));
+                if (reopened) {
+                    m.put("stateText", "Mở nộp lại đến " + reopenUntil.format(VN_DATE_TIME));
+                    m.put("stateClass", "blue");
+                } else {
+                    m.put("stateText", graded ? "Khóa nộp bài" : (closed ? "Đã hết hạn nộp" : "Đang mở nộp bài"));
+                    m.put("stateClass", graded || closed ? "gray" : "green");
+                }
                 homeworks.add(m);
             }
         } catch (Exception ignored) {
         }
 
-        populateHeader(model, ctx, "home");
+        populateHeader(model, ctx, "classes");
         model.addAttribute("lessonId", lessonId);
         model.addAttribute("classId", classId);
         model.addAttribute("subjectId", subjectId);
@@ -328,6 +413,30 @@ public class StudentClassController {
         return "student/lesson-detail";
     }
 
+    /** Báo cho giáo viên dạy môn ở lớp của học sinh: học sinh vừa nộp (hoặc nộp lại) bài tập. */
+    private void notifyTeacherSubmission(Long lessonId, Long homeworkId, Integer studentId, boolean resubmit) {
+        try {
+            Integer[] scope = lessonScopeForStudent(lessonId, studentId);
+            if (scope == null) return;
+            Object nm = entityManager.createNativeQuery(
+                            "SELECT COALESCE(NULLIF(full_name, ''), username) FROM users WHERE id_user = :id")
+                    .setParameter("id", studentId).getSingleResult();
+            Object hw = entityManager.createNativeQuery("SELECT title FROM teacher_lesson_homeworks WHERE id_homework = :id")
+                    .setParameter("id", homeworkId).getSingleResult();
+            Object cls = entityManager.createNativeQuery("SELECT class_name FROM classes WHERE id_class = :id")
+                    .setParameter("id", scope[0]).getSingleResult();
+            String studentName = nm != null ? String.valueOf(nm) : "Học sinh";
+            String hwTitle = hw != null ? String.valueOf(hw) : "bài tập";
+            String link = "/teacher/class-detail/lesson/" + lessonId + "?classId=" + scope[0]
+                    + (scope[1] != null ? "&subjectId=" + scope[1] : "");
+            notificationService.notifyTeachersOfClassSubject(scope[0], scope[1],
+                    (resubmit ? "Nộp lại bài tập: " : "Bài nộp mới: ") + hwTitle,
+                    com.smartedu.smartedu.notification.service.AppNotificationService.withLink(studentName + " lớp " + (cls != null ? cls : "") + " đã "
+                            + (resubmit ? "nộp lại" : "nộp") + " bài tập " + hwTitle + ".", link));
+        } catch (Exception ignored) {
+        }
+    }
+
     @PostMapping("/lesson/homework/submit")
     @Transactional
     public String submitHomework(@RequestParam("homeworkId") Long homeworkId,
@@ -339,6 +448,7 @@ public class StudentClassController {
         Object startRaw = null, endRaw = null;
         try {
             ensureHomeworkEndDateColumn();
+            ensureHomeworkReopenTable();
             Object[] r = (Object[]) entityManager.createNativeQuery(
                             "SELECT lesson_id, due_date, end_date FROM teacher_lesson_homeworks WHERE id_homework = :id")
                     .setParameter("id", homeworkId).getSingleResult();
@@ -356,12 +466,13 @@ public class StudentClassController {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime start = toDateTime(startRaw);
         LocalDateTime end = homeworkEnd(startRaw, endRaw);
-        if (start != null && now.isBefore(start)) {
-            ra.addFlashAttribute("errorMessage", "Bài tập chưa đến thời gian bắt đầu (" + start.format(VN_DATE_TIME) + ").");
+        boolean reopened = reopenUntil(homeworkId, ctx.studentId) != null;
+        if (!reopened && end != null && now.isAfter(end)) {
+            ra.addFlashAttribute("errorMessage", "Đã quá thời gian kết thúc (" + end.format(VN_DATE_TIME) + "), bạn chỉ xem được bài tập.");
             return back;
         }
-        if (end != null && now.isAfter(end)) {
-            ra.addFlashAttribute("errorMessage", "Đã quá thời gian kết thúc (" + end.format(VN_DATE_TIME) + "), bạn chỉ xem được bài tập.");
+        if (!reopened && isHomeworkGraded(homeworkId, ctx.studentId)) {
+            ra.addFlashAttribute("errorMessage", "Giáo viên đã chấm bài này nên không nộp lại được nữa.");
             return back;
         }
         if (file == null || file.isEmpty()) {
@@ -385,7 +496,7 @@ public class StudentClassController {
             if (!existing.isEmpty()) {
                 entityManager.createNativeQuery(
                                 "UPDATE teacher_homework_submissions SET file_name = :fn, stored_file_name = :sf, "
-                                        + "submission_note = :note, submitted_at = NOW() WHERE id_submission = :id")
+                                        + "submission_note = :note, submitted_at = NOW(), score = NULL, feedback = NULL WHERE id_submission = :id")
                         .setParameter("fn", orig).setParameter("sf", stored).setParameter("note", noteVal)
                         .setParameter("id", ((Number) existing.get(0)).longValue())
                         .executeUpdate();
@@ -397,11 +508,116 @@ public class StudentClassController {
                         .setParameter("note", noteVal).setParameter("fn", orig).setParameter("sf", stored)
                         .executeUpdate();
             }
+            if (reopened) {
+                try {
+                    entityManager.createNativeQuery("DELETE FROM teacher_homework_reopens WHERE homework_id = :hwId AND student_id = :stId")
+                            .setParameter("hwId", homeworkId).setParameter("stId", ctx.studentId).executeUpdate();
+                } catch (Exception ignored) {
+                }
+            }
+            notifyTeacherSubmission(lessonId, homeworkId, ctx.studentId, !existing.isEmpty());
             ra.addFlashAttribute("successMessage", "Đã nộp bài: " + orig);
         } catch (Exception ex) {
             ra.addFlashAttribute("errorMessage", "Không nộp được bài: " + ex.getMessage());
         }
         return back;
+    }
+
+    @PostMapping("/lesson/homework/delete")
+    @Transactional
+    public String deleteHomeworkSubmission(@RequestParam("homeworkId") Long homeworkId,
+                                           Principal principal, RedirectAttributes ra) {
+        StudentCtx ctx = resolveStudent(principal);
+        Long lessonId = null;
+        Object startRaw = null, endRaw = null;
+        try {
+            ensureHomeworkEndDateColumn();
+            ensureHomeworkReopenTable();
+            Object[] r = (Object[]) entityManager.createNativeQuery(
+                            "SELECT lesson_id, due_date, end_date FROM teacher_lesson_homeworks WHERE id_homework = :id")
+                    .setParameter("id", homeworkId).getSingleResult();
+            lessonId = r[0] != null ? ((Number) r[0]).longValue() : null;
+            startRaw = r[1];
+            endRaw = r[2];
+        } catch (Exception ignored) {
+        }
+        if (lessonScopeForStudent(lessonId, ctx.studentId) == null) {
+            ra.addFlashAttribute("errorMessage", "Bạn không xóa được bài nộp này.");
+            return "redirect:/student/dashboard";
+        }
+        String back = "redirect:/student/lesson?lessonId=" + lessonId;
+        LocalDateTime end = homeworkEnd(startRaw, endRaw);
+        if (end != null && LocalDateTime.now().isAfter(end) && reopenUntil(homeworkId, ctx.studentId) == null) {
+            ra.addFlashAttribute("errorMessage", "Đã quá hạn nộp, bạn không xóa được bài đã nộp.");
+            return back;
+        }
+        if (isHomeworkGraded(homeworkId, ctx.studentId)) {
+            ra.addFlashAttribute("errorMessage", "Giáo viên đã chấm bài này nên không xóa được nữa.");
+            return back;
+        }
+        try {
+            @SuppressWarnings("unchecked")
+            List<Object> stored = entityManager.createNativeQuery(
+                            "SELECT stored_file_name FROM teacher_homework_submissions WHERE homework_id = :hwId AND student_id = :stId")
+                    .setParameter("hwId", homeworkId).setParameter("stId", ctx.studentId).getResultList();
+            int n = entityManager.createNativeQuery(
+                            "DELETE FROM teacher_homework_submissions WHERE homework_id = :hwId AND student_id = :stId AND score IS NULL")
+                    .setParameter("hwId", homeworkId).setParameter("stId", ctx.studentId).executeUpdate();
+            if (n > 0) {
+                Path dir = Paths.get(System.getProperty("java.io.tmpdir"), "smartedu-materials");
+                for (Object sf : stored) {
+                    if (sf == null) continue;
+                    String name = Paths.get(String.valueOf(sf)).getFileName().toString();
+                    try {
+                        Files.deleteIfExists(dir.resolve(name));
+                    } catch (Exception ignored) {
+                    }
+                }
+                ra.addFlashAttribute("successMessage", "Đã xóa bài đã nộp.");
+            } else {
+                ra.addFlashAttribute("errorMessage", "Không có bài nộp nào để xóa.");
+            }
+        } catch (Exception ex) {
+            ra.addFlashAttribute("errorMessage", "Không xóa được bài đã nộp: " + ex.getMessage());
+        }
+        return back;
+    }
+
+    private void ensureHomeworkReopenTable() {
+        try {
+            entityManager.createNativeQuery(
+                    "CREATE TABLE IF NOT EXISTS teacher_homework_reopens ("
+                            + "id_reopen BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                            + "homework_id BIGINT NOT NULL, "
+                            + "student_id INT NOT NULL, "
+                            + "reopened_until DATETIME NOT NULL, "
+                            + "created_at DATETIME NULL, "
+                            + "UNIQUE KEY uk_hw_reopen (homework_id, student_id))").executeUpdate();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private LocalDateTime reopenUntil(Long homeworkId, Integer studentId) {
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT reopened_until FROM teacher_homework_reopens "
+                                    + "WHERE homework_id = :hwId AND student_id = :stId AND reopened_until > NOW() LIMIT 1")
+                    .setParameter("hwId", homeworkId).setParameter("stId", studentId).getResultList();
+            return rows.isEmpty() ? null : toDateTime(rows.get(0));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private boolean isHomeworkGraded(Long homeworkId, Integer studentId) {
+        try {
+            Number n = (Number) entityManager.createNativeQuery(
+                            "SELECT COUNT(*) FROM teacher_homework_submissions WHERE homework_id = :hwId AND student_id = :stId AND score IS NOT NULL")
+                    .setParameter("hwId", homeworkId).setParameter("stId", studentId).getSingleResult();
+            return n != null && n.longValue() > 0;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     @GetMapping("/lesson/material/{id}")
@@ -449,7 +665,7 @@ public class StudentClassController {
     }
 
     private String normalizeTab(String tab) {
-        if ("lessons".equals(tab) || "scores".equals(tab) || "students".equals(tab)) return tab;
+        if ("lessons".equals(tab) || "scores".equals(tab)) return tab;
         return "lessons";
     }
 
@@ -458,10 +674,10 @@ public class StudentClassController {
         List<Map<String, Object>> list = new ArrayList<>();
         try {
             List<Object[]> rows = entityManager.createNativeQuery(
-                            "SELECT u.id_user, u.full_name, u.username, MIN(ce.enrolled_at) "
+                            "SELECT u.id_user, u.full_name, u.username, MIN(ce.enrolled_at), u.email, u.phone "
                                     + "FROM class_enrollments ce JOIN users u ON u.id_user = ce.student_id "
                                     + "WHERE ce.class_id = :cId "
-                                    + "GROUP BY u.id_user, u.full_name, u.username "
+                                    + "GROUP BY u.id_user, u.full_name, u.username, u.email, u.phone "
                                     + "ORDER BY u.full_name")
                     .setParameter("cId", classId).getResultList();
             for (Object[] r : rows) {
@@ -470,6 +686,8 @@ public class StudentClassController {
                 m.put("fullName", str(r[1]));
                 m.put("username", str(r[2]));
                 m.put("enrolledAt", formatDate(r[3]));
+                m.put("email", r[4] != null && !String.valueOf(r[4]).isBlank() ? String.valueOf(r[4]) : "-");
+                m.put("phone", r[5] != null && !String.valueOf(r[5]).isBlank() ? String.valueOf(r[5]) : "-");
                 m.put("isMe", id != null && id.equals(me));
                 list.add(m);
             }
@@ -479,7 +697,7 @@ public class StudentClassController {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> loadLessonItems(Integer classId, Integer subjectId, Integer studentId) {
+    List<Map<String, Object>> loadLessonItems(Integer classId, Integer subjectId, Integer studentId) {
         List<Map<String, Object>> items = new ArrayList<>();
         try {
             List<Object[]> rows = entityManager.createNativeQuery(
@@ -517,6 +735,10 @@ public class StudentClassController {
                 int duration = r[3] != null ? ((Number) r[3]).intValue() : 0;
                 m.put("kind", "EXAM");
                 m.put("kindLabel", categoryLabel(cat));
+                m.put("startAt", start);
+                m.put("durationMinutes", duration);
+                m.put("done", r[6] != null);
+                m.put("detailUrl", "/student/subject?classId=" + classId + "&subjectId=" + subjectId);
                 m.put("title", str(r[1]));
                 m.put("summary", duration > 0 ? ("Thời gian làm bài " + duration + " phút") : "");
                 String timeText = start != null ? start.format(VN_DATE_TIME) : "-";
@@ -716,8 +938,6 @@ public class StudentClassController {
         model.addAttribute("currentUserRole", "STUDENT");
         model.addAttribute("currentUserRoleLabel", "Học sinh");
         model.addAttribute("currentUserAvatarInitial", initial);
-        model.addAttribute("headerNotifications", Collections.emptyList());
-        model.addAttribute("unreadNotificationsCount", 0);
     }
 
     private record StudentCtx(String login, Integer studentId, String fullName) {

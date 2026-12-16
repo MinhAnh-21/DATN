@@ -319,6 +319,8 @@
             display: flex;
             justify-content: flex-end;
         }
+        .btn-reopen { padding: 5px 14px; border: 1px solid #1976d2; border-radius: 6px; background: #fff; color: #1976d2; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .btn-reopen:hover { background: #e3f2fd; }
         .btn-save-grade {
             padding: 7px 16px;
             border: none;
@@ -363,6 +365,16 @@
                     <div class="notif-popover-title">Thông báo</div>
                     <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
                         Không có thông báo mới.
+                    </div>
+                    <div th:if="${headerNotifications != null and !headerNotifications.isEmpty()}" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                        <div th:each="n : ${headerNotifications}"
+                             th:attr="data-href=@{/teacher/notifications/{id}/open(id=${n['id']})}"
+                             onclick="window.location.href = this.dataset.href;"
+                             th:style="${n['unread']} ? 'padding:8px 10px;border-radius:8px;font-size:12px;background:#eff6ff;color:#0f172a;cursor:pointer;' : 'padding:8px 10px;border-radius:8px;font-size:12px;background:#f8fafc;color:#334155;cursor:pointer;'">
+                            <div style="font-weight:600;" th:text="${n['title']}">Tiêu đề</div>
+                            <div style="margin-top:2px;" th:text="${n['content']}">Nội dung</div>
+                            <div style="margin-top:3px;font-size:11px;color:#64748b;" th:text="${n['time']}">Hôm nay</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -499,6 +511,7 @@
                             <th>Tệp nộp</th>
                             <th>Thời gian nộp</th>
                             <th>Chấm điểm</th>
+                            <th style="width:150px;">Thao tác</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -521,6 +534,15 @@
                                            th:value="${sub['feedback']}" placeholder="Nhận xét">
                                 </div>
                                 <span th:if="${sub['submissionId'] == null}" style="color:#94a3b8;font-size:12px;">Chưa có bài nộp</span>
+                            </td>
+                            <td>
+                                <button type="submit" class="btn-reopen" th:if="${sub['canReopen']}"
+                                        th:formaction="@{/teacher/class-detail/submissions/reopen}"
+                                        name="reopenKey" th:value="${sub['homeworkId'] + '_' + sub['studentId']}"
+                                        formnovalidate
+                                        onclick="return confirm('Mở cho học sinh này nộp lại bài trong 7 ngày? Điểm cũ sẽ được thay khi học sinh nộp bài mới.');">Mở</button>
+                                <span th:if="${sub['reopened']}" style="color:#166534;font-size:12px;" th:text="${'Mở đến ' + sub['reopenUntil']}">Mở đến</span>
+                                <span th:if="${!sub['canReopen'] and !sub['reopened']}" style="color:#94a3b8;font-size:12px;">-</span>
                             </td>
                         </tr>
                         </tbody>

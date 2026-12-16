@@ -332,6 +332,12 @@
         /* ===== Danh sách môn học / chi tiết môn ===== */
         .group-card + .group-card { margin-top: 14px; }
         .group-sub { font-size: 12.5px; color: #64748b; font-weight: 500; }
+        .filter-select { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 13px; background: #fff; color: #0f172a; }
+        .score-table th, .score-table td { text-align: center; }
+
+        .score-table.no-stt .col-stt { display: none; }
+        .score-avg { font-weight: 700; color: #0f172a; }
+        .note-line { font-size: 12px; color: #64748b; margin-top: 8px; }
         .row-link { cursor: pointer; }
         .row-link:hover td { background: #eff6ff !important; }
         .row-link td:first-child + td strong { color: #1565c0; }
@@ -357,6 +363,7 @@
         .lesson-summary { font-size: 11.5px; color: #64748b; margin-top: 2px; }
         .me-row td { background: #fef9c3 !important; }
         .score-table td, .score-table th { text-align: center !important; }
+        .score-table th:nth-child(-n+2), .score-table td:nth-child(-n+2) { text-align: left !important; }
         .score-avg { font-weight: 800; color: #1565c0; font-size: 14px; }
         .note-line { font-size: 12px; color: #64748b; margin-top: 8px; }
         .flash-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 10px; }
@@ -381,10 +388,6 @@
             <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             <span>Khóa học</span>
         </a>
-        <a th:href="@{/examination}" class="nav-item">
-            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-            <span>Điểm số</span>
-        </a>
     </nav>
 </aside>
 
@@ -404,6 +407,16 @@
                     <div class="notif-popover-title">Thông báo</div>
                     <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
                         Không có thông báo mới.
+                    </div>
+                    <div th:if="${headerNotifications != null and !headerNotifications.isEmpty()}" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                        <div th:each="n : ${headerNotifications}"
+                             th:attr="data-href=@{/student/notifications/{id}/open(id=${n['id']})}"
+                             onclick="window.location.href = this.dataset.href;"
+                             th:style="${n['unread']} ? 'padding:8px 10px;border-radius:8px;font-size:12px;background:#eff6ff;color:#0f172a;cursor:pointer;' : 'padding:8px 10px;border-radius:8px;font-size:12px;background:#f8fafc;color:#334155;cursor:pointer;'">
+                            <div style="font-weight:600;" th:text="${n['title']}">Tiêu đề</div>
+                            <div style="margin-top:2px;" th:text="${n['content']}">Nội dung</div>
+                            <div style="margin-top:3px;font-size:11px;color:#64748b;" th:text="${n['time']}">Hôm nay</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -464,42 +477,116 @@
     <main class="content">
         <h1 class="page-title">Lớp học của tôi</h1>
 
-        <section class="card">
+        <div class="flash-error" th:if="${errorMessage}" th:text="${errorMessage}">Lỗi</div>
+        <section class="card" th:if="${myClasses == null or myClasses.isEmpty()}">
+            <div class="empty-box">Bạn chưa tham gia lớp học nào. Bạn có thể đăng ký khóa học ở mục Khóa học.</div>
+        </section>
+
+        <section class="card" style="margin-bottom:16px;" th:each="item : ${myClasses}">
             <div class="card-header">
-                <div class="card-title">Danh sách lớp học đã đăng ký</div>
-                <div class="group-sub">Nhấn vào lớp để xem danh sách môn học</div>
+                <div class="card-title">Danh sách môn học trong lớp học - <span th:text="${item['className']}">CNTT04</span><span th:if="${item['subjectTeachers'] != null and !#strings.isEmpty(item['subjectTeachers'])}" th:text="${' · Giáo viên: ' + item['subjectTeachers']}"></span></div>
+                <div class="group-sub" th:text="${item['courseName'] + ' · ' + item['period']}">Khóa K1</div>
             </div>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
                     <tr>
-                        <th style="width:48px;">#</th>
-                        <th>Lớp học</th>
-                        <th>Khóa học</th>
-                        <th>Giáo viên phụ trách</th>
-                        <th>Thời gian lớp</th>
-                        <th style="text-align:center;">Sĩ số</th>
-                        <th>Ngày tham gia</th>
+                        <th style="width:60px;">STT</th>
+                        <th>Môn học</th>
+                        <th style="text-align:center;width:130px;">Bài học</th>
+                        <th style="text-align:center;width:130px;">Bài kiểm tra</th>
+                        <th style="text-align:center;width:100px;">Sĩ số</th>
                     </tr>
                     </thead>
                     <tbody>
-                    <tr class="enrolled-row row-link" th:each="item, iter : ${myClasses}"
-                        th:attr="data-href=@{/student/dashboard} + '#class-' + ${item['classId']}"
+                    <tr class="enrolled-row row-link" th:each="s, it : ${item['subjects']}"
+                        th:attr="data-href=@{/student/subject(classId=${item['classId']},subjectId=${s['subjectId']})}"
                         onclick="if(this.dataset.href){window.location.href=this.dataset.href;}">
-                        <td th:text="${iter.index + 1}">1</td>
-                        <td><strong th:text="${item['className']}">-</strong></td>
-                        <td th:text="${item['courseName']}">-</td>
-                        <td th:text="${item['teacherName']}">-</td>
-                        <td th:text="${item['period']}">-</td>
+                        <td th:text="${it.index + 1}">1</td>
+                        <td><strong th:text="${s['subjectName']}">Môn học</strong></td>
+                        <td style="text-align:center;" th:text="${s['lessonCount']}">0</td>
+                        <td style="text-align:center;" th:text="${s['examCount']}">0</td>
                         <td style="text-align:center;" th:text="${item['studentCount']}">0</td>
-                        <td th:text="${item['enrolledAt']}">-</td>
                     </tr>
-                    <tr th:if="${myClasses == null or myClasses.isEmpty()}">
-                        <td colspan="7" class="empty-box">Bạn chưa tham gia lớp học nào.</td>
+                    <tr th:if="${item['subjects'] == null or item['subjects'].isEmpty()}">
+                        <td colspan="5" class="empty-box">Lớp chưa có môn học nào.</td>
                     </tr>
                     </tbody>
                 </table>
             </div>
+        </section>
+
+
+        <section class="card" style="margin-bottom:16px;" th:each="item : ${myClasses}">
+            <div class="card-header">
+                <div class="card-title">Danh sách bạn học - <span th:text="${item['className']}">CNTT04</span></div>
+                <div class="group-sub" th:text="${#lists.size(item['classmates']) + ' học sinh'}">0 học sinh</div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th style="width:60px;">STT</th>
+                        <th>Họ và tên</th>
+                        <th>Email</th>
+                        <th>Số điện thoại</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr class="enrolled-row" th:each="st, it : ${item['classmates']}" th:classappend="${st['isMe']} ? 'me-row'">
+                        <td th:text="${it.index + 1}">1</td>
+                        <td><strong th:text="${st['fullName']}">Học sinh</strong> <span class="pill blue" th:if="${st['isMe']}">Bạn</span></td>
+                        <td th:text="${st['email']}">-</td>
+                        <td th:text="${st['phone']}">-</td>
+                    </tr>
+                    <tr th:if="${item['classmates'] == null or item['classmates'].isEmpty()}">
+                        <td colspan="4" class="empty-box">Lớp chưa có học sinh.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card" style="margin-bottom:16px;" th:if="${myClasses != null and !myClasses.isEmpty()}">
+            <div class="card-header">
+                <div class="card-title">Bảng điểm</div>
+                <select id="scoreSubjectFilter" class="filter-select" aria-label="Lọc bảng điểm theo môn học">
+                    <option value="">Tất cả môn học</option>
+                    <th:block th:each="item : ${myClasses}">
+                        <option th:each="s : ${item['subjects']}"
+                                th:value="${item['classId'] + '-' + s['subjectId']}"
+                                th:text="${s['subjectName'] + (#lists.size(myClasses) > 1 ? ' (' + item['className'] + ')' : '')}">Môn</option>
+                    </th:block>
+                </select>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table score-table">
+                    <thead>
+                    <tr>
+                        <th class="col-stt" style="width:60px;">STT</th><th>Môn học</th><th>B1</th><th>B2</th><th>B3</th><th>KT 15 phút</th><th>Giữa kỳ</th><th>Cuối kỳ</th><th>Điểm trung bình</th>
+                    </tr>
+                    </thead>
+                    <tbody id="scoreBody">
+                    <th:block th:each="item : ${myClasses}">
+                        <tr class="row-link score-row" th:each="s : ${item['subjects']}"
+                            th:attr="data-subject=${item['classId'] + '-' + s['subjectId']},data-href=@{/student/subject(classId=${item['classId']},subjectId=${s['subjectId']},tab='scores')}"
+                            onclick="if(this.dataset.href){window.location.href=this.dataset.href;}">
+                            <td class="col-stt">1</td>
+                            <td><strong th:text="${s['subjectName']}">Môn</strong></td>
+                            <td th:text="${s['scores'] != null ? s['scores']['b1'] : '-'}">-</td>
+                            <td th:text="${s['scores'] != null ? s['scores']['b2'] : '-'}">-</td>
+                            <td th:text="${s['scores'] != null ? s['scores']['b3'] : '-'}">-</td>
+                            <td th:text="${s['scores'] != null ? s['scores']['quiz15'] : '-'}">-</td>
+                            <td th:text="${s['scores'] != null ? s['scores']['gk'] : '-'}">-</td>
+                            <td th:text="${s['scores'] != null ? s['scores']['ck'] : '-'}">-</td>
+                            <td class="score-avg" th:text="${s['scores'] != null ? s['scores']['avg'] : '-'}">0.00</td>
+                        </tr>
+                    </th:block>
+                    <tr id="scoreEmpty" style="display:none;"><td colspan="9" class="empty-box">Không có môn học nào.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="note-line">B1, B2, B3 là 3 bài tập về nhà điểm cao nhất. Điểm trung bình = mỗi bài tập 5% + KT 15 phút 15% + Giữa kỳ 20% + Cuối kỳ 50%. Nhấn vào môn để xem chi tiết điểm.</div>
         </section>
     </main>
 </div>
@@ -593,6 +680,26 @@
                 });
             });
         }
+    })();
+
+    (function () {
+        const sel = document.getElementById("scoreSubjectFilter");
+        const rows = Array.from(document.querySelectorAll("#scoreBody .score-row"));
+        const empty = document.getElementById("scoreEmpty");
+        function apply() {
+            const v = sel ? sel.value : "";
+            let n = 0;
+            rows.forEach(r => {
+                const show = !v || r.dataset.subject === v;
+                r.style.display = show ? "" : "none";
+                if (show) { n++; const c = r.querySelector(".col-stt"); if (c) c.textContent = n; }
+            });
+            const tbl = document.querySelector(".score-table");
+            if (tbl) tbl.classList.toggle("no-stt", !!v);
+            if (empty) empty.style.display = n === 0 ? "" : "none";
+        }
+        if (sel) sel.addEventListener("change", apply);
+        apply();
     })();
 </script>
 </body>

@@ -99,8 +99,6 @@ public class StudentCourseController {
         model.addAttribute("currentUserRoleLabel", "Học sinh");
         model.addAttribute("currentUserAvatarInitial",
                 fullName.isBlank() ? "S" : fullName.trim().substring(0, 1).toUpperCase(Locale.ROOT));
-        model.addAttribute("headerNotifications", Collections.emptyList());
-        model.addAttribute("unreadNotificationsCount", 0);
         return "student/courses";
     }
 
@@ -188,12 +186,28 @@ public class StudentCourseController {
 
     private long countRegistrations(int courseId) {
         try {
-            Object n = entityManager.createNativeQuery("SELECT COUNT(*) FROM course_registrations WHERE course_id = :cId")
+            // Đếm học sinh không trùng: đã đăng ký khóa học, hoặc đang học trong một lớp thuộc khóa này.
+            Object n = entityManager.createNativeQuery(
+                            "SELECT COUNT(DISTINCT x.student_id) FROM ( "
+                                    + "  SELECT r.student_id FROM course_registrations r WHERE r.course_id = :cId "
+                                    + "  UNION "
+                                    + "  SELECT ce.student_id FROM class_enrollments ce "
+                                    + "    JOIN classes c ON c.id_class = ce.class_id WHERE c.course_id = :cId "
+                                    + ") x")
                     .setParameter("cId", courseId)
                     .getSingleResult();
             return n != null ? ((Number) n).longValue() : 0L;
         } catch (Exception ignored) {
-            return 0L;
+            try {
+                Object n = entityManager.createNativeQuery(
+                                "SELECT COUNT(DISTINCT ce.student_id) FROM class_enrollments ce "
+                                        + "JOIN classes c ON c.id_class = ce.class_id WHERE c.course_id = :cId")
+                        .setParameter("cId", courseId)
+                        .getSingleResult();
+                return n != null ? ((Number) n).longValue() : 0L;
+            } catch (Exception ignored2) {
+                return 0L;
+            }
         }
     }
 

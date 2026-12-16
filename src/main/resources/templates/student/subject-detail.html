@@ -369,21 +369,17 @@
         <span>SmartEdu</span>
     </div>
     <nav class="sidebar-menu">
-        <a th:href="@{/student/dashboard}" class="nav-item active">
+        <a th:href="@{/student/dashboard}" class="nav-item">
             <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
             <span>Trang chủ Học sinh</span>
         </a>
-        <a th:href="@{/student/classes}" class="nav-item">
+        <a th:href="@{/student/classes}" class="nav-item active">
             <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
             <span>Lớp học của tôi</span>
         </a>
         <a th:href="@{/student/courses}" class="nav-item">
             <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             <span>Khóa học</span>
-        </a>
-        <a th:href="@{/examination}" class="nav-item">
-            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-            <span>Điểm số</span>
         </a>
     </nav>
 </aside>
@@ -404,6 +400,16 @@
                     <div class="notif-popover-title">Thông báo</div>
                     <div class="notif-empty" th:if="${headerNotifications == null or headerNotifications.isEmpty()}">
                         Không có thông báo mới.
+                    </div>
+                    <div th:if="${headerNotifications != null and !headerNotifications.isEmpty()}" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                        <div th:each="n : ${headerNotifications}"
+                             th:attr="data-href=@{/student/notifications/{id}/open(id=${n['id']})}"
+                             onclick="window.location.href = this.dataset.href;"
+                             th:style="${n['unread']} ? 'padding:8px 10px;border-radius:8px;font-size:12px;background:#eff6ff;color:#0f172a;cursor:pointer;' : 'padding:8px 10px;border-radius:8px;font-size:12px;background:#f8fafc;color:#334155;cursor:pointer;'">
+                            <div style="font-weight:600;" th:text="${n['title']}">Tiêu đề</div>
+                            <div style="margin-top:2px;" th:text="${n['content']}">Nội dung</div>
+                            <div style="margin-top:3px;font-size:11px;color:#64748b;" th:text="${n['time']}">Hôm nay</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -462,7 +468,6 @@
     </div>
 
     <main class="content">
-        <a class="back-link" th:href="@{/student/dashboard} + '#class-' + ${classId}">&larr; Danh sách môn học</a>
 
         <section class="card">
             <div class="subject-head">
@@ -478,7 +483,6 @@
 
         <div class="tab-bar" id="subjectTabs">
             <button type="button" class="tab-btn" data-tab="lessons">Danh sách bài học <span class="count" th:text="${#lists.size(lessonItems)}">0</span></button>
-            <button type="button" class="tab-btn" data-tab="students">Danh sách bạn học <span class="count" th:text="${#lists.size(classmates)}">0</span></button>
             <button type="button" class="tab-btn" data-tab="scores">Điểm số</button>
         </div>
 
@@ -518,32 +522,6 @@
         </section>
 
         <!-- BẠN HỌC -->
-        <section class="card tab-panel" id="panel-students">
-            <div class="card-header"><div class="card-title" th:text="${'Danh sách học sinh lớp ' + className}">Danh sách học sinh</div></div>
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                    <tr>
-                        <th style="width:48px;">#</th>
-                        <th>Họ và tên</th>
-                        <th>Tên đăng nhập</th>
-                        <th>Ngày tham gia</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr class="enrolled-row" th:each="st, it : ${classmates}" th:classappend="${st['isMe']} ? 'me-row'">
-                        <td th:text="${it.index + 1}">1</td>
-                        <td><strong th:text="${st['fullName']}">Học sinh</strong> <span class="pill blue" th:if="${st['isMe']}">Bạn</span></td>
-                        <td th:text="${st['username']}">-</td>
-                        <td th:text="${st['enrolledAt']}">-</td>
-                    </tr>
-                    <tr th:if="${classmates == null or classmates.isEmpty()}">
-                        <td colspan="4" class="empty-box">Lớp chưa có học sinh.</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
 
         <!-- ĐIỂM SỐ -->
         <section class="card tab-panel" id="panel-scores">

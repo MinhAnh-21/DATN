@@ -385,6 +385,22 @@ public class TeacherExamController {
         // Giao bài cho học sinh của mọi lớp cùng môn mà giáo viên này dạy
         for (Integer cls : siblingClassIds(classId, subjectId)) {
             syncAssignedExamToOneClass(examId, cls, subjectId, category, dueDate);
+            notifyStudentsExamAssigned(examId, cls, subjectId, category, dueDate);
+        }
+    }
+
+    /** Gửi thông báo "đã giao bài kiểm tra" cho học sinh của 1 lớp. Lỗi không làm hỏng việc giao bài. */
+    private void notifyStudentsExamAssigned(Long examId, Integer classId, Integer subjectId, String category, String dueDate) {
+        try {
+            Object t = entityManager.createNativeQuery("SELECT title FROM teacher_class_exams WHERE id_exam = :eId")
+                    .setParameter("eId", examId).getSingleResult();
+            String examTitle = t != null ? String.valueOf(t) : "Bài kiểm tra";
+            String when = dueDate != null && !dueDate.isBlank() && !"null".equalsIgnoreCase(dueDate.trim())
+                    ? " Bắt đầu: " + dueDate.trim().replace('T', ' ') + "." : "";
+            String link = "/student/subject?classId=" + classId + (subjectId != null ? "&subjectId=" + subjectId : "");
+            notificationService.notifyStudentsOfClasses(java.util.List.of(classId), "Bài kiểm tra mới: " + examTitle,
+                    com.smartedu.smartedu.notification.service.AppNotificationService.withLink("Giáo viên đã giao " + examTitle + "." + when, link));
+        } catch (Exception ignored) {
         }
     }
 
