@@ -1,6 +1,8 @@
 package com.smartedu.smartedu.student.controller;
 
 import com.smartedu.smartedu.student.repository.EnrollmentRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Controller
@@ -20,6 +23,9 @@ import java.util.Set;
 public class StudentController {
 
     private final EnrollmentRepository enrollmentRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public StudentController(EnrollmentRepository enrollmentRepository) {
         this.enrollmentRepository = enrollmentRepository;
@@ -108,6 +114,7 @@ public class StudentController {
         model.addAttribute("submissionCount", submissionCount);
         model.addAttribute("avgScoreText", avgScoreText);
         model.addAttribute("enrolledClasses", enrolledClasses);
+        model.addAttribute("classSubjectGroups", buildClassSubjectGroups(enrolledClasses));
         model.addAttribute("headerNotifications", Collections.emptyList());
         model.addAttribute("unreadNotificationsCount", 0);
 
@@ -190,5 +197,65 @@ public class StudentController {
         model.addAttribute("toastAutoHideSeconds", 4);
 
         return "student/profile";
+    }
+
+    /**
+     * Mỗi lớp học sinh đã tham gia -> danh sách môn học của lớp đó
+     * (lấy từ phân công môn của lớp, môn của lớp và môn của khóa học).
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> buildClassSubjectGroups(List<?> enrolledClasses) {
+        List<Map<String, Object>> groups = new ArrayList<>();
+        Set<Integer> seenClass = new HashSet<>();
+        for (Object o : enrolledClasses) {
+            if (!(o instanceof Map)) continue;
+            Map<String, Object> cls = (Map<String, Object>) o;
+            Object cidObj = cls.get("classId");
+            if (!(cidObj instanceof Number)) continue;
+            int classId = ((Number) cidObj).intValue();
+            if (!seenClass.add(classId)) continue;
+
+            List<Map<String, Object>> subjects = new ArrayList<>();
+            try {
+                List<Object[]> rows = entityManager.createNativeQuery(
+                                "SELECT s.id_subject, s.subject_name, d.department_name, "
+                                        + "(SELECT GROUP_CONCAT(DISTINCT u.full_name SEPARATOR ', ') "
+                                        + "   FROM class_subject_teachers cst JOIN users u ON u.id_user = cst.teacher_id "
+                                        + "  WHERE cst.class_id = :cId AND cst.subject_id = s.id_subject) AS teachers, "
+                                        + "(SELECT COUNT(*) FROM teacher_lessons tl WHERE tl.class_id = :cId AND tl.subject_id = s.id_subject) AS lessonCount, "
+                                        + "(SELECT COUNT(*) FROM teacher_class_exams e WHERE e.class_id = :cId AND e.subject_id = s.id_subject "
+                                        + "    AND UPPER(e.approval_status) = 'ASSIGNED') AS examCount "
+                                        + "FROM subjects s "
+                                        + "LEFT JOIN departments d ON d.id_department = s.department_id "
+                                        + "WHERE s.id_subject IN ( "
+                                        + "   SELECT cst.subject_id FROM class_subject_teachers cst WHERE cst.class_id = :cId "
+                                        + "   UNION SELECT cs.subject_id FROM class_subjects cs WHERE cs.class_id = :cId "
+                                        + "   UNION SELECT csj.subject_id FROM course_subjects csj "
+                                        + "         JOIN classes c ON c.course_id = csj.course_id WHERE c.id_class = :cId ) "
+                                        + "ORDER BY s.subject_name")
+                        .setParameter("cId", classId)
+                        .getResultList();
+                for (Object[] r : rows) {
+                    Map<String, Object> sub = new LinkedHashMap<>();
+                    sub.put("subjectId", r[0] != null ? ((Number) r[0]).intValue() : null);
+                    sub.put("subjectName", r[1] != null ? String.valueOf(r[1]) : "-");
+                    sub.put("departmentName", r[2] != null ? String.valueOf(r[2]) : "-");
+                    Object teacher = r[3] != null ? r[3] : cls.get("teacherName");
+                    sub.put("teacherName", teacher != null ? String.valueOf(teacher) : "-");
+                    sub.put("lessonCount", r[4] != null ? ((Number) r[4]).intValue() : 0);
+                    sub.put("examCount", r[5] != null ? ((Number) r[5]).intValue() : 0);
+                    subjects.add(sub);
+                }
+            } catch (Exception ignored) {
+            }
+
+            Map<String, Object> group = new LinkedHashMap<>();
+            group.put("classId", classId);
+            group.put("className", cls.get("className"));
+            group.put("courseName", cls.get("courseName"));
+            group.put("subjects", subjects);
+            groups.add(group);
+        }
+        return groups;
     }
 }
