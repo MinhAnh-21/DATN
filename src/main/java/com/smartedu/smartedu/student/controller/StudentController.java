@@ -23,6 +23,9 @@ import java.util.Set;
 public class StudentController {
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.examination.service.ExamScheduleSync examScheduleSync;
+
+    @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
     private StudentClassController studentClassController;
 
@@ -38,6 +41,7 @@ public class StudentController {
 
     @GetMapping({"", "/", "/dashboard"})
     public String dashboard(Model model, Principal principal) {
+        examScheduleSync.syncNow();
         String loginName = (principal != null && principal.getName() != null)
                 ? principal.getName()
                 : "student";

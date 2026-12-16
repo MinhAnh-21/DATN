@@ -31,6 +31,9 @@ import java.util.Set;
 @RequestMapping("/academic/exams")
 public class AcademicExamApprovalController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.examination.service.ExamScheduleSync examScheduleSync;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -104,6 +107,7 @@ public class AcademicExamApprovalController {
                     .setParameter("eId", examId)
                     .executeUpdate();
             if (updated > 0) {
+                examScheduleSync.syncAfterCommit();
                 syncAssignedExamToStudentTable(examId,
                         (Integer) exam.get("classId"),
                         (Integer) exam.get("subjectId"),
@@ -151,7 +155,9 @@ public class AcademicExamApprovalController {
                 try {
                     List<?> sch = entityManager.createNativeQuery(
                                     "SELECT exam_date, start_time, duration_minutes FROM exam_schedules "
-                                            + "WHERE subject_id = :sId AND UPPER(TRIM(exam_type)) = :t ORDER BY id DESC LIMIT 1")
+                                            + "WHERE subject_id = :sId AND UPPER(TRIM(exam_type)) = :t "
+                                            + "ORDER BY (course_id = (SELECT c.course_id FROM classes c WHERE c.id_class = :cId)) DESC, id DESC LIMIT 1")
+                            .setParameter("cId", r[9] != null ? ((Number) r[9]).intValue() : 0)
                             .setParameter("sId", ((Number) r[10]).intValue())
                             .setParameter("t", cat)
                             .getResultList();

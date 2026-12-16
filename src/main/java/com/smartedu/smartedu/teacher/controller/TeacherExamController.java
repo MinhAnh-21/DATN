@@ -1018,6 +1018,24 @@ public class TeacherExamController {
         }
         Integer teacherId = resolveTeacherId(principal);
 
+        // Tổng số câu của đề: dùng để quy đổi điểm ra số câu đúng (điểm 7/10 -> 7/10 câu đúng)
+        int totalQuestions = 0;
+        try {
+            List<?> qRows = entityManager.createNativeQuery(
+                            "SELECT mcq_question_ids, fill_question_ids, exam_category FROM teacher_class_exams WHERE id_exam = :eId")
+                    .setParameter("eId", examId).getResultList();
+            if (qRows != null && !qRows.isEmpty()) {
+                Object[] q = (Object[]) qRows.get(0);
+                totalQuestions = parseCsvIds(q[0] != null ? String.valueOf(q[0]) : "").size()
+                        + parseCsvIds(q[1] != null ? String.valueOf(q[1]) : "").size();
+                if (totalQuestions <= 0) {
+                    String cat = q[2] != null ? normalizeExamCategory(String.valueOf(q[2])) : "QUIZ_15M";
+                    totalQuestions = "FINAL".equals(cat) ? 60 : ("MIDTERM".equals(cat) ? 40 : 10);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
         int saved = 0;
         List<String> invalid = new ArrayList<>();
         for (Map.Entry<String, String[]> e : request.getParameterMap().entrySet()) {
@@ -1053,6 +1071,16 @@ public class TeacherExamController {
                     .setParameter("score", val)
                     .setParameter("tId", teacherId)
                     .executeUpdate();
+            if (totalQuestions > 0) {
+                int correctFromScore = (int) Math.round(val * totalQuestions / 10.0);
+                try {
+                    entityManager.createNativeQuery(
+                                    "UPDATE teacher_exam_submissions SET correct_count = :cc WHERE exam_id = :eId AND student_id = :sId")
+                            .setParameter("cc", correctFromScore).setParameter("eId", examId).setParameter("sId", studentId)
+                            .executeUpdate();
+                } catch (Exception ignored) {
+                }
+            }
             saved++;
         }
 

@@ -486,7 +486,7 @@
         </button>
         <div class="search-box">
             <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-            <input type="text" id="studentSearchInput" placeholder="Tìm bài học, bạn học...">
+            <input type="text" id="studentSearchInput" placeholder="Tìm video, tài liệu, bài tập..." data-search-items=".item-row, .hw-card" autocomplete="off">
         </div>
     </div>
 
@@ -650,15 +650,6 @@
             if (topbarAvatarFallback) topbarAvatarFallback.style.display = "none";
         }
 
-        const searchInput = document.getElementById("studentSearchInput");
-        if (searchInput) {
-            searchInput.addEventListener("input", function () {
-                const kw = this.value.trim().toLowerCase();
-                document.querySelectorAll(".enrolled-row").forEach(row => {
-                    row.style.display = (!kw || row.textContent.toLowerCase().includes(kw)) ? "" : "none";
-                });
-            });
-        }
     })();
 </script>
 <script>
@@ -666,6 +657,75 @@
         document.querySelectorAll(".flash-success").forEach(function (el) {
             setTimeout(function () { el.style.opacity = "0"; setTimeout(function () { el.remove(); }, 300); }, 1000);
         });
+    })();
+</script>
+<script>
+    /* Tìm kiếm theo nội dung đang có trên trang (không phân biệt dấu, hoa thường) */
+    (function () {
+        const input = document.getElementById("studentSearchInput");
+        const scope = document.querySelector("main.content");
+        if (!input || !scope) return;
+        const style = document.createElement("style");
+        style.textContent = ".search-hidden{display:none !important}.search-empty td,.search-empty{text-align:center;color:#64748b;padding:14px;font-size:13px}";
+        document.head.appendChild(style);
+
+        const norm = s => (s || "").toLowerCase().replace(/đ/g, "d")
+            .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+        const items = Array.from(scope.querySelectorAll(input.dataset.searchItems || "tbody tr"))
+            .filter(el => !el.querySelector(".empty-box") && !el.classList.contains("empty-box"));
+        items.forEach(el => { el.dataset.searchText = norm(el.textContent); });
+
+        // gom theo khối cha (bảng / danh sách) để hiện dòng "không tìm thấy"
+        const groups = new Map();
+        items.forEach(el => {
+            const parent = el.parentElement;
+            if (!groups.has(parent)) groups.set(parent, []);
+            groups.get(parent).push(el);
+        });
+
+        function isShown(el) { return !el.classList.contains("search-hidden") && el.style.display !== "none"; }
+
+        function apply() {
+            const words = norm(input.value).split(" ").filter(Boolean);
+            groups.forEach((list, parent) => {
+                let shown = 0, n = 0;
+                list.forEach(el => {
+                    const ok = words.every(w => el.dataset.searchText.includes(w));
+                    el.classList.toggle("search-hidden", !ok);
+                    if (isShown(el)) {
+                        shown++;
+                        const first = el.tagName === "TR" ? el.cells[0] : null;
+                        if (first && /^#?\d+$/.test(first.textContent.trim())) {
+                            n++;
+                            first.textContent = (first.textContent.trim().startsWith("#") ? "#" : "") + n;
+                        }
+                    }
+                });
+                let empty = parent.querySelector(":scope > .search-empty");
+                if (words.length && shown === 0) {
+                    if (!empty) {
+                        if (parent.tagName === "TBODY") {
+                            empty = document.createElement("tr");
+                            const cols = (list[0].cells ? list[0].cells.length : 1) || 1;
+                            empty.innerHTML = '<td colspan="' + cols + '"></td>';
+                        } else {
+                            empty = document.createElement("div");
+                        }
+                        empty.className = "search-empty";
+                        parent.appendChild(empty);
+                    }
+                    (empty.querySelector("td") || empty).textContent = "Không tìm thấy kết quả phù hợp với \"" + input.value.trim() + "\".";
+                    empty.style.display = "";
+                } else if (empty) {
+                    empty.style.display = "none";
+                }
+            });
+        }
+
+        input.addEventListener("input", apply);
+        input.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+        // các bộ lọc khác trên trang (chọn môn học...) lọc xong thì lọc lại theo ô tìm kiếm
+        scope.querySelectorAll("select").forEach(s => s.addEventListener("change", () => setTimeout(apply, 0)));
     })();
 </script>
 </body>

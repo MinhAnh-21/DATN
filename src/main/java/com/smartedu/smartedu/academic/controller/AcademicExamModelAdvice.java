@@ -98,7 +98,8 @@ public class AcademicExamModelAdvice {
                             "SELECT es.exam_date, es.start_time FROM exam_schedules es "
                                     + "JOIN teacher_class_exams e ON e.subject_id = es.subject_id "
                                     + "AND UPPER(TRIM(es.exam_type)) = UPPER(TRIM(e.exam_category)) "
-                                    + "WHERE e.id_exam = :eId ORDER BY es.id DESC LIMIT 1")
+                                    + "WHERE e.id_exam = :eId "
+                                    + "ORDER BY (es.course_id = (SELECT c.course_id FROM classes c WHERE c.id_class = e.class_id)) DESC, es.id DESC LIMIT 1")
                     .setParameter("eId", examIdObj)
                     .getResultList();
             if (rows.isEmpty()) return fallback;

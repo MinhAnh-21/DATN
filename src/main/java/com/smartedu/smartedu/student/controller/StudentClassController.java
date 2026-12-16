@@ -46,6 +46,9 @@ import java.util.Map;
 public class StudentClassController {
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.examination.service.ExamScheduleSync examScheduleSync;
+
+    @org.springframework.beans.factory.annotation.Autowired
     private com.smartedu.smartedu.notification.service.AppNotificationService notificationService;
 
 
@@ -166,6 +169,7 @@ public class StudentClassController {
                                 @RequestParam(value = "tab", required = false) String tab,
                                 Model model, Principal principal,
                                 RedirectAttributes ra) {
+        examScheduleSync.syncNow();
         StudentCtx ctx = resolveStudent(principal);
         if (ctx.studentId == null || classId == null || subjectId == null
                 || countLong("SELECT COUNT(*) FROM class_enrollments WHERE class_id = :cId AND student_id = "
@@ -217,6 +221,7 @@ public class StudentClassController {
         model.addAttribute("lessonItems", loadLessonItems(classId, subjectId, ctx.studentId));
         model.addAttribute("myScores", loadMyScores(classId, subjectId, ctx.studentId));
         model.addAttribute("myExamResults", loadMyExamResults(classId, subjectId, ctx.studentId));
+        model.addAttribute("myHomeworkResults", loadMyHomeworkResults(classId, subjectId, ctx.studentId));
         return "student/subject-detail";
     }
 
@@ -758,6 +763,9 @@ public class StudentClassController {
                 } else {
                     m.put("statusText", "Đang mở");
                     m.put("statusClass", "orange");
+                    String takeUrl = "/student/exam?examId=" + ((Number) r[0]).longValue() + "&classId=" + classId;
+                    m.put("takeUrl", takeUrl);
+                    m.put("detailUrl", takeUrl);
                 }
                 m.put("sortAt", start != null ? start : toDateTime(r[5]));
                 items.add(m);
@@ -772,6 +780,52 @@ public class StudentClassController {
             m.remove("sortAt");
         }
         return items;
+    }
+
+    /**
+     * Kết quả bài tập về nhà của học sinh trong môn, xếp theo thứ tự bài học.
+     * Trạng thái "Đóng" khi giáo viên đã chấm (và chưa mở cho nộp lại), ngược lại là "Mở".
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> loadMyHomeworkResults(Integer classId, Integer subjectId, Integer studentId) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        ensureHomeworkReopenTable();
+        try {
+            List<Object[]> rows = entityManager.createNativeQuery(
+                            "SELECT hw.id_homework, hw.title, l.id_lesson, l.title, "
+                                    + "(SELECT s.id_submission FROM teacher_homework_submissions s WHERE s.homework_id = hw.id_homework AND s.student_id = :stId ORDER BY s.id_submission DESC LIMIT 1), "
+                                    + "(SELECT s.file_name FROM teacher_homework_submissions s WHERE s.homework_id = hw.id_homework AND s.student_id = :stId ORDER BY s.id_submission DESC LIMIT 1), "
+                                    + "(SELECT s.stored_file_name FROM teacher_homework_submissions s WHERE s.homework_id = hw.id_homework AND s.student_id = :stId ORDER BY s.id_submission DESC LIMIT 1), "
+                                    + "(SELECT s.score FROM teacher_homework_submissions s WHERE s.homework_id = hw.id_homework AND s.student_id = :stId ORDER BY s.id_submission DESC LIMIT 1), "
+                                    + "(SELECT s.submitted_at FROM teacher_homework_submissions s WHERE s.homework_id = hw.id_homework AND s.student_id = :stId ORDER BY s.id_submission DESC LIMIT 1) "
+                                    + "FROM teacher_lesson_homeworks hw JOIN teacher_lessons l ON l.id_lesson = hw.lesson_id "
+                                    + "WHERE l.class_id IN (:cIds) AND l.subject_id = :sId "
+                                    + "ORDER BY l.created_at ASC, l.id_lesson ASC, hw.id_homework ASC")
+                    .setParameter("stId", studentId).setParameter("cIds", siblingClassIds(classId, subjectId))
+                    .setParameter("sId", subjectId).getResultList();
+            int i = 1;
+            for (Object[] r : rows) {
+                long hwId = ((Number) r[0]).longValue();
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("no", i++);
+                m.put("homeworkTitle", str(r[1]));
+                m.put("lessonTitle", str(r[3]));
+                m.put("lessonUrl", "/student/lesson?lessonId=" + ((Number) r[2]).longValue());
+                boolean hasFile = r[6] != null && !String.valueOf(r[6]).isBlank();
+                m.put("fileName", hasFile ? (r[5] != null ? String.valueOf(r[5]) : "Tệp đã nộp") : null);
+                m.put("fileUrl", hasFile && r[4] != null ? "/student/lesson/submission/" + ((Number) r[4]).longValue() : null);
+                m.put("score", r[7] != null ? fmt(((Number) r[7]).doubleValue()) : "Chưa chấm");
+                m.put("submittedAt", hasFile ? formatDateTime(r[8]) : "-");
+                boolean graded = r[7] != null;
+                boolean reopened = reopenUntil(hwId, studentId) != null;
+                boolean open = !graded || reopened;
+                m.put("statusText", open ? "Mở" : "Đóng");
+                m.put("statusClass", open ? "green" : "gray");
+                list.add(m);
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
     }
 
     @SuppressWarnings("unchecked")

@@ -42,6 +42,9 @@ import java.util.UUID;
 public class TeacherLessonController {
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.smartedu.smartedu.examination.service.ExamScheduleSync examScheduleSync;
+
+    @org.springframework.beans.factory.annotation.Autowired
     private com.smartedu.smartedu.notification.service.AppNotificationService notificationService;
 
 
@@ -155,6 +158,7 @@ public class TeacherLessonController {
             }
 
             // Đồng bộ giờ thi giữa kỳ / cuối kỳ theo lịch Academic (exam_schedules) để danh sách và thứ tự luôn đúng
+            examScheduleSync.syncNow();
             if (subjectId != null && subjectId > 0) {
                 for (String syncCat : List.of("MIDTERM", "FINAL")) {
                     try {
@@ -267,6 +271,17 @@ public class TeacherLessonController {
                         cItem.put("durationMinutes", dur);
                         cItem.put("startTime", startText);
                         cItem.put("endTime", endText);
+                        // Nhãn thời gian giống bên học sinh: Sắp diễn ra / Đang diễn ra
+                        if (startDt != null) {
+                            LocalDateTime nowDt = LocalDateTime.now();
+                            if (nowDt.isBefore(startDt)) {
+                                cItem.put("timeStateText", "Sắp diễn ra");
+                                cItem.put("timeStateClass", "upcoming");
+                            } else if (nowDt.isBefore(startDt.plusMinutes(dur))) {
+                                cItem.put("timeStateText", "Đang diễn ra");
+                                cItem.put("timeStateClass", "ongoing");
+                            }
+                        }
                         cItem.put("assignUrl", "/teacher/class-detail/exams/" + eId + "/assign");
                         cItem.put("meta", "Thời lượng: " + dur + " phút · Bắt đầu: " + startText
                                 + (endText.isEmpty() ? "" : " · Kết thúc: " + endText)
@@ -670,6 +685,7 @@ public class TeacherLessonController {
             double clamped = Math.max(0.0, Math.min(10.0, Double.parseDouble(normalizedScore)));
             String fb = feedback != null ? feedback.trim() : "";
 
+            closeReopenIfScoreChanged(submissionId, homeworkId, studentId, clamped);
             if (submissionId != null) {
                 entityManager.createNativeQuery(
                                 "UPDATE teacher_homework_submissions SET score = :score, feedback = :feedback WHERE id_submission = :id"
@@ -780,6 +796,34 @@ public class TeacherLessonController {
         }
     }
 
+    /**
+     * Giáo viên lưu điểm (chấm lại hoặc đổi điểm) cho học sinh đang được mở nộp lại: đóng quyền nộp lại.
+     * Bên giáo viên hiện lại nút Mở, bên học sinh trạng thái thành Đóng.
+     */
+    private void closeReopenIfScoreChanged(Long submissionId, Long homeworkId, Integer studentId, double newScore) {
+        try {
+            Long hwId = homeworkId;
+            Integer stId = studentId;
+            Double oldScore = null;
+            if (submissionId != null) {
+                List<?> rows = entityManager.createNativeQuery(
+                                "SELECT homework_id, student_id, score FROM teacher_homework_submissions WHERE id_submission = :id")
+                        .setParameter("id", submissionId).getResultList();
+                if (!rows.isEmpty()) {
+                    Object[] r = (Object[]) rows.get(0);
+                    if (r[0] != null) hwId = ((Number) r[0]).longValue();
+                    if (r[1] != null) stId = ((Number) r[1]).intValue();
+                    if (r[2] != null) oldScore = ((Number) r[2]).doubleValue();
+                }
+            }
+            if (hwId == null || stId == null) return;
+            ensureHomeworkReopenTable();
+            entityManager.createNativeQuery("DELETE FROM teacher_homework_reopens WHERE homework_id = :hwId AND student_id = :stId")
+                    .setParameter("hwId", hwId).setParameter("stId", stId).executeUpdate();
+        } catch (Exception ignored) {
+        }
+    }
+
     @PostMapping("/class-detail/submissions/batch-grade")
     @Transactional
     public String batchGradeSubmissions(@RequestParam("lessonId") Long lessonId,
@@ -809,6 +853,7 @@ public class TeacherLessonController {
 
                 if (!rawScore.isBlank()) {
                     double clamped = Math.max(0.0, Math.min(10.0, Double.parseDouble(rawScore)));
+                    closeReopenIfScoreChanged(subId, hwId, stuId, clamped);
                     if (subId != null) {
                         entityManager.createNativeQuery(
                                         "UPDATE teacher_homework_submissions SET score = :score, feedback = :feedback WHERE id_submission = :id"
@@ -1577,8 +1622,10 @@ public class TeacherLessonController {
             try {
                 List rows = entityManager.createNativeQuery(
                                 "SELECT exam_date, start_time, duration_minutes, end_time FROM exam_schedules "
-                                        + "WHERE subject_id = :sId AND UPPER(TRIM(exam_type)) = :exType ORDER BY id DESC LIMIT 1"
+                                        + "WHERE subject_id = :sId AND UPPER(TRIM(exam_type)) = :exType "
+                                        + "ORDER BY (course_id = (SELECT c.course_id FROM classes c WHERE c.id_class = :cId)) DESC, id DESC LIMIT 1"
                         )
+                        .setParameter("cId", classId != null ? classId : 0)
                         .setParameter("sId", subjectId)
                         .setParameter("exType", cat)
                         .getResultList();
