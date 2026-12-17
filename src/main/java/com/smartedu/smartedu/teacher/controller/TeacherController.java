@@ -196,6 +196,23 @@ public class TeacherController {
             }
         }
 
+        RowList gradebookRows = new RowList();
+        if (showGrades && activeClassId != null && activeSubjectId != null) {
+            List<Integer> gradeClassIds = gradeSiblingClassIds(activeClassId, activeSubjectId);
+            for (RowMap stu : students) {
+                Object sid = stu.get("studentId");
+                if (!(sid instanceof Integer studentId)) continue;
+                RowMap g = new RowMap();
+                g.put("username", stu.get("username"));
+                g.put("fullName", stu.get("fullName"));
+                g.put("email", stu.get("email"));
+                g.put("phone", stu.get("phone"));
+                g.putAll(loadStudentScores(gradeClassIds, activeSubjectId, studentId));
+                gradebookRows.add(g);
+            }
+        }
+        model.addAttribute("gradebookRows", gradebookRows);
+
         populateCommonModel(model, ctx, "classes");
         model.addAttribute("homeroomClasses", homeroomClasses);
         model.addAttribute("activeClassId", activeClassId);
@@ -428,5 +445,82 @@ public class TeacherController {
             this.gender = gender;
             this.avatar = avatar;
         }
+    }
+
+    // ===================== BẢNG ĐIỂM (cùng công thức với trang Điểm số của học sinh) =====================
+    /** B1-B3: 3 bài tập về nhà điểm cao nhất; TB = mỗi bài tập 5% + KT 15 phút 15% + Giữa kỳ 20% + Cuối kỳ 50%. */
+    @SuppressWarnings("unchecked")
+    private RowMap loadStudentScores(List<Integer> classIds, Integer subjectId, Integer studentId) {
+        List<Double> hw = new ArrayList<>();
+        Double kt15 = null, gk = null, ck = null;
+        try {
+            List<Object> rows = entityManager.createNativeQuery(
+                            "SELECT MAX(hs.score) AS best FROM teacher_homework_submissions hs "
+                                    + "JOIN teacher_lesson_homeworks hw ON hw.id_homework = hs.homework_id "
+                                    + "WHERE hs.student_id = :stId AND hs.score IS NOT NULL "
+                                    + "AND hw.class_id IN (:cIds) AND hw.subject_id = :sId "
+                                    + "GROUP BY hs.homework_id ORDER BY best DESC")
+                    .setParameter("stId", studentId).setParameter("cIds", classIds).setParameter("sId", subjectId)
+                    .setMaxResults(3).getResultList();
+            for (Object v : rows) if (v != null) hw.add(((Number) v).doubleValue());
+        } catch (Exception ignored) {
+        }
+        try {
+            List<Object[]> rows = entityManager.createNativeQuery(
+                            "SELECT e.exam_category, s.score FROM teacher_exam_submissions s "
+                                    + "JOIN teacher_class_exams e ON e.id_exam = s.exam_id "
+                                    + "WHERE s.student_id = :stId AND s.score IS NOT NULL "
+                                    + "AND e.class_id IN (:cIds) AND e.subject_id = :sId ORDER BY s.updated_at DESC")
+                    .setParameter("stId", studentId).setParameter("cIds", classIds).setParameter("sId", subjectId)
+                    .getResultList();
+            for (Object[] r : rows) {
+                if (r[1] == null) continue;
+                String cat = r[0] != null ? String.valueOf(r[0]).trim().toUpperCase(java.util.Locale.ROOT) : "";
+                double v = ((Number) r[1]).doubleValue();
+                if ("MIDTERM".equals(cat)) { if (gk == null) gk = v; }
+                else if ("FINAL".equals(cat)) { if (ck == null) ck = v; }
+                else if (kt15 == null) kt15 = v;
+            }
+        } catch (Exception ignored) {
+        }
+        Double b1 = hw.size() > 0 ? hw.get(0) : null;
+        Double b2 = hw.size() > 1 ? hw.get(1) : null;
+        Double b3 = hw.size() > 2 ? hw.get(2) : null;
+        double avg = gz(b1) * 0.05 + gz(b2) * 0.05 + gz(b3) * 0.05 + gz(kt15) * 0.15 + gz(gk) * 0.20 + gz(ck) * 0.50;
+        RowMap m = new RowMap();
+        m.put("b1", gfmt(b1));
+        m.put("b2", gfmt(b2));
+        m.put("b3", gfmt(b3));
+        m.put("kt15p", gfmt(kt15));
+        m.put("gk", gfmt(gk));
+        m.put("ck", gfmt(ck));
+        m.put("avg", String.format(java.util.Locale.US, "%.2f", Math.round(avg * 100.0) / 100.0));
+        return m;
+    }
+
+    private static double gz(Double v) { return v != null ? v : 0.0; }
+
+    private static String gfmt(Double v) {
+        if (v == null) return "-";
+        double r = Math.round(v * 100.0) / 100.0;
+        return (r == Math.floor(r)) ? String.valueOf((int) r) : String.format(Locale.US, "%.2f", r);
+    }
+
+    /** Lớp cùng giáo viên dạy cùng môn dùng chung bài học, bài tập, bài kiểm tra. */
+    private List<Integer> gradeSiblingClassIds(Integer classId, Integer subjectId) {
+        List<Integer> ids = new ArrayList<>();
+        ids.add(classId);
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT DISTINCT c2.class_id FROM class_subject_teachers c1 "
+                                    + "JOIN class_subject_teachers c2 ON c2.teacher_id = c1.teacher_id AND c2.subject_id = c1.subject_id "
+                                    + "WHERE c1.class_id = :cId AND c1.subject_id = :sId AND c2.class_id IS NOT NULL")
+                    .setParameter("cId", classId).setParameter("sId", subjectId).getResultList();
+            for (Object o : rows) {
+                if (o instanceof Number n && !ids.contains(n.intValue())) ids.add(n.intValue());
+            }
+        } catch (Exception ignored) {
+        }
+        return ids;
     }
 }

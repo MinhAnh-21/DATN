@@ -368,6 +368,11 @@
         .note-line { font-size: 12px; color: #64748b; margin-top: 8px; }
         .flash-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 10px; }
     </style>
+    <style>
+        .export-excel-btn { display:inline-flex; align-items:center; gap:6px; border:1px solid #16a34a; background:#16a34a; color:#fff; border-radius:8px; padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+        .export-excel-btn:hover { background:#15803d; border-color:#15803d; }
+    </style>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <aside class="sidebar">
@@ -550,14 +555,17 @@
         <section class="card" style="margin-bottom:16px;" th:if="${myClasses != null and !myClasses.isEmpty()}">
             <div class="card-header">
                 <div class="card-title">Bảng điểm</div>
-                <select id="scoreSubjectFilter" class="filter-select" aria-label="Lọc bảng điểm theo môn học">
-                    <option value="">Tất cả môn học</option>
-                    <th:block th:each="item : ${myClasses}">
-                        <option th:each="s : ${item['subjects']}"
-                                th:value="${item['classId'] + '-' + s['subjectId']}"
-                                th:text="${s['subjectName'] + (#lists.size(myClasses) > 1 ? ' (' + item['className'] + ')' : '')}">Môn</option>
-                    </th:block>
-                </select>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <select id="scoreSubjectFilter" class="filter-select" aria-label="Lọc bảng điểm theo môn học">
+                        <option value="">Tất cả môn học</option>
+                        <th:block th:each="item : ${myClasses}">
+                            <option th:each="s : ${item['subjects']}"
+                                    th:value="${item['classId'] + '-' + s['subjectId']}"
+                                    th:text="${s['subjectName'] + (#lists.size(myClasses) > 1 ? ' (' + item['className'] + ')' : '')}">Môn</option>
+                        </th:block>
+                    </select>
+                    <button type="button" class="export-excel-btn" id="exportMyScoresBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Xuất Excel</button>
+                </div>
             </div>
             <div class="table-wrap">
                 <table class="data-table score-table">
@@ -760,6 +768,57 @@
         input.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
         // các bộ lọc khác trên trang (chọn môn học...) lọc xong thì lọc lại theo ô tìm kiếm
         scope.querySelectorAll("select").forEach(s => s.addEventListener("change", () => setTimeout(apply, 0)));
+    })();
+</script>
+<script>
+    /* Xuất bảng điểm ra Excel: lấy các dòng đang hiển thị của bảng */
+    function exportScoreTable(table, fileName, sheetName, title) {
+        if (!table) return;
+        const rows = [];
+        if (title) { rows.push([title]); rows.push([]); }
+        table.querySelectorAll('tr').forEach(function (tr) {
+            if (tr.offsetParent === null && tr.closest('tbody')) return; // bỏ dòng đang ẩn
+            const cells = Array.from(tr.querySelectorAll('th,td'));
+            if (cells.length < 2) return; // bỏ dòng "không có dữ liệu"
+            rows.push(cells.map(function (c) {
+                const t = (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
+                const n = t.replace(',', '.');
+                return (t !== '' && /^-?\d+(\.\d+)?$/.test(n) && !/^0\d/.test(t)) ? Number(n) : t;
+            }));
+        });
+        const safe = fileName.replace(/[\\/:*?"<>|]+/g, '_');
+        if (window.XLSX) {
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = rows[rows.length - 1].map(function (_, i) {
+                let w = 8; rows.forEach(function (r) { if (r[i] != null) w = Math.max(w, String(r[i]).length + 2); });
+                return { wch: Math.min(w, 40) };
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, (sheetName || 'Bang diem').substring(0, 31));
+            XLSX.writeFile(wb, safe + '.xlsx');
+        } else {
+            /* Không tải được thư viện (mất mạng): xuất CSV, Excel vẫn mở được */
+            const csv = rows.map(function (r) {
+                return r.map(function (v) { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+            }).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = safe + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+    }
+</script>
+<script>
+    (function () {
+        const btn = document.getElementById('exportMyScoresBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            const me = Array.from(document.querySelectorAll('td .pill.blue')).find(function (p) { return p.textContent.trim() === 'Bạn'; });
+            const nameEl = me ? me.parentElement.querySelector('strong') : null;
+            const who = nameEl ? nameEl.textContent.trim() : '';
+            exportScoreTable(document.querySelector('table.score-table'), 'Bang diem' + (who ? ' ' + who : ''), 'Bang diem',
+                'Bảng điểm' + (who ? ' - ' + who : ''));
+        });
     })();
 </script>
 </body>

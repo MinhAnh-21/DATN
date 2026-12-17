@@ -392,6 +392,11 @@
             .sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
         }
     </style>
+    <style>
+        .export-excel-btn { display:inline-flex; align-items:center; gap:6px; border:1px solid #16a34a; background:#16a34a; color:#fff; border-radius:8px; padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+        .export-excel-btn:hover { background:#15803d; border-color:#15803d; }
+    </style>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <aside class="sidebar">
@@ -576,7 +581,7 @@
             </section>
         </div>
 
-        <section class="card gradebook-card" id="gradebookCard" th:if="${showGrades}">
+        <section class="card gradebook-card" id="gradebookCard" th:if="${showGrades}" th:attr="data-class=${activeClassName},data-subject=${activeSubjectName}">
             <div class="gradebook-toolbar">
                 <div class="card-title" style="margin-bottom:0;">
                     Bảng điểm lớp <span th:text="${activeClassName}">-</span> — Môn: <span th:text="${activeSubjectName}">-</span>
@@ -595,6 +600,7 @@
                             <option th:if="${classSubjects == null or classSubjects.isEmpty()}" value="">Chưa có môn học</option>
                         </select>
                     </form>
+                    <button type="button" class="export-excel-btn" id="exportGradesBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Xuất Excel</button>
                     <a class="btn-secondary" th:href="@{/teacher/classes(classId=${activeClassId})}">Quay lại danh sách</a>
                 </div>
             </div>
@@ -740,6 +746,56 @@
                 const sep = classesBaseUrl.includes("?") ? "&" : "?";
                 window.location.href = classesBaseUrl + sep + "classId=" + encodeURIComponent(cid);
             });
+        });
+    })();
+</script>
+<script>
+    /* Xuất bảng điểm ra Excel: lấy các dòng đang hiển thị của bảng */
+    function exportScoreTable(table, fileName, sheetName, title) {
+        if (!table) return;
+        const rows = [];
+        if (title) { rows.push([title]); rows.push([]); }
+        table.querySelectorAll('tr').forEach(function (tr) {
+            if (tr.offsetParent === null && tr.closest('tbody')) return; // bỏ dòng đang ẩn
+            const cells = Array.from(tr.querySelectorAll('th,td'));
+            if (cells.length < 2) return; // bỏ dòng "không có dữ liệu"
+            rows.push(cells.map(function (c) {
+                const t = (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
+                const n = t.replace(',', '.');
+                return (t !== '' && /^-?\d+(\.\d+)?$/.test(n) && !/^0\d/.test(t)) ? Number(n) : t;
+            }));
+        });
+        const safe = fileName.replace(/[\\/:*?"<>|]+/g, '_');
+        if (window.XLSX) {
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = rows[rows.length - 1].map(function (_, i) {
+                let w = 8; rows.forEach(function (r) { if (r[i] != null) w = Math.max(w, String(r[i]).length + 2); });
+                return { wch: Math.min(w, 40) };
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, (sheetName || 'Bang diem').substring(0, 31));
+            XLSX.writeFile(wb, safe + '.xlsx');
+        } else {
+            /* Không tải được thư viện (mất mạng): xuất CSV, Excel vẫn mở được */
+            const csv = rows.map(function (r) {
+                return r.map(function (v) { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+            }).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = safe + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+    }
+</script>
+<script>
+    (function () {
+        const btn = document.getElementById('exportGradesBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            const card = document.getElementById('gradebookCard');
+            const cls = card.dataset.class || '', sub = card.dataset.subject || '';
+            exportScoreTable(card.querySelector('table.data-table'), 'Bang diem ' + cls + ' - ' + sub, cls,
+                'Bảng điểm lớp ' + cls + ' - Môn: ' + sub);
         });
     })();
 </script>
