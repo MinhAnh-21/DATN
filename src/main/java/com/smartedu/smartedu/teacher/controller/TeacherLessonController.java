@@ -424,6 +424,7 @@ public class TeacherLessonController {
         model.addAttribute("studentScoresList", studentScoresList);
         model.addAttribute("lessons", lessons);
         model.addAttribute("exams", exams);
+        model.addAttribute("hwBankQuestions", loadHomeworkBank(subjectId));
         model.addAttribute("curriculumItems", curriculumItems);
         model.addAttribute("draftSelectedQuestionIds", draftSelectedIds);
         model.addAttribute("draftMcqIdsCsv", String.join(",", draftMcqIds));
@@ -667,6 +668,38 @@ public class TeacherLessonController {
         model.addAttribute("backToClassDetailUrl", backToClassDetailUrl);
 
         return "teacher/lesson-detail";
+    }
+
+    /** Giá trị gốc của tham số (không tách theo dấu phẩy như khi Spring đổi 1 chuỗi thành List). */
+    private static List<String> rawParams(jakarta.servlet.http.HttpServletRequest request, String name, List<String> fallback) {
+        String[] vals = request.getParameterValues(name);
+        return vals != null ? new ArrayList<>(java.util.Arrays.asList(vals)) : fallback;
+    }
+
+    /** Câu hỏi trong ngân hàng của môn để giáo viên chọn làm bài tập về nhà tự chấm. */
+    private List<Map<String, Object>> loadHomeworkBank(Integer subjectId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (subjectId == null) return out;
+        try {
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT id_question, question_type, content FROM questions WHERE subject_id = :sId "
+                                    + "ORDER BY id_question DESC LIMIT 1000")
+                    .setParameter("sId", subjectId).getResultList();
+            for (Object raw : rows) {
+                Object[] r = (Object[]) raw;
+                String text = r[2] != null ? String.valueOf(r[2]) : "";
+                text = text.replaceAll("\\[img:[^\\]]+\\]", "(hình) ").replaceAll("\\[audio:[^\\]]+\\]", "(âm thanh) ")
+                        .replaceAll("\\s+", " ").trim();
+                if (text.length() > 140) text = text.substring(0, 140) + "…";
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", ((Number) r[0]).intValue());
+                m.put("type", r[1] != null ? String.valueOf(r[1]).trim().toUpperCase() : "MULTIPLE_CHOICE");
+                m.put("text", text);
+                out.add(m);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     @PostMapping("/class-detail/submissions/grade")
@@ -923,8 +956,18 @@ public class TeacherLessonController {
                                @RequestParam(value = "hwDescriptions", required = false) List<String> hwDescriptions,
                                @RequestParam(value = "hwFileCounts", required = false) List<Integer> hwFileCounts,
                                @RequestParam(value = "hwFiles", required = false) List<MultipartFile> hwFiles,
+                               jakarta.servlet.http.HttpServletRequest request,
                                Principal principal,
                                RedirectAttributes ra) {
+        // Ô chữ có dấu phẩy: Spring tách một giá trị duy nhất thành nhiều phần tử, nên đọc thẳng giá trị gốc
+        videoTitles = rawParams(request, "videoTitles", videoTitles);
+        videoUrls = rawParams(request, "videoUrls", videoUrls);
+        docNotes = rawParams(request, "docNotes", docNotes);
+        hwTitles = rawParams(request, "hwTitles", hwTitles);
+        hwDueDates = rawParams(request, "hwDueDates", hwDueDates);
+        hwEndDates = rawParams(request, "hwEndDates", hwEndDates);
+        hwDescriptions = rawParams(request, "hwDescriptions", hwDescriptions);
+
         TeacherContext ctx = resolveTeacherContext(principal);
 
         List<String> validVideoTitles = new ArrayList<>();
@@ -1014,7 +1057,23 @@ public class TeacherLessonController {
                                @RequestParam(value = "editHwEnds", required = false) List<String> editHwEnds,
                                @RequestParam(value = "editHwFileCounts", required = false) List<Integer> editHwFileCounts,
                                @RequestParam(value = "editHwFiles", required = false) List<MultipartFile> editHwFiles,
+                               jakarta.servlet.http.HttpServletRequest request,
                                RedirectAttributes ra) {
+        // Ô chữ có dấu phẩy: Spring tách một giá trị duy nhất thành nhiều phần tử, nên đọc thẳng giá trị gốc
+        videoTitles = rawParams(request, "videoTitles", videoTitles);
+        videoUrls = rawParams(request, "videoUrls", videoUrls);
+        docNotes = rawParams(request, "docNotes", docNotes);
+        hwTitles = rawParams(request, "hwTitles", hwTitles);
+        hwDueDates = rawParams(request, "hwDueDates", hwDueDates);
+        hwEndDates = rawParams(request, "hwEndDates", hwEndDates);
+        hwDescriptions = rawParams(request, "hwDescriptions", hwDescriptions);
+        editVideoTitles = rawParams(request, "editVideoTitles", editVideoTitles);
+        editVideoUrls = rawParams(request, "editVideoUrls", editVideoUrls);
+        editDocNotes = rawParams(request, "editDocNotes", editDocNotes);
+        editHwTitles = rawParams(request, "editHwTitles", editHwTitles);
+        editHwDescs = rawParams(request, "editHwDescs", editHwDescs);
+        editHwEnds = rawParams(request, "editHwEnds", editHwEnds);
+
         try {
             entityManager.createNativeQuery(
                             "UPDATE teacher_lessons "

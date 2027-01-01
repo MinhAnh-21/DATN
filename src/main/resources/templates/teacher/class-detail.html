@@ -1002,7 +1002,21 @@
             .time-state-pill { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; vertical-align: middle; }
         .time-state-pill.upcoming { background: #e0edff; color: #1d4ed8; }
         .time-state-pill.ongoing { background: #dcfce7; color: #15803d; }
-    </style>
+        .q-img { display: block; max-width: min(100%, 420px); max-height: 320px; height: auto; margin: 6px 0; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+            .hw-quiz-picker { border: 1px dashed #93c5fd; border-radius: 8px; padding: 8px 10px; background: #f8fbff; }
+        .hw-quiz-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .hw-quiz-count { font-size: 12.5px; color: #334155; }
+        .hw-quiz-toggle, .hw-quiz-mini { border: 1px solid #93c5fd; background: #fff; color: #1565c0; border-radius: 7px;
+            padding: 5px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .hw-quiz-tools { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+        .hw-quiz-tools select, .hw-quiz-tools input { border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 8px; font-size: 12.5px; }
+        .hw-quiz-list { max-height: 260px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+        .hw-quiz-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid #f1f5f9;
+            font-size: 12.5px; color: #0f172a; cursor: pointer; }
+        .hw-quiz-row:last-child { border-bottom: none; }
+        .hw-quiz-type-pill { flex: none; background: #e0f2fe; color: #0369a1; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+        .hw-quiz-empty { padding: 10px; font-size: 12.5px; color: #64748b; }
+</style>
 </head>
 <body>
 <aside class="sidebar">
@@ -1380,6 +1394,31 @@
                                 <input type="text" id="editHwDescInput" class="form-control" placeholder="Mô tả yêu cầu bài tập...">
                             </div>
                             <div class="form-field" style="margin-bottom:0;">
+                                <label>Câu hỏi tự chấm từ ngân hàng (không bắt buộc)</label>
+                                <div class="hw-quiz-picker" id="editHwQuizPicker" data-prefix="edit">
+                                    <div class="hw-quiz-head">
+                                        <span class="hw-quiz-count">Không chọn câu nào: học sinh nộp tệp bài làm như cũ.</span>
+                                        <button type="button" class="hw-quiz-toggle" onclick="toggleHwQuizList('edit')">Chọn câu hỏi</button>
+                                    </div>
+                                    <div class="hw-quiz-body" hidden>
+                                        <div class="hw-quiz-tools">
+                                            <select class="hw-quiz-type" onchange="renderHwQuizList('edit')">
+                                                <option value="">Tất cả dạng</option>
+                                                <option value="MULTIPLE_CHOICE">Trắc nghiệm</option>
+                                                <option value="FILL_BLANK">Điền từ</option>
+                                                <option value="LISTENING">Nghe</option>
+                                                <option value="SPEAKING">Nói</option>
+                                                <option value="WRITING">Viết chữ Hán</option>
+                                            </select>
+                                            <input type="text" class="hw-quiz-search" placeholder="Tìm câu hỏi..." oninput="renderHwQuizList('edit')">
+                                            <button type="button" class="hw-quiz-mini" onclick="selectShownHwQuiz('edit', true)">Chọn tất cả đang hiện</button>
+                                            <button type="button" class="hw-quiz-mini" onclick="selectShownHwQuiz('edit', false)">Bỏ chọn</button>
+                                        </div>
+                                        <div class="hw-quiz-list"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-field" style="margin-bottom:0;">
                                 <label>Tệp đính kèm bài tập</label>
                                 <input type="file" id="editHwFilesInput" class="form-control" multiple>
                             </div>
@@ -1484,6 +1523,31 @@
                                 <div class="form-field" style="margin-bottom:0;">
                                     <label>Nội dung / yêu cầu bài tập</label>
                                     <input type="text" id="createHwDescInput" class="form-control" placeholder="Mô tả yêu cầu bài tập...">
+                                </div>
+                                <div class="form-field" style="margin-bottom:0;">
+                                    <label>Câu hỏi tự chấm từ ngân hàng (không bắt buộc)</label>
+                                    <div class="hw-quiz-picker" id="createHwQuizPicker" data-prefix="create">
+                                        <div class="hw-quiz-head">
+                                            <span class="hw-quiz-count">Không chọn câu nào: học sinh nộp tệp bài làm như cũ.</span>
+                                            <button type="button" class="hw-quiz-toggle" onclick="toggleHwQuizList('create')">Chọn câu hỏi</button>
+                                        </div>
+                                        <div class="hw-quiz-body" hidden>
+                                            <div class="hw-quiz-tools">
+                                                <select class="hw-quiz-type" onchange="renderHwQuizList('create')">
+                                                    <option value="">Tất cả dạng</option>
+                                                    <option value="MULTIPLE_CHOICE">Trắc nghiệm</option>
+                                                    <option value="FILL_BLANK">Điền từ</option>
+                                                    <option value="LISTENING">Nghe</option>
+                                                    <option value="SPEAKING">Nói</option>
+                                                    <option value="WRITING">Viết chữ Hán</option>
+                                                </select>
+                                                <input type="text" class="hw-quiz-search" placeholder="Tìm câu hỏi..." oninput="renderHwQuizList('create')">
+                                                <button type="button" class="hw-quiz-mini" onclick="selectShownHwQuiz('create', true)">Chọn tất cả đang hiện</button>
+                                                <button type="button" class="hw-quiz-mini" onclick="selectShownHwQuiz('create', false)">Bỏ chọn</button>
+                                            </div>
+                                            <div class="hw-quiz-list"></div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="form-field" style="margin-bottom:0;">
                                     <label>Tệp đính kèm bài tập</label>
@@ -2321,10 +2385,10 @@
             const meta = "Mã #" + escapeHtml(it.id) + (it.difficulty ? " · " + escapeHtml(it.difficulty) : "") + ":";
             let h = `<div class="exam-rq">
                 <div class="exam-rq-head">Câu ${globalIdx}: <span class="meta">${meta}</span></div>
-                <div class="exam-rq-content">${escapeHtml(it.content)}</div>`;
+                <div class="exam-rq-content">${questionHtml(it.content)}</div>`;
             if (it.kind === "MCQ" && (it.optionA || it.optionB || it.optionC || it.optionD)) {
                 [ ["A", it.optionA], ["B", it.optionB], ["C", it.optionC], ["D", it.optionD]].forEach(([l, v]) => {
-                    if (v) h += `<div class="exam-rq-opt ${ansUpper === l ? "correct" : ""}">${l}. ${escapeHtml(v)}</div>`;
+                    if (v) h += `<div class="exam-rq-opt ${ansUpper === l ? "correct" : ""}">${l}. ${questionHtml(v)}</div>`;
                 });
             }
             if (it.correctAnswer) {
@@ -2360,6 +2424,12 @@
     const createVideos = [];
     const createDocs = [];
     const createHws = [];
+
+    // Nội dung câu hỏi: thoát HTML rồi đổi thẻ [img:...] (ảnh trích từ PDF) thành ảnh
+    function questionHtml(str) {
+        return escapeHtml(str).replace(/\[img:([a-f0-9]{32}\.png)\]/g,
+            '<img class="q-img" src="/question-images/$1" alt="Hình minh họa" loading="lazy">');
+    }
 
     function escapeHtml(str) {
         return String(str || "")
@@ -2420,6 +2490,74 @@
     }
 
     // Bấm vào mục vừa thêm (chưa lưu bài học) để đưa ngược lên form sửa lại.
+    // ---------- Bài tập về nhà tự chấm: chọn câu hỏi từ ngân hàng ----------
+    // Danh sách câu được lưu kèm trong mô tả bài tập dưới dạng thẻ quiz (không hiện cho học sinh).
+    const HW_BANK = /*[[${hwBankQuestions}]]*/ [];
+    const HW_TYPE_LABEL = { MULTIPLE_CHOICE: "Trắc nghiệm", FILL_BLANK: "Điền từ", LISTENING: "Nghe", SPEAKING: "Nói", WRITING: "Viết" };
+    const HW_QUIZ_RE = /\s*\[quiz:([0-9,\s]*)\]/;
+    const hwQuizSel = { create: new Set(), edit: new Set() };
+    function hwSplitDesc(desc) {
+        const m = (desc || "").match(HW_QUIZ_RE);
+        const ids = m ? m[1].split(",").map(x => parseInt(x, 10)).filter(x => x > 0) : [];
+        return { text: (desc || "").replace(HW_QUIZ_RE, "").trim(), ids };
+    }
+    function hwDescLabel(desc) {
+        const p = hwSplitDesc(desc);
+        return (p.ids.length ? "Tự chấm: " + p.ids.length + " câu hỏi. " : "") + p.text;
+    }
+    function hwDescWithQuiz(prefix, text) {
+        const ids = Array.from(hwQuizSel[prefix]);
+        return ids.length ? (text ? text + " " : "") + "[quiz:" + ids.join(",") + "]" : text;
+    }
+    function setHwDescInput(prefix, desc) {
+        const p = hwSplitDesc(desc);
+        const el = document.getElementById(prefix + "HwDescInput");
+        if (el) el.value = p.text;
+        hwQuizSel[prefix] = new Set(p.ids);
+        renderHwQuizList(prefix);
+    }
+    function resetHwQuiz(prefix) {
+        hwQuizSel[prefix] = new Set();
+        renderHwQuizList(prefix);
+    }
+    function toggleHwQuizList(prefix) {
+        const body = document.querySelector("#" + prefix + "HwQuizPicker .hw-quiz-body");
+        if (!body) return;
+        body.hidden = !body.hidden;
+        renderHwQuizList(prefix);
+    }
+    function shownHwQuiz(prefix) {
+        const box = document.getElementById(prefix + "HwQuizPicker");
+        const type = box.querySelector(".hw-quiz-type").value;
+        const q = (box.querySelector(".hw-quiz-search").value || "").trim().toLowerCase();
+        return HW_BANK.filter(it => (!type || it.type === type) && (!q || (it.text || "").toLowerCase().includes(q)));
+    }
+    function selectShownHwQuiz(prefix, on) {
+        shownHwQuiz(prefix).forEach(it => on ? hwQuizSel[prefix].add(it.id) : hwQuizSel[prefix].delete(it.id));
+        renderHwQuizList(prefix);
+    }
+    function toggleHwQuizItem(prefix, id, on) {
+        if (on) hwQuizSel[prefix].add(id); else hwQuizSel[prefix].delete(id);
+        renderHwQuizList(prefix);
+    }
+    function renderHwQuizList(prefix) {
+        const box = document.getElementById(prefix + "HwQuizPicker");
+        if (!box) return;
+        const sel = hwQuizSel[prefix];
+        box.querySelector(".hw-quiz-count").textContent = sel.size
+            ? "Đã chọn " + sel.size + " câu: học sinh làm bài trên web, chấm điểm tự động, không giới hạn thời gian làm bài."
+            : "Không chọn câu nào: học sinh nộp tệp bài làm như cũ.";
+        if (box.querySelector(".hw-quiz-body").hidden) return;
+        const list = box.querySelector(".hw-quiz-list");
+        const shown = shownHwQuiz(prefix);
+        list.innerHTML = shown.length ? shown.map(it => `
+            <label class="hw-quiz-row">
+                <input type="checkbox" ${sel.has(it.id) ? "checked" : ""} onchange="toggleHwQuizItem('${prefix}', ${it.id}, this.checked)">
+                <span class="hw-quiz-type-pill">${escapeHtml(HW_TYPE_LABEL[it.type] || it.type)}</span>
+                <span>${escapeHtml(it.text)}</span>
+            </label>`).join("") : `<div class="hw-quiz-empty">Ngân hàng câu hỏi của môn này chưa có câu phù hợp.</div>`;
+    }
+
     function popNewItem(listName, idx, prefix) {
         const lists = { createVideos, createDocs, createHws, editNewVideos, editNewDocs, editNewHws };
         const arr = lists[listName];
@@ -2438,7 +2576,7 @@
         } else {
             if ($("HwTitleInput")) $("HwTitleInput").value = item.title || "";
             if ($("HwEndInput")) $("HwEndInput").value = item.end || "";
-            if ($("HwDescInput")) $("HwDescInput").value = item.desc || "";
+            setHwDescInput(prefix, item.desc || "");
             setFilesOnInput($("HwFilesInput"), item.files);
             $("HwTitleInput")?.focus();
         }
@@ -2454,12 +2592,13 @@
         const title = (titleEl?.value || "").trim();
         const due = "";
         const end = (endEl?.value || "").trim();
-        const desc = (descEl?.value || "").trim();
+        const desc = hwDescWithQuiz("create", (descEl?.value || "").trim());
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
         if (!title && !desc && !files.length) return;
         if (!hwEndIsValid(end)) return;
 
         createHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
+        resetHwQuiz("create");
         if (titleEl) titleEl.value = "";
         if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
@@ -2502,7 +2641,7 @@
                     <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();createHws.splice(${idx},1);renderCreateComposer();">Gỡ</button>
                 </div>
                 <div class="saved-item-sub">Hạn nộp: ${h.end ? escapeHtml(h.end.replace("T", " ")) : "1 tuần kể từ lúc lưu"}</div>
-                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
+                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(hwDescLabel(h.desc))}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");
@@ -2588,6 +2727,7 @@
             : kind === "doc" ? ["editDocNoteInput", "editDocFilesInput"]
             : ["editHwTitleInput", "editHwEndInput", "editHwDescInput", "editHwFilesInput"];
         ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+        if (kind === "hw") resetHwQuiz("edit");
     }
 
     // Bấm vào video / tài liệu / bài tập đã có: đưa toàn bộ thông tin lên form để sửa.
@@ -2615,7 +2755,7 @@
             const h = editedHws[id] || { title: orig.title, end: orig.endDateInput || toLocalInput(orig.endDate), desc: orig.description, files: [] };
             document.getElementById("editHwTitleInput").value = h.title || "";
             document.getElementById("editHwEndInput").value = h.end || "";
-            document.getElementById("editHwDescInput").value = h.desc || "";
+            setHwDescInput("edit", h.desc || "");
             setFilesOnInput(document.getElementById("editHwFilesInput"), h.files);
             const names = (orig.files || []).map(f => f.fileName).join(", ");
             if (note) note.textContent = "Đang sửa bài tập. Tệp đã đính kèm: " + (names || "không có")
@@ -2694,7 +2834,7 @@
         const title = (titleEl?.value || "").trim();
         const due = "";
         const end = (endEl?.value || "").trim();
-        const desc = (descEl?.value || "").trim();
+        const desc = hwDescWithQuiz("edit", (descEl?.value || "").trim());
         const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
         if (editingItem && editingItem.kind === "hw") {
             if (!hwEndIsValid(end)) return;
@@ -2706,6 +2846,7 @@
         if (!hwEndIsValid(end)) return;
 
         editNewHws.push({ title: title || "Bài tập về nhà", due, end, desc, files });
+        resetHwQuiz("edit");
         if (titleEl) titleEl.value = "";
         if (endEl) endEl.value = "";
         if (descEl) descEl.value = "";
@@ -2790,7 +2931,7 @@
                     <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();removeKeptHomework(${h.id})">Gỡ</button>
                 </div>
                 ${end ? `<div class="saved-item-sub">Hạn nộp: ${escapeHtml(end)}</div>` : ""}
-                ${desc ? `<div class="saved-item-sub">${escapeHtml(desc)}</div>` : ""}
+                ${desc ? `<div class="saved-item-sub">${escapeHtml(hwDescLabel(desc))}</div>` : ""}
                 ${files.length ? `<div class="saved-files-tags">${files.map(f => `<span class="file-pill">${escapeHtml(f)}</span>`).join("")}</div>` : ""}
             </div>`;
         }).join("");
@@ -2801,7 +2942,7 @@
                     <button type="button" class="btn-remove-mini" onclick="event.stopPropagation();editNewHws.splice(${idx},1);renderEditComposer();">Gỡ</button>
                 </div>
                 <div class="saved-item-sub">Hạn nộp: ${h.end ? escapeHtml(h.end.replace("T", " ")) : "1 tuần kể từ lúc lưu"}</div>
-                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(h.desc)}</div>` : ""}
+                ${h.desc ? `<div class="saved-item-sub">${escapeHtml(hwDescLabel(h.desc))}</div>` : ""}
                 ${h.files.length ? `<div class="saved-files-tags">${h.files.map(f => `<span class="file-pill">${escapeHtml(f.name)}</span>`).join("")}</div>` : ""}
             </div>
         `).join("");

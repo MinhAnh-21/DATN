@@ -807,5 +807,17 @@
         scope.querySelectorAll("select").forEach(s => s.addEventListener("change", () => setTimeout(apply, 0)));
     })();
 </script>
+<script th:if="${clearExamDraftId != null}" th:inline="javascript">
+    /* Bài kiểm tra đã nộp xong: xóa bài làm lưu tạm của bài đó khỏi máy (mọi tài khoản trên máy này) */
+    (function () {
+        const prefix = "smartedu_exam_draft_" + /*[[${clearExamDraftId}]]*/ 0 + "_";
+        try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith(prefix)) localStorage.removeItem(k);
+            }
+        } catch (e) { }
+    })();
+</script>
 </body>
 </html>

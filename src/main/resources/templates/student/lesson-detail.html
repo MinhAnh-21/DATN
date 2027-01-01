@@ -556,14 +556,23 @@
                     </form>
                 </div>
 
-                <form class="submit-box" th:if="${h['canSubmit'] == true}" th:action="@{/student/lesson/homework/submit}" method="post" enctype="multipart/form-data">
+                <div class="submit-box" th:if="${h['quizCount'] > 0 and h['canSubmit'] == true}">
+                    <span style="font-size:13px;color:#334155;">Bài tập làm trực tiếp trên web, gồm <b th:text="${h['quizCount']}">10</b> câu hỏi,
+                        chấm điểm tự động, không giới hạn thời gian làm bài (nộp trước hạn).</span>
+                    <a class="btn-submit" style="text-decoration:none;display:inline-block;" th:href="@{/student/exam/homework(homeworkId=${h['id']})}">Làm bài tự chấm</a>
+                </div>
+                <div class="my-sub" th:if="${h['autoGraded'] == true}">
+                    Đã làm bài tự chấm lúc <span th:text="${h['submittedAt']}">-</span> · Điểm: <b th:text="${h['score']}">-</b>
+                    · <span th:text="${h['feedback']}">-</span>
+                </div>
+                <form class="submit-box" th:if="${h['quizCount'] == 0 and h['canSubmit'] == true}" th:action="@{/student/lesson/homework/submit}" method="post" enctype="multipart/form-data">
                     <input type="hidden" name="homeworkId" th:value="${h['id']}">
                     <input type="file" name="file" required>
                     <input type="text" name="note" placeholder="Ghi chú cho giáo viên (không bắt buộc)">
                     <button type="submit" class="btn-submit" th:text="${h['submitted'] == true} ? 'Nộp lại bài' : 'Nộp bài'">Nộp bài</button>
                 </form>
                 <div class="locked-note" th:if="${h['canSubmit'] != true}"
-                     th:text="${h['graded'] == true} ? 'Giáo viên đã chấm điểm, bài nộp đã được khóa.' : 'Đã quá thời gian kết thúc, bạn chỉ xem được bài tập và không nộp bài được nữa.'"></div>
+                     th:text="${h['autoGraded'] == true} ? 'Bài làm đã được chấm tự động, bài nộp đã được khóa.' : (${h['graded'] == true} ? 'Giáo viên đã chấm điểm, bài nộp đã được khóa.' : 'Đã quá thời gian kết thúc, bạn chỉ xem được bài tập và không nộp bài được nữa.')"></div>
             </div>
             <div class="empty-box" th:if="${homeworks == null or homeworks.isEmpty()}">Bài học này chưa có bài tập về nhà.</div>
         </section>

@@ -1,5 +1,8 @@
 package com.smartedu.smartedu.teacher.controller;
 
+import com.smartedu.smartedu.examination.service.LanguageQuestionSupport;
+import com.smartedu.smartedu.examination.service.QuestionImageStore;
+import com.smartedu.smartedu.examination.service.QuestionPdfExtractor;
 import com.smartedu.smartedu.teacher.repository.AssignmentRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -40,12 +43,19 @@ import java.util.zip.ZipInputStream;
 public class TeacherQuestionController {
 
     private final AssignmentRepository assignmentRepository;
+    private final QuestionPdfExtractor pdfExtractor;
+    private final QuestionImageStore mediaStore;
+    private final LanguageQuestionSupport languageSupport;
 
     @PersistenceContext
     private EntityManager entityManager;
 
-    public TeacherQuestionController(AssignmentRepository assignmentRepository) {
+    public TeacherQuestionController(AssignmentRepository assignmentRepository, QuestionPdfExtractor pdfExtractor,
+                                     QuestionImageStore mediaStore, LanguageQuestionSupport languageSupport) {
         this.assignmentRepository = assignmentRepository;
+        this.pdfExtractor = pdfExtractor;
+        this.mediaStore = mediaStore;
+        this.languageSupport = languageSupport;
     }
 
     // ==================== NGÂN HÀNG CÂU HỎI ====================
@@ -242,6 +252,7 @@ public class TeacherQuestionController {
                                        @RequestParam(value = "difficultyLevel", required = false, defaultValue = "MEDIUM") String difficultyLevel,
                                        @RequestParam(value = "questionFile", required = false) MultipartFile questionFile,
                                        @RequestParam(value = "answerFile", required = false) MultipartFile answerFile,
+                                       @RequestParam(value = "audioFiles", required = false) List<MultipartFile> audioFiles,
                                        HttpSession session,
                                        RedirectAttributes ra) {
         boolean missingQuestionFile = (questionFile == null || questionFile.isEmpty());
@@ -266,8 +277,33 @@ public class TeacherQuestionController {
         int skippedDuplicateCount = 0;
 
         try {
-            String extractedQ = extractUploadedFileText(questionFile);
-            String extractedA = extractUploadedFileText(answerFile);
+            String extractedQ = extractUploadedFileText(questionFile, true);
+            String extractedA = extractUploadedFileText(answerFile, false);
+
+            // Câu hỏi nghe: đổi [audio:ten-tep.mp3] thành tệp âm thanh đã lưu
+            List<String> missingAudio = new ArrayList<>();
+            extractedQ = attachAudioFiles(extractedQ, audioFiles, missingAudio);
+            if (!missingAudio.isEmpty()) {
+                ra.addFlashAttribute("flashError", "Thiếu tệp âm thanh cho câu hỏi nghe: " + String.join(", ", missingAudio)
+                        + ". Hãy chọn các tệp này ở ô \"Tệp âm thanh\" rồi tạo lại.");
+                return "redirect:/teacher/questions?subjectId=" + subjectId;
+            }
+            boolean hasLanguageQuestions = LanguageQuestionSupport.AUDIO_MARKER.matcher(extractedQ).find()
+                    || Pattern.compile("(?m)^\\s*(?:(?:Câu|Question)\\s*\\d{1,3}\\s*[:.\\-–\\)]?\\s*)?\\[\\s*(?:NÓI|NOI|SPEAKING|SPEAK)\\s*\\]",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(extractedQ).find();
+            boolean hasWritingQuestions = Pattern.compile("(?m)^\\s*(?:(?:Câu|Question)\\s*\\d{1,3}\\s*[:.\\-–\\)]?\\s*)?\\[\\s*(?:VIẾT|VIET|WRITING|WRITE)\\s*\\]",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(extractedQ).find();
+            if (hasWritingQuestions && !languageSupport.isChineseSubject(findSubjectNameById(subjectId))) {
+                ra.addFlashAttribute("flashError", "Dạng câu hỏi Viết chữ Hán chỉ dùng cho môn tiếng Trung. "
+                        + "Môn \"" + findSubjectNameById(subjectId) + "\" không phải môn tiếng Trung.");
+                return "redirect:/teacher/questions?subjectId=" + subjectId;
+            }
+            hasLanguageQuestions = hasLanguageQuestions || hasWritingQuestions;
+            if (hasLanguageQuestions && !languageSupport.isLanguageSubject(findSubjectNameById(subjectId))) {
+                ra.addFlashAttribute("flashError", "Dạng câu hỏi Nghe / Nói chỉ dùng cho các môn ngôn ngữ (ví dụ tiếng Anh, tiếng Trung). "
+                        + "Môn \"" + findSubjectNameById(subjectId) + "\" không phải môn ngôn ngữ.");
+                return "redirect:/teacher/questions?subjectId=" + subjectId;
+            }
 
             List<ParsedQuestion> parsedList = parseQuestionsWithAnswers(extractedQ);
             Map<Integer, String> answerByQuestionNumber = parseAnswerMap(extractedA);
@@ -276,14 +312,15 @@ public class TeacherQuestionController {
             String qFileType = detectQuestionFileType(extractedQ, parsedList);
             String aFileType = detectAnswerFileType(extractedA, answerByQuestionNumber, orderedAnswers);
 
-            if ("MULTIPLE_CHOICE".equals(qFileType) && "FILL_BLANK".equals(aFileType)) {
+            // Tệp có câu Nói (đáp án là câu chữ) lẫn trắc nghiệm nên không so khớp kiểu tệp được
+            if (!hasLanguageQuestions && "MULTIPLE_CHOICE".equals(qFileType) && "FILL_BLANK".equals(aFileType)) {
                 ra.addFlashAttribute(
                         "flashError",
                         "Cảnh báo: câu hỏi và đáp án không phù hợp — tệp câu hỏi đang là trắc nghiệm, tệp đáp án là dạng điền từ."
                 );
                 return "redirect:/teacher/questions?subjectId=" + subjectId;
             }
-            if ("FILL_BLANK".equals(qFileType) && "MULTIPLE_CHOICE".equals(aFileType)) {
+            if (!hasLanguageQuestions && "FILL_BLANK".equals(qFileType) && "MULTIPLE_CHOICE".equals(aFileType)) {
                 ra.addFlashAttribute(
                         "flashError",
                         "Cảnh báo: câu hỏi và đáp án không phù hợp — tệp câu hỏi đang là điền từ, tệp đáp án là dạng trắc nghiệm."
@@ -308,6 +345,14 @@ public class TeacherQuestionController {
                 String cleanAns = cleanAnswerValue(ans);
 
                 String detectedType = detectQuestionTypeFromBlockAndAnswer(cleanContent, pq.hasChoices, cleanAns);
+                if (LanguageQuestionSupport.SPEAKING.equals(detectedType)) {
+                    cleanContent = LanguageQuestionSupport.SPEAKING_TAG.matcher(cleanContent).replaceFirst("").trim();
+                    if (cleanContent.isEmpty()) continue;
+                }
+                if (LanguageQuestionSupport.WRITING.equals(detectedType)) {
+                    cleanContent = LanguageQuestionSupport.WRITING_TAG.matcher(cleanContent).replaceFirst("").trim();
+                    if (cleanContent.isEmpty()) continue;
+                }
                 String dedupKey = normalizeQuestionKey(cleanContent, detectedType);
                 if (!seenDraftKeys.add(dedupKey)) {
                     skippedDuplicateCount++;
@@ -713,6 +758,15 @@ public class TeacherQuestionController {
     }
 
     private String detectQuestionTypeFromBlockAndAnswer(String content, boolean hasChoices, String answer) {
+        if (content != null && LanguageQuestionSupport.WRITING_TAG.matcher(content).lookingAt()) {
+            return LanguageQuestionSupport.WRITING;
+        }
+        if (content != null && LanguageQuestionSupport.SPEAKING_TAG.matcher(content).lookingAt()) {
+            return LanguageQuestionSupport.SPEAKING;
+        }
+        if (hasChoices && content != null && LanguageQuestionSupport.AUDIO_MARKER.matcher(content).find()) {
+            return LanguageQuestionSupport.LISTENING;
+        }
         if (hasChoices) return "MULTIPLE_CHOICE";
         String c = content != null ? content : "";
         String a = answer != null ? answer.trim() : "";
@@ -765,10 +819,59 @@ public class TeacherQuestionController {
         return "UNKNOWN";
     }
 
-    private String extractUploadedFileText(MultipartFile mf) throws Exception {
+    /**
+     * Lưu các tệp âm thanh giáo viên tải lên và thay thẻ [audio:ten-tep.mp3] trong tệp câu hỏi
+     * bằng tên tệp đã lưu. Tên tệp được so sánh không phân biệt hoa thường và bỏ khoảng trắng.
+     * Thẻ trỏ tới tệp không được tải lên thì ghi tên vào {@code missing}.
+     */
+    private String attachAudioFiles(String text, List<MultipartFile> audioFiles, List<String> missing) throws Exception {
+        if (text == null || text.isEmpty()) return text;
+        Map<String, String> stored = new HashMap<>();
+        if (audioFiles != null) {
+            for (MultipartFile f : audioFiles) {
+                if (f == null || f.isEmpty() || f.getOriginalFilename() == null) continue;
+                String orig = f.getOriginalFilename();
+                String ext = orig.contains(".") ? orig.substring(orig.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+                if (!ext.matches(QuestionImageStore.AUDIO_EXTENSIONS)) {
+                    throw new IllegalArgumentException("tệp âm thanh \"" + orig + "\" không đúng định dạng (chỉ nhận mp3, wav, ogg, m4a, webm)");
+                }
+                stored.put(audioKey(orig), mediaStore.save(f.getBytes(), ext));
+            }
+        }
+        Matcher m = LanguageQuestionSupport.SOURCE_AUDIO_MARKER.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String name = m.group(1).trim();
+            String savedName;
+            if (LanguageQuestionSupport.AUDIO_MARKER.matcher(m.group()).matches()) {
+                savedName = name;
+            } else {
+                savedName = stored.get(audioKey(name));
+                if (savedName == null) {
+                    if (!missing.contains(name)) missing.add(name);
+                    savedName = name;
+                }
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement("[audio:" + savedName + "]"));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String audioKey(String fileName) {
+        String n = fileName.replace('\\', '/');
+        n = n.substring(n.lastIndexOf('/') + 1);
+        return n.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    }
+
+    /**
+     * @param withImages true với tệp câu hỏi: hình ảnh trong PDF được lưu lại và chèn vào nội dung câu hỏi
+     *                   dưới dạng thẻ [img:...]; false với tệp đáp án: chỉ lấy chữ.
+     */
+    private String extractUploadedFileText(MultipartFile mf, boolean withImages) throws Exception {
         String origName = mf.getOriginalFilename() != null ? mf.getOriginalFilename().toLowerCase(Locale.ROOT) : "";
         if (origName.endsWith(".docx")) return extractDocxText(mf.getInputStream());
-        if (origName.endsWith(".pdf")) return extractPdfText(mf.getInputStream());
+        if (origName.endsWith(".pdf")) return pdfExtractor.extract(mf.getBytes(), withImages);
         return new String(mf.getBytes(), StandardCharsets.UTF_8);
     }
 
@@ -855,28 +958,6 @@ public class TeacherQuestionController {
         return sb.toString();
     }
 
-    private String extractPdfText(InputStream in) throws Exception {
-        String raw = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
-        StringBuilder sb = new StringBuilder();
-        Matcher m = Pattern.compile("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)\\s*Tj").matcher(raw);
-        while (m.find()) sb.append(unescapePdf(m.group(1))).append(" ");
-
-        if (sb.length() == 0) {
-            Matcher mArray = Pattern.compile("\\[(.*?)\\]\\s*TJ", Pattern.DOTALL).matcher(raw);
-            while (mArray.find()) {
-                Matcher inner = Pattern.compile("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)").matcher(mArray.group(1));
-                while (inner.find()) sb.append(unescapePdf(inner.group(1)));
-                sb.append("\n");
-            }
-        }
-        return sb.toString();
-    }
-
-    private String unescapePdf(String s) {
-        return s.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
-                .replace("\\(", "(").replace("\\)", ")").replace("\\\\", "\\");
-    }
-
     private List<ParsedQuestion> parseQuestionsWithAnswers(String text) {
         List<ParsedQuestion> results = new ArrayList<>();
         if (text == null || text.isBlank()) return results;
@@ -897,6 +978,8 @@ public class TeacherQuestionController {
         Pattern answerLine = Pattern.compile("^(?:Đáp án|Dap an|Answer|Key)\\s*[\\.:\\-]\\s*(.+)$", Pattern.CASE_INSENSITIVE);
 
         int autoSeq = 1;
+        // Phần mở đầu trước "Câu 1" (tiêu đề đề thi, logo, hướng dẫn) không phải câu hỏi
+        boolean sawQuestionStart = false;
         for (String rawLine : lines) {
             String line = rawLine.trim().replaceAll("\\s+", " ");
             if (line.isEmpty()) continue;
@@ -924,6 +1007,12 @@ public class TeacherQuestionController {
             }
 
             if (detectedNum != null) {
+                if (!sawQuestionStart && qM.matches()) {
+                    sawQuestionStart = true;
+                    currentBlock.clear();
+                    currentAnswer = "";
+                    hasChoices = false;
+                }
                 if (!currentBlock.isEmpty()) {
                     addParsedBlock(results, currentNumber > 0 ? currentNumber : autoSeq - 1, currentBlock, currentAnswer, hasChoices);
                     currentBlock.clear();
@@ -1046,7 +1135,7 @@ public class TeacherQuestionController {
         // Bỏ dấu câu thông thường (giữ lại các ký hiệu toán như + - * / = < >)
         c = c.replaceAll("[.,;:!?\"'“”‘’…\\[\\]{}]", " ").replaceAll("\\s+", " ").trim();
         String type = questionType != null ? questionType.trim().toUpperCase(Locale.ROOT) : "";
-        if (!"FILL_BLANK".equals(type)) type = "MULTIPLE_CHOICE";
+        if (!"FILL_BLANK".equals(type) && !LanguageQuestionSupport.isLanguageType(type)) type = "MULTIPLE_CHOICE";
         return type + "::" + c;
     }
 

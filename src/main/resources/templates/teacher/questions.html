@@ -574,6 +574,12 @@
             background: #1976d2;
             color: #ffffff;
         }
+        .q-img { display: block; max-width: min(100%, 420px); max-height: 320px; height: auto; margin: 6px 0; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+        .lang-format-help { margin-top: 6px; font-size: 12.5px; color: #475569; }
+        .lang-format-help summary { cursor: pointer; color: #1565c0; font-weight: 600; }
+        .lang-format-help div { margin-top: 4px; line-height: 1.5; }
+        .lang-format-help code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+        .q-audio { display: block; width: min(100%, 320px); height: 36px; margin: 6px 0; }
     </style>
 </head>
 <body>
@@ -751,6 +757,9 @@
                         <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
                         <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
                         <button type="button" class="filter-pill" data-type-filter="FILL_BLANK" th:if="${quiz15McqOnly != true}">Điền từ</button>
+                        <button type="button" class="filter-pill lang-pill" data-type-filter="LISTENING">Nghe</button>
+                        <button type="button" class="filter-pill lang-pill" data-type-filter="SPEAKING">Nói</button>
+                        <button type="button" class="filter-pill lang-pill" data-type-filter="WRITING">Viết</button>
                     </div>
                     <div class="filter-group">
                         <label for="bankDifficultyFilter" class="form-label" style="margin:0;">Độ khó:</label>
@@ -808,7 +817,7 @@
                                            th:checked="${isSelectForExamMode == true and q['preselected'] == true}">
                                 </td>
                                 <td th:text="${iter.index + 1}">1</td>
-                                <td><strong th:text="${q['content']}">-</strong></td>
+                                <td><strong th:utext="${#questionContent.html(q['content'])}">-</strong></td>
                                 <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
                                 <td>
                                     <select class="row-difficulty-select"
@@ -888,10 +897,23 @@
                         <input type="file" id="answerFile" name="answerFile" accept=".pdf,.doc,.docx,.txt" class="form-control">
                     </div>
 
+                    <div class="form-group form-full">
+                        <label class="form-label" for="audioFiles">Tệp âm thanh cho câu hỏi nghe (.mp3, .wav, .ogg, .m4a) - không bắt buộc, chỉ dùng cho môn ngôn ngữ</label>
+                        <input type="file" id="audioFiles" name="audioFiles" multiple accept=".mp3,.wav,.ogg,.m4a,.webm,audio/*" class="form-control">
+                        <details class="lang-format-help">
+                            <summary>Cách soạn câu hỏi Nghe / Nói / Viết (môn ngôn ngữ)</summary>
+                            <div><b>Nghe - chọn đáp án:</b> trong câu hỏi ghi <code>[audio:ten-tep.mp3]</code>, kèm 4 lựa chọn A-D như trắc nghiệm, rồi chọn tệp <code>ten-tep.mp3</code> ở ô trên. Đáp án là chữ cái (A-D).</div>
+                            <div><b>Nói - dịch nghĩa:</b> mở đầu câu hỏi bằng <code>[NÓI]</code>, sau đó là câu tiếng Trung hoặc tiếng Anh. Học sinh phải bật mic và nói nghĩa tiếng Việt. Trong tệp đáp án ghi nghĩa đúng; nhiều cách nói được chấp nhận thì ngăn cách bằng <code>|</code>.</div>
+                            <div>Ví dụ: <code>Câu 5: [NÓI] 我是学生。</code> - đáp án <code>Câu 5: tôi là học sinh | tôi là sinh viên</code></div>
+                            <div><b>Viết chữ Hán (chỉ môn tiếng Trung):</b> mở đầu câu hỏi bằng <code>[VIẾT]</code>, sau đó là câu nghĩa tiếng Việt. Học sinh viết tay từng chữ Hán lên màn hình rồi ghép thành câu. Trong tệp đáp án ghi câu chữ Hán đúng.</div>
+                            <div>Ví dụ: <code>Câu 8: [VIẾT] Người lớn</code> - đáp án <code>Câu 8: 大人</code></div>
+                        </details>
+                    </div>
+
                     <div id="fileMismatchClientWarning" class="alert alert-error form-full" style="display:none;"></div>
 
                     <div class="export-inline-box form-full">
-                        <span class="export-inline-hint">Hệ thống tự động nhận dạng dạng câu hỏi (Trắc nghiệm / Điền từ) và kiểm tra sự khớp nhau giữa tệp câu hỏi và tệp đáp án.</span>
+                        <span class="export-inline-hint">Hệ thống tự động nhận dạng dạng câu hỏi (Trắc nghiệm / Điền từ / Nghe / Nói / Viết chữ Hán) và kiểm tra sự khớp nhau giữa tệp câu hỏi và tệp đáp án.</span>
                         <button type="submit" id="btnGenerateExport" class="btn btn-success">Tạo bản xuất</button>
                     </div>
                 </form>
@@ -917,6 +939,9 @@
                     <button type="button" class="filter-pill active" data-type-filter="ALL">Tất cả</button>
                     <button type="button" class="filter-pill" data-type-filter="MULTIPLE_CHOICE">Trắc nghiệm</button>
                     <button type="button" class="filter-pill" data-type-filter="FILL_BLANK">Điền từ</button>
+                    <button type="button" class="filter-pill lang-pill" data-type-filter="LISTENING">Nghe</button>
+                    <button type="button" class="filter-pill lang-pill" data-type-filter="SPEAKING">Nói</button>
+                        <button type="button" class="filter-pill lang-pill" data-type-filter="WRITING">Viết</button>
                 </div>
                 <div class="filter-group">
                     <label for="draftDifficultyFilter" class="form-label" style="margin:0;">Độ khó:</label>
@@ -956,7 +981,7 @@
                                        th:value="${q['draftIndex'] != null ? q['draftIndex'] : iter.index}">
                             </td>
                             <td th:text="${iter.index + 1}">1</td>
-                            <td><strong th:text="${q['content']}">-</strong></td>
+                            <td><strong th:utext="${#questionContent.html(q['content'])}">-</strong></td>
                             <td><span class="badge-type" th:text="${q['questionType']}">-</span></td>
                             <td>
                                 <select class="row-difficulty-select"
@@ -1297,6 +1322,8 @@
 
             try {
                 const [qText, aText] = await Promise.all([qFile.text(), aFile.text()]);
+                // Tệp có câu Nghe / Nói: đáp án lẫn chữ cái và câu chữ, không so khớp kiểu tệp
+                if (/\[\s*audio\s*:/i.test(qText) || /\[\s*(?:NÓI|NOI|SPEAKING|SPEAK|VIẾT|VIET|WRITING|WRITE)\s*\]/i.test(qText)) return false;
                 const qType = inferTextFileQuestionOrAnswerType(qText, false);
                 const aType = inferTextFileQuestionOrAnswerType(aText, true);
 
@@ -1405,6 +1432,14 @@
                 window.location.href = url;
             });
         }
+
+        // Chỉ hiện nút lọc Nghe / Nói khi bảng có câu hỏi dạng đó
+        document.querySelectorAll(".lang-pill").forEach(pill => {
+            const t = pill.getAttribute("data-type-filter");
+            const has = Array.from(document.querySelectorAll(".filter-row"))
+                .some(r => (r.getAttribute("data-type") || "").toUpperCase() === t);
+            pill.style.display = has ? "" : "none";
+        });
 
         function applyFilters() {
             const yBefore = window.scrollY;

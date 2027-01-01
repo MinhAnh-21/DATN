@@ -340,7 +340,10 @@ public class StudentClassController {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", hwId);
                 m.put("title", str(r[1]));
-                m.put("description", r[2] != null ? String.valueOf(r[2]) : "");
+                String rawDesc = r[2] != null ? String.valueOf(r[2]) : "";
+                m.put("description", com.smartedu.smartedu.examination.service.HomeworkQuiz.visibleText(rawDesc));
+                // Bài tập tự chấm: câu hỏi chọn từ ngân hàng (thẻ [quiz:...] trong mô tả)
+                m.put("quizCount", com.smartedu.smartedu.examination.service.HomeworkQuiz.questionIds(rawDesc).size());
                 m.put("startText", start != null ? start.format(VN_DATE_TIME) : "Không giới hạn");
                 m.put("endText", end != null ? end.format(VN_DATE_TIME) : "Không giới hạn");
                 // Bài tập không còn thời gian bắt đầu: học sinh nộp được ngay khi giáo viên lưu, chỉ chặn sau hạn nộp.
@@ -385,6 +388,8 @@ public class StudentClassController {
                     m.put("submitted", false);
                 }
                 boolean graded = m.get("score") != null;
+                m.put("autoGraded", String.valueOf(m.getOrDefault("note", ""))
+                        .startsWith(com.smartedu.smartedu.examination.service.HomeworkQuiz.AUTO_NOTE_PREFIX));
                 LocalDateTime reopenUntil = reopenUntil(hwId, ctx.studentId);
                 boolean reopened = reopenUntil != null;
                 m.put("graded", graded);

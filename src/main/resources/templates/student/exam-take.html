@@ -425,6 +425,49 @@
         .vio-text { font-size: 14px; color: #334155; line-height: 1.5; margin-bottom: 16px; }
         .vio-btn { background: #1976d2; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; width: 100%; }
         .vio-btn:hover { background: #1565c0; }
+        .q-img { display: block; max-width: min(100%, 420px); max-height: 320px; height: auto; margin: 6px 0; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
+        /* Câu nghe */
+        .q-audio { display: block; width: min(100%, 340px); height: 38px; margin: 8px 0 4px; }
+        .audio-left { font-size: 12px; color: #64748b; font-weight: 500; }
+        /* Câu nói - bật mic */
+        .speak-box { border: 1px dashed #93c5fd; border-radius: 10px; padding: 10px 12px; background: #f8fbff; }
+        .speak-hint { font-size: 12.5px; color: #475569; margin-bottom: 8px; }
+        .btn-mic { display: inline-flex; align-items: center; gap: 8px; background: #1976d2; color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 13px; cursor: pointer; }
+        .btn-mic:hover:not(:disabled) { background: #1565c0; }
+        .btn-mic:disabled { background: #94a3b8; cursor: default; }
+        .btn-mic svg { width: 16px; height: 16px; fill: currentColor; }
+        .speak-box.listening .btn-mic { background: #dc2626; animation: micPulse 1s infinite; }
+        @keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, .2); } }
+        .speak-status { font-size: 12.5px; color: #475569; margin-left: 10px; }
+        .speak-result { margin-top: 8px; font-size: 13.5px; color: #0f172a; }
+        .speak-result b { color: #1565c0; }
+        .write-box { border: 1px dashed #93c5fd; border-radius: 10px; padding: 10px 12px; background: #f8fbff; }
+        .write-answer { font-size: 13.5px; color: #334155; margin-bottom: 8px; }
+        .write-text { font-size: 26px; color: #0f172a; letter-spacing: 4px; font-weight: 600; vertical-align: middle; }
+        .write-empty { color: #94a3b8; font-style: italic; }
+        .write-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+        .write-pad { width: 220px; height: 220px; background: #fff; border: 2px solid #bfdbfe; border-radius: 8px;
+                     touch-action: none; cursor: crosshair; }
+        .write-side { flex: 1; min-width: 200px; }
+        .write-cands { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; }
+        .write-cand { font-size: 24px; width: 44px; height: 44px; border: 1px solid #93c5fd; border-radius: 8px;
+                      background: #fff; cursor: pointer; color: #0f172a; }
+        .write-cand:hover { background: #dbeafe; }
+        .write-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .wbtn { border: 1px solid #cbd5e1; background: #fff; border-radius: 7px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; }
+        .wbtn:hover { background: #f1f5f9; }
+        .write-status { font-size: 12.5px; color: #475569; margin-top: 8px; }
+        /* Trạng thái lưu tạm / kết nối */
+        .save-status { font-size: 12px; color: #166534; margin-top: 6px; min-height: 16px; }
+        .save-status.warn { color: #b45309; font-weight: 600; }
+        .save-status.err { color: #b91c1c; font-weight: 600; }
+        .vio-box.info { border-top-color: #1976d2; }
+        .vio-box.info .vio-title { color: #1565c0; }
+        .vio-actions { display: flex; gap: 10px; }
+        .vio-actions .vio-btn.secondary { background: #e2e8f0; color: #1e293b; }
+        .vio-actions .vio-btn.secondary:hover { background: #cbd5e1; }
+        .vio-actions .vio-btn.ok { background: #16a34a; }
+        .vio-actions .vio-btn.ok:hover { background: #15803d; }
     </style>
 </head>
 <body>
@@ -536,7 +579,8 @@
         <div class="flash-error" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
 
         <form id="examForm" method="post" th:action="@{/student/exam/submit}">
-            <input type="hidden" name="examId" th:value="${examId}">
+            <input type="hidden" name="examId" th:value="${examId}" th:unless="${homeworkMode == true}">
+            <input type="hidden" name="homeworkId" th:value="${homeworkId}" th:if="${homeworkMode == true}">
             <input type="hidden" name="classId" th:value="${classId}">
             <input type="hidden" name="violationCount" id="violationCount" value="0">
 
@@ -548,29 +592,64 @@
                             <span th:text="${categoryLabel}">Kiểm tra 15 phút</span> ·
                             Môn: <b th:text="${subjectName}">-</b> ·
                             <span th:text="${questions.size()} + ' câu'">10 câu</span> ·
-                            <span th:text="${durationMinutes} + ' phút'">15 phút</span>
+                            <span th:text="${homeworkMode == true} ? 'Không giới hạn thời gian làm bài' : ${durationMinutes} + ' phút'">15 phút</span>
                         </div>
-                        <div class="meta" th:text="'Bắt đầu: ' + ${startText} + ' · Kết thúc: ' + ${endText}">-</div>
+                        <div class="meta" th:unless="${homeworkMode == true}" th:text="'Bắt đầu: ' + ${startText} + ' · Kết thúc: ' + ${endText}">-</div>
+                        <div class="meta" th:if="${homeworkMode == true}" th:text="'Hạn nộp bài tập: ' + ${endText}">-</div>
                     </div>
-                    <div class="timer-box" id="timerBox">
+                    <div class="timer-box" id="timerBox" th:unless="${homeworkMode == true}">
                         <div class="lbl">Thời gian còn lại</div>
                         <div class="val" id="timerVal">--:--</div>
                     </div>
                 </div>
-                <div class="exam-note">Bài sẽ tự nộp khi hết giờ. Mỗi học sinh chỉ được nộp một lần. Rời khỏi trang làm bài sẽ bị ghi nhận vi phạm, vi phạm quá 5 lần bài thi sẽ tự nộp.</div>
+                <div class="exam-note" th:if="${homeworkMode == true}">Bài tập về nhà tự chấm: không giới hạn thời gian làm bài, bạn có thể làm dần
+                    và nộp trước hạn. Mỗi bài tập chỉ nộp một lần, điểm được chấm tự động ngay khi nộp.
+                    Bài làm được tự động lưu tạm trên máy này: đóng trang rồi mở lại vẫn còn các câu đã làm. Bản lưu tạm bị xóa khỏi máy ngay khi nộp bài xong.</div>
+                <div class="exam-note" th:unless="${homeworkMode == true}">Bài sẽ tự nộp khi hết giờ. Mỗi học sinh chỉ được nộp một lần.
+                    <b>Rời khỏi trang làm bài (chuyển sang tab khác, thu nhỏ trình duyệt, đóng tab) dù chỉ 1 lần thì bài thi sẽ tự nộp ngay.</b>
+                    Bài làm được tự động lưu tạm trên máy này: nếu mất mạng hoặc trang tải lại, bạn mở lại bài kiểm tra để làm tiếp,
+                    các câu đã làm vẫn giữ nguyên. Bản lưu tạm bị xóa khỏi máy ngay khi nộp bài xong.</div>
+                <div class="save-status" id="saveStatus" aria-live="polite"></div>
             </section>
 
             <section class="card">
-                <div class="q-card" th:each="q : ${questions}" th:attr="data-qid=${q['id']}">
-                    <div class="q-title"><span class="no" th:text="'Câu ' + ${q['no']} + '.'">Câu 1.</span><span th:text="${q['content']}">Nội dung</span></div>
-                    <th:block th:if="${q['fill'] != true}">
+                <div class="q-card" th:each="q : ${questions}" th:attr="data-qid=${q['id']},data-qtype=${q['type']}">
+                    <div class="q-title"><span class="no" th:text="'Câu ' + ${q['no']} + '.'">Câu 1.</span><span th:utext="${#questionContent.html(q['content'])}">Nội dung</span></div>
+                    <th:block th:if="${q['fill'] != true and q['speaking'] != true and q['writing'] != true}">
                         <label class="q-choice" th:each="c : ${q['choices']}">
                             <input type="radio" th:name="'q_' + ${q['id']}" th:value="${c['letter']}">
-                            <span><b th:text="${c['letter']} + '.'">A.</b> <span th:text="${c['text']}">Đáp án</span></span>
+                            <span><b th:text="${c['letter']} + '.'">A.</b> <span th:utext="${#questionContent.html(c['text'])}">Đáp án</span></span>
                         </label>
                     </th:block>
                     <input th:if="${q['fill'] == true}" class="q-fill" type="text" autocomplete="off"
                            th:name="'q_' + ${q['id']}" placeholder="Nhập câu trả lời">
+                    <div class="speak-box" th:if="${q['speaking'] == true}">
+                        <div class="speak-hint">Bật mic và nói nghĩa tiếng Việt của câu trên. Mỗi câu được nói tối đa 3 lần, lần nói sau thay cho lần trước.</div>
+                        <button type="button" class="btn-mic">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+                            <span class="btn-mic-label">Bật mic và nói</span>
+                        </button>
+                        <span class="speak-status">Chưa trả lời</span>
+                        <div class="speak-result" hidden>Bạn đã nói: <b class="speak-text"></b></div>
+                        <input type="hidden" class="q-speak" th:name="'q_' + ${q['id']}" value="">
+                    </div>
+                    <div class="write-box" th:if="${q['writing'] == true}">
+                        <div class="speak-hint">Viết câu trên bằng chữ Hán: viết từng chữ vào ô trắng (đúng thứ tự nét), rồi bấm vào chữ đúng trong danh sách gợi ý để ghép vào câu trả lời.</div>
+                        <div class="write-answer">Câu trả lời: <span class="write-text"></span><span class="write-empty">(chưa có chữ nào)</span></div>
+                        <div class="write-row">
+                            <canvas class="write-pad" width="440" height="440" aria-label="Ô viết chữ Hán"></canvas>
+                            <div class="write-side">
+                                <div class="write-cands"></div>
+                                <div class="write-tools">
+                                    <button type="button" class="wbtn w-undo">Xóa nét vừa viết</button>
+                                    <button type="button" class="wbtn w-clear">Viết lại chữ này</button>
+                                    <button type="button" class="wbtn w-back">Xóa chữ cuối</button>
+                                </div>
+                                <div class="write-status">Hãy viết chữ đầu tiên vào ô trắng.</div>
+                            </div>
+                        </div>
+                        <input type="hidden" class="q-write" th:name="'q_' + ${q['id']}" value="">
+                    </div>
                 </div>
 
                 <div class="q-pager" id="qPager"></div>
@@ -581,11 +660,20 @@
                 </div>
             </section>
         </form>
-        <div class="vio-overlay" id="violationWarn" hidden>
-            <div class="vio-box" role="alertdialog" aria-labelledby="violationWarnTitle">
-                <div class="vio-title" id="violationWarnTitle">Cảnh báo vi phạm</div>
-                <div class="vio-text" id="violationWarnText"></div>
-                <button type="button" class="vio-btn" id="violationWarnClose">Tôi đã hiểu, tiếp tục làm bài</button>
+        <div class="vio-overlay" id="submitConfirm" hidden>
+            <div class="vio-box info" role="alertdialog" aria-labelledby="submitConfirmTitle">
+                <div class="vio-title" id="submitConfirmTitle">Nộp bài?</div>
+                <div class="vio-text" id="submitConfirmText"></div>
+                <div class="vio-actions">
+                    <button type="button" class="vio-btn secondary" id="submitConfirmCancel">Làm tiếp</button>
+                    <button type="button" class="vio-btn ok" id="submitConfirmOk">Nộp bài</button>
+                </div>
+            </div>
+        </div>
+        <div class="vio-overlay" id="submittingBox" hidden>
+            <div class="vio-box info" role="alertdialog" aria-labelledby="submittingTitle">
+                <div class="vio-title" id="submittingTitle">Đang nộp bài...</div>
+                <div class="vio-text" id="submittingText">Vui lòng chờ trong giây lát.</div>
             </div>
         </div>
     </main>
@@ -681,91 +769,511 @@
     })();
 </script>
 <script th:inline="javascript">
+    /*
+     * Làm bài kiểm tra:
+     *  - Rời khỏi trang (chuyển tab, thu nhỏ, đóng tab) 1 lần là tự nộp bài.
+     *  - Tự lưu tạm bài làm vào bộ nhớ trình duyệt trên máy (localStorage) sau mỗi thay đổi và mỗi 5 giây,
+     *    để mất mạng / máy chủ quá tải / tải lại trang thì mở lại vẫn còn các câu đã làm.
+     *  - Nộp bài bằng fetch: lỗi mạng hoặc máy chủ quá tải thì giữ bản lưu tạm và tự gửi lại;
+     *    chỉ xóa bản lưu tạm khi máy chủ báo đã ghi nhận (hoặc bài đã đóng).
+     */
     (function () {
+        // Bài tập về nhà tự chấm: không đồng hồ, không tự nộp khi rời trang
+        const HOMEWORK_MODE = /*[[${homeworkMode == true}]]*/ false;
+        const HOMEWORK_ID = /*[[${homeworkId}]]*/ 0;
+        const REAL_EXAM_ID = /*[[${examId}]]*/ 0;
+        const EXAM_ID = HOMEWORK_MODE ? "hw" + HOMEWORK_ID : REAL_EXAM_ID;
+        const STUDENT_ID = /*[[${studentId}]]*/ 0;
+        const HOMEWORK_SUBMIT_URL = /*[[@{/student/exam/homework/submit-async}]]*/ "/student/exam/homework/submit-async";
+        const EXAM_SUBMIT_URL = /*[[@{/student/exam/submit-async}]]*/ "/student/exam/submit-async";
+        const SUBMIT_URL = HOMEWORK_MODE ? HOMEWORK_SUBMIT_URL : EXAM_SUBMIT_URL;
+        const LOGIN_URL = /*[[@{/login}]]*/ "/login";
+        const DRAFT_PREFIX = "smartedu_exam_draft_";
+        const DRAFT_KEY = DRAFT_PREFIX + EXAM_ID + "_" + STUDENT_ID;
+        const DRAFT_TTL_MS = 24 * 3600 * 1000;      // bản lưu tạm quá 1 ngày thì xóa
+        const LEAVE_TOLERANCE_MS = 10 * 1000;        // tải lại trang (F5) không tính là rời trang
+        const MAX_SPEAK_TRIES = 3;
+        const MAX_AUDIO_PLAYS = 3;
+
         let remaining = /*[[${remainingSeconds}]]*/ 900;
         const form = document.getElementById("examForm");
         const timerVal = document.getElementById("timerVal");
         const timerBox = document.getElementById("timerBox");
         const violationInput = document.getElementById("violationCount");
         const answeredEl = document.getElementById("answeredCount");
-        const MAX_VIOLATIONS = 5; // vi phạm quá số lần này thì tự nộp bài
+        const statusEl = document.getElementById("saveStatus");
         let submitting = false;
+        let unloading = false;
+        const speakTries = {};
+        const audioPlays = {};
 
+        function setStatus(text, cls) {
+            statusEl.textContent = text;
+            statusEl.className = "save-status" + (cls ? " " + cls : "");
+        }
+        function timeText(ms) {
+            return new Date(ms).toLocaleTimeString("vi-VN", { hour12: false });
+        }
+
+        // ---------- Lưu tạm trên máy ----------
+        function readDraft() {
+            try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (e) { return null; }
+        }
+        function collectAnswers() {
+            const answers = {};
+            form.querySelectorAll("input[type=radio]:checked").forEach(r => { answers[r.name] = r.value; });
+            form.querySelectorAll("input.q-fill, input.q-speak, input.q-write").forEach(i => { if (i.value.trim() !== "") answers[i.name] = i.value; });
+            return answers;
+        }
+        function saveDraft(extra) {
+            try {
+                const d = Object.assign(readDraft() || {}, {
+                    answers: collectAnswers(),
+                    violations: violationInput.value,
+                    speakTries: speakTries,
+                    audioPlays: audioPlays,
+                    savedAt: Date.now()
+                }, extra || {});
+                localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+                if (!submitting && navigator.onLine !== false) setStatus("Đã lưu tạm bài làm trên máy lúc " + timeText(d.savedAt) + ".");
+                return true;
+            } catch (e) {
+                setStatus("Không lưu tạm được bài làm trên máy (trình duyệt đang chặn bộ nhớ). Hãy cẩn thận khi mất mạng.", "err");
+                return false;
+            }
+        }
+        function clearDraft() {
+            try { localStorage.removeItem(DRAFT_KEY); } catch (e) { }
+        }
+        // Dọn bản lưu tạm cũ của các bài khác (quá hạn)
+        try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (!k || !k.startsWith(DRAFT_PREFIX) || k === DRAFT_KEY) continue;
+                let d = null;
+                try { d = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { }
+                if (!d || !d.savedAt || Date.now() - d.savedAt > DRAFT_TTL_MS) localStorage.removeItem(k);
+            }
+        } catch (e) { }
+
+        // ---------- Đếm câu đã làm ----------
+        function updateAnswered() {
+            let n = 0;
+            document.querySelectorAll(".q-card").forEach(function (card) {
+                const done = card.querySelector("input[type=radio]:checked")
+                    || Array.from(card.querySelectorAll("input.q-fill, input.q-speak, input.q-write")).some(i => i.value.trim() !== "");
+                card.classList.toggle("answered", !!done);
+                if (done) n++;
+            });
+            answeredEl.textContent = n;
+        }
+        form.addEventListener("change", function () { updateAnswered(); saveDraft(); });
+        form.addEventListener("input", function () { updateAnswered(); saveDraft(); });
+        form.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && e.target.classList.contains("q-fill")) e.preventDefault();
+        });
+
+        // ---------- Câu nói: bật mic, chuyển giọng nói thành chữ ----------
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        function showSpoken(hidden) {
+            const box = hidden.closest(".speak-box");
+            if (!box) return;
+            const res = box.querySelector(".speak-result");
+            box.querySelector(".speak-text").textContent = hidden.value;
+            res.hidden = hidden.value.trim() === "";
+        }
+        function refreshSpeakBox(box) {
+            const hidden = box.querySelector(".q-speak");
+            const btn = box.querySelector(".btn-mic");
+            const status = box.querySelector(".speak-status");
+            const used = speakTries[hidden.name] || 0;
+            const left = MAX_SPEAK_TRIES - used;
+            btn.disabled = !SpeechRec || left <= 0;
+            box.querySelector(".btn-mic-label").textContent = used > 0 ? "Nói lại" : "Bật mic và nói";
+            if (!SpeechRec) {
+                status.textContent = "Trình duyệt này không hỗ trợ nhận giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge.";
+            } else if (used > 0) {
+                status.textContent = left > 0 ? "Đã ghi nhận. Còn " + left + " lần nói lại." : "Đã hết lượt nói.";
+            }
+        }
+        document.querySelectorAll(".speak-box").forEach(function (box) {
+            const btn = box.querySelector(".btn-mic");
+            const status = box.querySelector(".speak-status");
+            const hidden = box.querySelector(".q-speak");
+            refreshSpeakBox(box);
+            if (!SpeechRec) return;
+            btn.addEventListener("click", function () {
+                if ((speakTries[hidden.name] || 0) >= MAX_SPEAK_TRIES) return;
+                const rec = new SpeechRec();
+                rec.lang = "vi-VN";
+                rec.interimResults = true;
+                rec.continuous = false;
+                rec.maxAlternatives = 1;
+                let finalText = "";
+                rec.onstart = function () {
+                    box.classList.add("listening");
+                    btn.disabled = true;
+                    status.textContent = "Đang nghe... hãy nói nghĩa tiếng Việt.";
+                };
+                rec.onresult = function (ev) {
+                    let interim = "";
+                    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                        const t = ev.results[i][0].transcript;
+                        if (ev.results[i].isFinal) finalText += t; else interim += t;
+                    }
+                    box.querySelector(".speak-text").textContent = (finalText + interim).trim();
+                    box.querySelector(".speak-result").hidden = false;
+                };
+                rec.onerror = function (ev) {
+                    const map = {
+                        "not-allowed": "Bạn chưa cho phép dùng micro. Bấm biểu tượng ổ khóa cạnh thanh địa chỉ, cho phép Micro rồi thử lại.",
+                        "service-not-allowed": "Trình duyệt không cho phép nhận giọng nói trên trang này.",
+                        "no-speech": "Không nghe thấy giọng nói, hãy thử lại.",
+                        "audio-capture": "Không tìm thấy micro trên máy.",
+                        "network": "Nhận giọng nói cần kết nối mạng, hãy thử lại khi có mạng."
+                    };
+                    status.textContent = map[ev.error] || ("Lỗi micro: " + ev.error);
+                };
+                rec.onend = function () {
+                    box.classList.remove("listening");
+                    const text = finalText.trim();
+                    if (text) {
+                        speakTries[hidden.name] = (speakTries[hidden.name] || 0) + 1;
+                        hidden.value = text;
+                        showSpoken(hidden);
+                        updateAnswered();
+                        saveDraft();
+                        refreshSpeakBox(box);
+                    } else {
+                        showSpoken(hidden);
+                        btn.disabled = false;
+                    }
+                };
+                try { rec.start(); } catch (e) { status.textContent = "Không bật được micro: " + e.message; btn.disabled = false; }
+            });
+        });
+
+        // ---------- Câu nghe: giới hạn số lần nghe ----------
+        document.querySelectorAll(".q-card audio.q-audio").forEach(function (audio, idx) {
+            const key = (audio.closest(".q-card").getAttribute("data-qid") || "") + "_" + idx;
+            const label = document.createElement("div");
+            label.className = "audio-left";
+            audio.insertAdjacentElement("afterend", label);
+            function render() {
+                const left = MAX_AUDIO_PLAYS - (audioPlays[key] || 0);
+                label.textContent = left > 0 ? "Còn " + left + " lần nghe." : "Đã hết lượt nghe.";
+                if (left <= 0 && audio.paused) { audio.controls = false; audio.style.opacity = ".5"; }
+            }
+            audio.addEventListener("play", function () {
+                if (audio.currentTime > 0.3) return; // tiếp tục sau khi tạm dừng không tính thêm lượt
+                if ((audioPlays[key] || 0) >= MAX_AUDIO_PLAYS) { audio.pause(); render(); return; }
+                audioPlays[key] = (audioPlays[key] || 0) + 1;
+                saveDraft();
+                render();
+            });
+            audio.addEventListener("ended", function () { audio.currentTime = 0; render(); });
+            audio._renderLeft = render;
+            render();
+        });
+
+        // ---------- Câu viết chữ Hán: viết tay từng chữ, chọn chữ nhận dạng được, ghép thành câu ----------
+        const HANDWRITING_URL = "https://inputtools.google.com/request?ime=handwriting&app=smartedu&cs=1&oe=UTF-8";
+        function showWritten(hidden) {
+            const box = hidden.closest(".write-box");
+            box.querySelector(".write-text").textContent = hidden.value;
+            box.querySelector(".write-empty").hidden = hidden.value !== "";
+        }
+        document.querySelectorAll(".write-box").forEach(function (box) {
+            const canvas = box.querySelector(".write-pad");
+            const ctx = canvas.getContext("2d");
+            const hidden = box.querySelector(".q-write");
+            const cands = box.querySelector(".write-cands");
+            const status = box.querySelector(".write-status");
+            let strokes = [];      // mỗi nét gồm 3 mảng: x, y, thời điểm
+            let current = null;
+            let startTime = 0;
+            let timer = null;
+            let reqNo = 0;
+
+            function drawGrid() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.save();
+                ctx.strokeStyle = "#fecaca"; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+                const w = canvas.width, h = canvas.height;
+                const lines = [];
+                lines.push([w / 2, 0, w / 2, h], [0, h / 2, w, h / 2], [0, 0, w, h], [w, 0, 0, h]);
+                lines.forEach(function (l) {
+                    ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); ctx.stroke();
+                });
+                ctx.restore();
+            }
+            function redraw() {
+                drawGrid();
+                ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 12; ctx.lineCap = "round"; ctx.lineJoin = "round";
+                strokes.forEach(function (st) {
+                    ctx.beginPath();
+                    st[0].forEach(function (x, i) { if (i === 0) ctx.moveTo(x, st[1][i]); else ctx.lineTo(x, st[1][i]); });
+                    if (st[0].length === 1) ctx.lineTo(st[0][0] + 0.1, st[1][0]);
+                    ctx.stroke();
+                });
+            }
+            function point(e) {
+                const r = canvas.getBoundingClientRect();
+                return [Math.round((e.clientX - r.left) * canvas.width / r.width),
+                        Math.round((e.clientY - r.top) * canvas.height / r.height)];
+            }
+            function clearPad() {
+                strokes = []; current = null; cands.innerHTML = "";
+                redraw();
+            }
+            function setAnswer(v) {
+                hidden.value = v;
+                showWritten(hidden);
+                hidden.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            function recognize() {
+                if (!strokes.length) { cands.innerHTML = ""; return; }
+                const my = ++reqNo;
+                status.textContent = "Đang nhận dạng chữ...";
+                fetch(HANDWRITING_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ options: "enable_pre_space", requests: [{
+                        writing_guide: { writing_area_width: canvas.width, writing_area_height: canvas.height },
+                        ink: strokes, language: "zh_CN" }] })
+                }).then(r => r.json()).then(function (data) {
+                    if (my !== reqNo) return;
+                    const list = (data && data[0] === "SUCCESS" && data[1] && data[1][0] && data[1][0][1]) || [];
+                    cands.innerHTML = "";
+                    list.filter(c => /^\p{Script=Han}$/u.test(c)).slice(0, 8).forEach(function (ch) {
+                        const b = document.createElement("button");
+                        b.type = "button"; b.className = "write-cand"; b.textContent = ch;
+                        b.title = "Chọn chữ " + ch;
+                        b.addEventListener("click", function () {
+                            setAnswer(hidden.value + ch);
+                            clearPad();
+                            status.textContent = "Đã thêm chữ \"" + ch + "\". Viết tiếp chữ sau, hoặc chuyển sang câu khác nếu đã xong.";
+                        });
+                        cands.appendChild(b);
+                    });
+                    status.textContent = list.length ? "Bấm vào chữ bạn vừa viết để ghép vào câu trả lời." : "Chưa nhận ra chữ, hãy viết rõ hơn.";
+                }).catch(function () {
+                    if (my !== reqNo) return;
+                    status.textContent = "Không nhận dạng được chữ (cần kết nối mạng). Nét viết vẫn giữ nguyên, hãy thử lại khi có mạng.";
+                });
+            }
+            canvas.addEventListener("pointerdown", function (e) {
+                e.preventDefault();
+                canvas.setPointerCapture(e.pointerId);
+                if (!strokes.length) startTime = Date.now();
+                const p = point(e);
+                current = [Array.of(p[0]), Array.of(p[1]), Array.of(Date.now() - startTime)];
+                strokes.push(current);
+                clearTimeout(timer);
+                redraw();
+            });
+            canvas.addEventListener("pointermove", function (e) {
+                if (!current) return;
+                const p = point(e);
+                current[0].push(p[0]); current[1].push(p[1]); current[2].push(Date.now() - startTime);
+                redraw();
+            });
+            function endStroke() {
+                if (!current) return;
+                current = null;
+                clearTimeout(timer);
+                timer = setTimeout(recognize, 350);
+            }
+            canvas.addEventListener("pointerup", endStroke);
+            canvas.addEventListener("pointercancel", endStroke);
+            box.querySelector(".w-undo").addEventListener("click", function () { strokes.pop(); redraw(); recognize(); });
+            box.querySelector(".w-clear").addEventListener("click", function () { clearPad(); status.textContent = "Hãy viết lại chữ vào ô trắng."; });
+            box.querySelector(".w-back").addEventListener("click", function () {
+                const chars = [...hidden.value];
+                chars.pop();
+                setAnswer(chars.join(""));
+            });
+            redraw();
+            showWritten(hidden);
+        });
+
+        // ---------- Khôi phục bài làm đã lưu trên máy ----------
+        const draft = readDraft();
+        let pendingReason = null;
+        if (draft) {
+            let restored = 0;
+            Object.entries(draft.answers || {}).forEach(function ([name, val]) {
+                const radios = form.querySelectorAll('input[type=radio][name="' + CSS.escape(name) + '"]');
+                if (radios.length) {
+                    radios.forEach(r => { if (r.value === val) { r.checked = true; restored++; } });
+                    return;
+                }
+                const inp = form.querySelector('input[name="' + CSS.escape(name) + '"]');
+                if (inp) {
+                    inp.value = val;
+                    restored++;
+                    if (inp.classList.contains("q-speak")) showSpoken(inp);
+                    if (inp.classList.contains("q-write")) showWritten(inp);
+                }
+            });
+            Object.assign(speakTries, draft.speakTries || {});
+            Object.assign(audioPlays, draft.audioPlays || {});
+            if (draft.violations) violationInput.value = draft.violations;
+            document.querySelectorAll(".speak-box").forEach(refreshSpeakBox);
+            document.querySelectorAll(".q-card audio.q-audio").forEach(a => a._renderLeft && a._renderLeft());
+            updateAnswered();
+            if (restored > 0) setStatus("Đã khôi phục " + restored + " câu trả lời đã lưu tạm trên máy.", "warn");
+
+            if (draft.pendingSubmit) {
+                // Lần trước đã bấm nộp / bị tự nộp nhưng chưa gửi được lên máy chủ
+                pendingReason = draft.pendingSubmit;
+            } else if (!HOMEWORK_MODE && draft.leftAt && performance.timeOrigin - draft.leftAt > LEAVE_TOLERANCE_MS) {
+                // Trang đã bị đóng / chuyển sang trang khác rồi mới mở lại: tính là rời khỏi trang
+                violationInput.value = String(parseInt(violationInput.value || "0", 10) + 1);
+                pendingReason = "TAB_LEAVE";
+            }
+        }
+        saveDraft({ leftAt: null });
+
+        // ---------- Nộp bài ----------
+        const submittingBox = document.getElementById("submittingBox");
+        const submittingText = document.getElementById("submittingText");
+        const submittingTitle = document.getElementById("submittingTitle");
+        function showSubmitting(title, text) {
+            submittingTitle.textContent = title;
+            submittingText.textContent = text;
+            submittingBox.hidden = false;
+        }
+        function waitForRetry(ms) {
+            return new Promise(function (resolve) {
+                const t = setTimeout(done, ms);
+                function done() { clearTimeout(t); window.removeEventListener("online", done); resolve(); }
+                window.addEventListener("online", done);
+            });
+        }
+        async function submitExam(reason) {
+            if (submitting) return;
+            submitting = true;
+            if (reason === "TAB_LEAVE") {
+                showSubmitting("Bài thi đang được tự nộp", "Bạn đã rời khỏi trang làm bài nên bài thi tự nộp.");
+            } else if (reason === "TIMEOUT") {
+                showSubmitting("Hết giờ làm bài", "Bài thi đang được tự nộp...");
+            } else {
+                showSubmitting("Đang nộp bài...", "Vui lòng chờ trong giây lát.");
+            }
+            // Ghi lại "đang chờ nộp" để nếu đóng trang khi chưa gửi được thì lần mở sau tự nộp tiếp
+            saveDraft({ pendingSubmit: reason || "MANUAL" });
+            const fd = new FormData(form);
+            if (reason) fd.set("autoReason", reason);
+            for (let attempt = 1; ; attempt++) {
+                try {
+                    const res = await fetch(SUBMIT_URL, {
+                        method: "POST", body: fd, credentials: "same-origin",
+                        headers: { "Accept": "application/json" }
+                    });
+                    const ct = res.headers.get("content-type") || "";
+                    if (res.ok && ct.includes("application/json")) {
+                        const data = await res.json();
+                        if (data.finished) {
+                            clearDraft(); // máy chủ đã ghi nhận: xóa bài làm lưu tạm trên máy
+                            window.location.replace(data.redirect || "/student/dashboard");
+                            return;
+                        }
+                        showSubmitting("Chưa nộp được bài", (data.message || "Máy chủ chưa lưu được bài làm.")
+                            + " Bài làm vẫn được lưu trên máy, hệ thống đang tự gửi lại...");
+                    } else if (res.status === 403 || (res.redirected && /\/login/.test(res.url))) {
+                        // Phiên đăng nhập / mã CSRF hết hạn (ví dụ máy chủ khởi động lại): gửi lại cũng không được.
+                        // Bản lưu tạm vẫn đánh dấu "chờ nộp" nên mở lại bài kiểm tra sau khi đăng nhập sẽ tự nộp.
+                        showSubmitting("Phiên đăng nhập đã hết hạn",
+                            "Bài làm vẫn được lưu trên máy. Hãy đăng nhập lại rồi mở lại bài kiểm tra này, bài sẽ tự được nộp.");
+                        const link = document.createElement("a");
+                        link.href = LOGIN_URL;
+                        link.className = "vio-btn";
+                        link.style.display = "block";
+                        link.style.textAlign = "center";
+                        link.style.textDecoration = "none";
+                        link.style.marginTop = "12px";
+                        link.textContent = "Đăng nhập lại";
+                        submittingText.appendChild(link);
+                        return;
+                    } else {
+                        showSubmitting("Máy chủ đang quá tải",
+                            "Chưa nộp được (mã " + res.status + "). Bài làm vẫn được lưu trên máy, hệ thống đang tự gửi lại...");
+                    }
+                } catch (e) {
+                    showSubmitting(navigator.onLine === false ? "Mất kết nối mạng" : "Chưa gửi được bài",
+                        "Bài làm vẫn được lưu trên máy. Bài sẽ tự được nộp khi có kết nối trở lại — đừng đóng trang này.");
+                }
+                await waitForRetry(Math.min(15000, 2000 * attempt));
+            }
+        }
+
+        // Nút Nộp bài: hỏi lại bằng hộp thoại trong trang
+        const confirmBox = document.getElementById("submitConfirm");
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            if (submitting) return;
+            const total = document.querySelectorAll(".q-card").length;
+            const answered = parseInt(answeredEl.textContent || "0", 10);
+            document.getElementById("submitConfirmText").textContent = answered < total
+                ? "Bạn mới trả lời " + answered + "/" + total + " câu. Bạn chắc chắn muốn nộp bài?"
+                : "Bạn đã trả lời đủ " + total + " câu. Bạn chắc chắn muốn nộp bài?";
+            confirmBox.hidden = false;
+        });
+        document.getElementById("submitConfirmCancel").addEventListener("click", function () { confirmBox.hidden = true; });
+        document.getElementById("submitConfirmOk").addEventListener("click", function () {
+            confirmBox.hidden = true;
+            submitExam(null);
+        });
+
+        // ---------- Đồng hồ ----------
         function render() {
             const m = Math.floor(Math.max(remaining, 0) / 60);
             const s = Math.max(remaining, 0) % 60;
             timerVal.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
             if (remaining <= 60) timerBox.classList.add("warn");
         }
-        function doSubmit() {
-            if (submitting) return;
-            submitting = true;
-            form.submit();
-        }
-        render();
-        const t = setInterval(function () {
-            remaining--;
+        if (!HOMEWORK_MODE) {
             render();
-            if (remaining <= 0) {
-                clearInterval(t);
-                doSubmit();
-            }
-        }, 1000);
-
-        function updateAnswered() {
-            let n = 0;
-            document.querySelectorAll(".q-card").forEach(function (card) {
-                const done = card.querySelector("input[type=radio]:checked")
-                    || Array.from(card.querySelectorAll("input.q-fill")).some(i => i.value.trim() !== "");
-                card.classList.toggle("answered", !!done);
-                if (done) n++;
-            });
-            answeredEl.textContent = n;
+            const t = setInterval(function () {
+                remaining--;
+                render();
+                if (remaining <= 0) {
+                    clearInterval(t);
+                    submitExam("TIMEOUT");
+                }
+            }, 1000);
         }
-        form.addEventListener("change", updateAnswered);
-        form.addEventListener("input", updateAnswered);
-        form.addEventListener("keydown", function (e) {
-            if (e.key === "Enter" && e.target.classList.contains("q-fill")) e.preventDefault();
-        });
+        setInterval(function () { if (!submitting) saveDraft(); }, 5000);
 
-        form.addEventListener("submit", function (e) {
-            if (submitting) return;
-            const total = document.querySelectorAll(".q-card").length;
-            const answered = parseInt(answeredEl.textContent || "0", 10);
-            const msg = answered < total
-                ? "Bạn mới trả lời " + answered + "/" + total + " câu. Bạn chắc chắn muốn nộp bài?"
-                : "Bạn chắc chắn muốn nộp bài?";
-            if (!confirm(msg)) { e.preventDefault(); return; }
-            submitting = true;
-        });
-
-        const warnBox = document.getElementById("violationWarn");
-        const warnText = document.getElementById("violationWarnText");
-        let leftDuringExam = false;
+        // ---------- Rời khỏi trang: tự nộp ngay ----------
         document.addEventListener("visibilitychange", function () {
-            if (submitting) return;
-            if (document.hidden) {
-                const count = parseInt(violationInput.value || "0", 10) + 1;
-                violationInput.value = String(count);
-                leftDuringExam = true;
-                // Vi phạm quá MAX_VIOLATIONS lần thì tự nộp bài ngay
-                if (count > MAX_VIOLATIONS) doSubmit();
-            } else if (leftDuringExam && warnBox) {
-                leftDuringExam = false;
-                const count = parseInt(violationInput.value || "0", 10);
-                const left = MAX_VIOLATIONS - count;
-                warnText.textContent = "Bạn vừa rời khỏi trang làm bài. Đây là lần vi phạm thứ " + count + ". "
-                    + (left > 0
-                        ? "Nếu vi phạm thêm " + (left + 1) + " lần nữa, bài thi sẽ tự nộp."
-                        : "Nếu rời khỏi trang thêm 1 lần nữa, bài thi sẽ tự nộp.");
-                warnBox.hidden = false;
-            }
+            if (HOMEWORK_MODE || submitting || unloading || !document.hidden) return;
+            violationInput.value = String(parseInt(violationInput.value || "0", 10) + 1);
+            submitExam("TAB_LEAVE");
         });
-        const warnClose = document.getElementById("violationWarnClose");
-        if (warnClose) warnClose.addEventListener("click", function () { warnBox.hidden = true; });
         window.addEventListener("beforeunload", function (e) {
-            if (!submitting) { e.preventDefault(); e.returnValue = ""; }
+            if (HOMEWORK_MODE || submitting) return;
+            // Tải lại / đóng trang: không tự nộp ngay (để mất mạng, quá tải vẫn mở lại làm tiếp được),
+            // nhưng ghi thời điểm rời đi; mở lại sau hơn 10 giây thì tính là rời trang và tự nộp.
+            unloading = true;
+            setTimeout(function () { unloading = false; }, 1000); // người dùng bấm "Ở lại trang"
+            e.preventDefault();
+            e.returnValue = "";
         });
+        window.addEventListener("pagehide", function () {
+            if (!submitting) saveDraft({ leftAt: Date.now() });
+        });
+
+        // ---------- Mất mạng / có mạng ----------
+        window.addEventListener("offline", function () {
+            if (!submitting) setStatus("Mất kết nối mạng. Bạn cứ tiếp tục làm bài, bài làm vẫn được lưu tạm trên máy.", "warn");
+        });
+        window.addEventListener("online", function () {
+            if (!submitting) setStatus("Đã có mạng trở lại.");
+        });
+
+        if (pendingReason) submitExam(pendingReason === "MANUAL" ? null : pendingReason);
     })();
 </script>
 <script>

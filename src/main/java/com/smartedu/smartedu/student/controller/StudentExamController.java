@@ -3,7 +3,10 @@ package com.smartedu.smartedu.student.controller;
 import com.smartedu.smartedu.student.repository.EnrollmentRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.smartedu.smartedu.examination.service.ExamQuestionService;
+import com.smartedu.smartedu.examination.service.HomeworkQuiz;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -13,7 +16,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.FlashMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.security.Principal;
 import java.time.Duration;
@@ -42,17 +48,23 @@ public class StudentExamController {
     private com.smartedu.smartedu.examination.service.ExamScheduleSync examScheduleSync;
 
     private static final DateTimeFormatter VN_DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    /** Cho phép nộp trễ vài giây do mạng / tự nộp khi hết giờ. */
-    private static final int GRACE_SECONDS = 60;
+    /**
+     * Cho phép nộp trễ một chút sau giờ kết thúc: bài tự nộp lúc hết giờ có thể phải chờ mạng / máy chủ
+     * (trang làm bài tự gửi lại cho đến khi máy chủ nhận).
+     */
+    private static final int GRACE_SECONDS = 120;
 
     private final EnrollmentRepository enrollmentRepository;
+    private final ExamQuestionService questionService;
     private final PlatformTransactionManager transactionManager;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     public StudentExamController(EnrollmentRepository enrollmentRepository,
-                                 PlatformTransactionManager transactionManager) {
+                                 PlatformTransactionManager transactionManager,
+                                 ExamQuestionService questionService) {
+        this.questionService = questionService;
         this.enrollmentRepository = enrollmentRepository;
         this.transactionManager = transactionManager;
     }
@@ -100,6 +112,7 @@ public class StudentExamController {
         ensureTables();
         if (hasSubmitted(examId, studentId)) {
             ra.addFlashAttribute("errorMessage", "Bạn đã nộp bài kiểm tra này rồi. Xem kết quả ở tab Điểm số.");
+            ra.addFlashAttribute("clearExamDraftId", examId);
             return back;
         }
         LocalDateTime now = LocalDateTime.now();
@@ -135,6 +148,7 @@ public class StudentExamController {
         model.addAttribute("activeMenu", "classes");
         populateHeader(model, principal, studentId);
         model.addAttribute("examId", examId);
+        model.addAttribute("studentId", studentId);
         model.addAttribute("classId", myClassId);
         model.addAttribute("subjectId", exam.subjectId);
         model.addAttribute("examTitle", exam.title);
@@ -153,67 +167,281 @@ public class StudentExamController {
     public String submitExam(@RequestParam("examId") Long examId,
                              @RequestParam(value = "classId", required = false) Integer classIdParam,
                              @RequestParam(value = "violationCount", required = false, defaultValue = "0") Integer violationCount,
+                             @RequestParam(value = "autoReason", required = false) String autoReason,
                              HttpServletRequest request, Principal principal, RedirectAttributes ra) {
+        SubmitOutcome o = processSubmit(examId, classIdParam, violationCount, autoReason, request, principal);
+        ra.addFlashAttribute(o.flashKey(), o.message());
+        if (o.finished()) ra.addFlashAttribute("clearExamDraftId", examId);
+        return "redirect:" + o.redirect();
+    }
+
+    /**
+     * Nộp bài từ trang làm bài bằng fetch: trả JSON để trang tự gửi lại khi mất mạng / máy chủ quá tải,
+     * và chỉ xóa bài làm lưu tạm trên máy khi {@code finished = true} (máy chủ đã ghi nhận hoặc bài đã đóng).
+     */
+    @PostMapping("/submit-async")
+    @ResponseBody
+    public Map<String, Object> submitExamAsync(@RequestParam("examId") Long examId,
+                                               @RequestParam(value = "classId", required = false) Integer classIdParam,
+                                               @RequestParam(value = "violationCount", required = false, defaultValue = "0") Integer violationCount,
+                                               @RequestParam(value = "autoReason", required = false) String autoReason,
+                                               HttpServletRequest request, HttpServletResponse response, Principal principal) {
+        Map<String, Object> resp = new LinkedHashMap<>();
+        SubmitOutcome o;
+        try {
+            o = processSubmit(examId, classIdParam, violationCount, autoReason, request, principal);
+        } catch (Exception ex) {
+            resp.put("finished", false);
+            resp.put("message", "Máy chủ đang bận, bài làm vẫn được lưu trên máy. Đang thử nộp lại...");
+            return resp;
+        }
+        // Thông báo kết quả hiện ở trang được chuyển tới, giống như khi nộp bằng form
+        FlashMap flash = RequestContextUtils.getOutputFlashMap(request);
+        flash.put(o.flashKey(), o.message());
+        RequestContextUtils.saveOutputFlashMap(o.redirect(), request, response);
+        resp.put("finished", o.finished());
+        resp.put("success", "successMessage".equals(o.flashKey()));
+        resp.put("message", o.message());
+        resp.put("redirect", o.redirect());
+        return resp;
+    }
+
+    /**
+     * @param finished true khi không cần giữ bài làm lưu tạm nữa: đã nộp thành công, đã nộp trước đó,
+     *                 hoặc bài kiểm tra đã đóng. false khi lỗi ghi dữ liệu, trang nên thử nộp lại.
+     */
+    private record SubmitOutcome(boolean finished, String flashKey, String message, String redirect) {
+    }
+
+    private SubmitOutcome processSubmit(Long examId, Integer classIdParam, Integer violationCount, String autoReason,
+                                        HttpServletRequest request, Principal principal) {
         Integer studentId = resolveStudentId(principal);
         ExamInfo exam = loadExam(examId);
         if (exam == null || studentId == null) {
-            ra.addFlashAttribute("errorMessage", "Không tìm thấy bài kiểm tra.");
-            return "redirect:/student/dashboard";
+            return new SubmitOutcome(true, "errorMessage", "Không tìm thấy bài kiểm tra.", "/student/dashboard");
         }
         Integer myClassId = resolveMyClass(exam, studentId, classIdParam);
         if (myClassId == null) {
-            ra.addFlashAttribute("errorMessage", "Bạn không thuộc lớp được giao bài kiểm tra này.");
-            return "redirect:/student/dashboard";
+            return new SubmitOutcome(true, "errorMessage", "Bạn không thuộc lớp được giao bài kiểm tra này.", "/student/dashboard");
         }
-        String back = "redirect:/student/subject?classId=" + myClassId + "&subjectId=" + exam.subjectId;
+        String back = "/student/subject?classId=" + myClassId + "&subjectId=" + exam.subjectId;
         ensureTables();
         if (hasSubmitted(examId, studentId)) {
-            ra.addFlashAttribute("errorMessage", "Bạn đã nộp bài kiểm tra này rồi.");
-            return back + "&tab=scores";
+            return new SubmitOutcome(true, "errorMessage", "Bạn đã nộp bài kiểm tra này rồi.", back + "&tab=scores");
         }
         LocalDateTime now = LocalDateTime.now();
         if (exam.start == null || now.isBefore(exam.start)
                 || now.isAfter(exam.start.plusMinutes(exam.duration).plusSeconds(GRACE_SECONDS))) {
-            ra.addFlashAttribute("errorMessage", "Đã hết thời gian làm bài, bài nộp không được ghi nhận.");
-            return back + "&tab=lessons";
+            return new SubmitOutcome(true, "errorMessage", "Đã hết thời gian làm bài, bài nộp không được ghi nhận.", back + "&tab=lessons");
         }
 
         List<Map<String, Object>> questions = new ArrayList<>();
         questions.addAll(loadQuestions(exam.mcqCsv, false));
         questions.addAll(loadQuestions(exam.fillCsv, true));
-        int total = questions.size();
-        int correct = 0;
-        StringBuilder answersLog = new StringBuilder();
-        for (Map<String, Object> q : questions) {
-            String given = request.getParameter("q_" + q.get("id"));
-            given = given != null ? given.trim() : "";
-            String expected = String.valueOf(q.getOrDefault("correctAnswer", "")).trim();
-            boolean ok;
-            if (Boolean.TRUE.equals(q.get("fill"))) {
-                ok = !given.isEmpty() && matchesFill(given, expected);
-            } else {
-                ok = !given.isEmpty() && !expected.isEmpty()
-                        && given.substring(0, 1).equalsIgnoreCase(expected.substring(0, 1));
-            }
-            if (ok) correct++;
-            if (answersLog.length() > 0) answersLog.append(';');
-            answersLog.append(q.get("id")).append('=').append(given.replace(";", ",").replace("=", " "));
-        }
-        double score = total > 0 ? Math.round(correct * 10.0 / total * 100.0) / 100.0 : 0.0;
+        ExamQuestionService.Result graded = questionService.grade(questions, request::getParameter);
+        int total = graded.total();
+        int correct = graded.correct();
+        double score = graded.score();
+        StringBuilder answersLog = new StringBuilder(graded.answersLog());
         int violations = violationCount != null ? Math.max(0, violationCount) : 0;
 
         String err = saveSubmission(examId, studentId, correct, score, violations);
         if (err != null) {
-            ra.addFlashAttribute("errorMessage", "Không lưu được bài làm: " + err);
-            return back + "&tab=lessons";
+            return new SubmitOutcome(false, "errorMessage", "Không lưu được bài làm: " + err, back + "&tab=lessons");
         }
         exec("UPDATE student_exam_attempts SET submitted_at = NOW(), answers = :ans WHERE exam_id = :eId AND student_id = :sId",
                 "ans", answersLog.toString(), "eId", examId, "sId", studentId);
         exec("UPDATE student_class_exams SET status = 'SUBMITTED' WHERE exam_id = :eId AND student_id = :sId",
                 "eId", examId, "sId", studentId);
-        ra.addFlashAttribute("successMessage",
-                "Đã nộp bài " + exam.title + ". Bạn đúng " + correct + "/" + total + " câu, điểm " + formatScore(score) + ".");
-        return back + "&tab=scores";
+        String reason = "";
+        if ("TAB_LEAVE".equalsIgnoreCase(autoReason)) {
+            reason = "Bài thi đã tự nộp vì bạn rời khỏi trang làm bài. ";
+        } else if ("TIMEOUT".equalsIgnoreCase(autoReason)) {
+            reason = "Hết giờ, bài thi đã tự nộp. ";
+        }
+        return new SubmitOutcome(true, "successMessage",
+                reason + "Đã nộp bài " + exam.title + ". Bạn đúng " + correct + "/" + total + " câu, điểm " + formatScore(score) + ".",
+                back + "&tab=scores");
+    }
+
+    // ===================== BÀI TẬP VỀ NHÀ TỰ CHẤM =====================
+    // Câu hỏi lấy từ ngân hàng (thẻ [quiz:...] trong mô tả bài tập). Không giới hạn thời gian làm bài,
+    // chỉ cần nộp trước hạn nộp bài tập; điểm chấm tự động (thang 10) ghi vào teacher_homework_submissions.
+
+    private record HomeworkInfo(Long id, Long lessonId, Integer classId, Integer subjectId, String title,
+                                String subjectName, String quizCsv, LocalDateTime end) {
+    }
+
+    private HomeworkInfo loadHomeworkForStudent(Long homeworkId, Integer studentId) {
+        if (homeworkId == null || studentId == null) return null;
+        try {
+            Object[] h = (Object[]) entityManager.createNativeQuery(
+                            "SELECT h.lesson_id, h.title, h.description, h.due_date, h.end_date, s.subject_name "
+                                    + "FROM teacher_lesson_homeworks h JOIN teacher_lessons l ON l.id_lesson = h.lesson_id "
+                                    + "LEFT JOIN subjects s ON s.id_subject = l.subject_id WHERE h.id_homework = :id")
+                    .setParameter("id", homeworkId).getSingleResult();
+            Long lessonId = ((Number) h[0]).longValue();
+            // Học sinh phải thuộc lớp của bài học (cùng quy tắc với trang bài học)
+            Object[] scope = (Object[]) entityManager.createNativeQuery(
+                            "SELECT ce.class_id, l.subject_id FROM teacher_lessons l "
+                                    + "JOIN class_enrollments ce ON ce.student_id = :stId AND (ce.class_id = l.class_id "
+                                    + "OR ce.class_id IN (SELECT c2.class_id FROM class_subject_teachers c1 "
+                                    + "JOIN class_subject_teachers c2 ON c2.teacher_id = c1.teacher_id AND c2.subject_id = c1.subject_id "
+                                    + "WHERE c1.class_id = l.class_id AND c1.subject_id = l.subject_id)) "
+                                    + "WHERE l.id_lesson = :lId ORDER BY (ce.class_id = l.class_id) DESC LIMIT 1")
+                    .setParameter("lId", lessonId).setParameter("stId", studentId).getSingleResult();
+            LocalDateTime end = toDateTime(h[4]);
+            if (end == null) {
+                LocalDateTime start = toDateTime(h[3]);
+                end = start != null ? start.plusDays(7) : null;
+            }
+            return new HomeworkInfo(homeworkId, lessonId,
+                    scope[0] != null ? ((Number) scope[0]).intValue() : null,
+                    scope[1] != null ? ((Number) scope[1]).intValue() : null,
+                    h[1] != null ? String.valueOf(h[1]) : "Bài tập",
+                    h[5] != null ? String.valueOf(h[5]) : "-",
+                    HomeworkQuiz.csv(h[2] != null ? String.valueOf(h[2]) : ""), end);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean homeworkReopened(Long homeworkId, Integer studentId) {
+        try {
+            return !entityManager.createNativeQuery(
+                            "SELECT 1 FROM teacher_homework_reopens WHERE homework_id = :hwId AND student_id = :stId "
+                                    + "AND reopened_until > NOW() LIMIT 1")
+                    .setParameter("hwId", homeworkId).setParameter("stId", studentId).getResultList().isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean homeworkGraded(Long homeworkId, Integer studentId) {
+        try {
+            return !entityManager.createNativeQuery(
+                            "SELECT 1 FROM teacher_homework_submissions WHERE homework_id = :hwId AND student_id = :stId "
+                                    + "AND score IS NOT NULL LIMIT 1")
+                    .setParameter("hwId", homeworkId).setParameter("stId", studentId).getResultList().isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Trả về lý do không làm được bài (null nếu làm được). */
+    private String homeworkBlockReason(HomeworkInfo hw, Integer studentId) {
+        if (hw.quizCsv().isEmpty()) return "Bài tập này nộp bằng tệp, không có câu hỏi tự chấm.";
+        boolean reopened = homeworkReopened(hw.id(), studentId);
+        if (!reopened && homeworkGraded(hw.id(), studentId)) return "Bạn đã nộp bài tập này và đã có điểm.";
+        if (!reopened && hw.end() != null && LocalDateTime.now().isAfter(hw.end().plusSeconds(GRACE_SECONDS))) {
+            return "Đã quá hạn nộp bài tập (" + hw.end().format(VN_DATE_TIME) + ").";
+        }
+        return null;
+    }
+
+    @GetMapping("/homework")
+    public String takeHomeworkQuiz(@RequestParam("homeworkId") Long homeworkId,
+                                   Model model, Principal principal, RedirectAttributes ra) {
+        Integer studentId = resolveStudentId(principal);
+        HomeworkInfo hw = loadHomeworkForStudent(homeworkId, studentId);
+        if (hw == null) {
+            ra.addFlashAttribute("errorMessage", "Bạn không làm được bài tập này.");
+            return "redirect:/student/dashboard";
+        }
+        String back = "redirect:/student/lesson?lessonId=" + hw.lessonId();
+        String block = homeworkBlockReason(hw, studentId);
+        if (block != null) {
+            ra.addFlashAttribute("errorMessage", block);
+            return back;
+        }
+        List<Map<String, Object>> questions = loadQuestions(hw.quizCsv(), false);
+        int no = 1;
+        for (Map<String, Object> q : questions) q.put("no", no++);
+        if (questions.isEmpty()) {
+            ra.addFlashAttribute("errorMessage", "Bài tập chưa có câu hỏi. Bạn hãy báo giáo viên.");
+            return back;
+        }
+        model.addAttribute("activeMenu", "classes");
+        populateHeader(model, principal, studentId);
+        model.addAttribute("homeworkMode", true);
+        model.addAttribute("homeworkId", hw.id());
+        model.addAttribute("studentId", studentId);
+        model.addAttribute("classId", hw.classId());
+        model.addAttribute("subjectId", hw.subjectId());
+        model.addAttribute("examTitle", hw.title());
+        model.addAttribute("categoryLabel", "Bài tập về nhà");
+        model.addAttribute("subjectName", hw.subjectName());
+        model.addAttribute("endText", hw.end() != null ? hw.end().format(VN_DATE_TIME) : "Không giới hạn");
+        model.addAttribute("remainingSeconds", 0);
+        model.addAttribute("questions", questions);
+        return "student/exam-take";
+    }
+
+    @PostMapping("/homework/submit-async")
+    @ResponseBody
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> submitHomeworkQuiz(@RequestParam("homeworkId") Long homeworkId,
+                                                  HttpServletRequest request, HttpServletResponse response,
+                                                  Principal principal) {
+        Map<String, Object> resp = new LinkedHashMap<>();
+        Integer studentId = resolveStudentId(principal);
+        HomeworkInfo hw = loadHomeworkForStudent(homeworkId, studentId);
+        String redirect = hw != null ? "/student/lesson?lessonId=" + hw.lessonId() : "/student/dashboard";
+        String flashKey;
+        String message;
+        boolean finished = true;
+        if (hw == null) {
+            flashKey = "errorMessage";
+            message = "Bạn không làm được bài tập này.";
+        } else {
+            String block = homeworkBlockReason(hw, studentId);
+            if (block != null) {
+                flashKey = "errorMessage";
+                message = block;
+            } else {
+                try {
+                    ExamQuestionService.Result r = questionService.grade(loadQuestions(hw.quizCsv(), false), request::getParameter);
+                    String note = HomeworkQuiz.AUTO_NOTE_PREFIX + " Đúng " + r.correct() + "/" + r.total() + " câu. Bài làm: " + r.answersLog();
+                    String feedback = "Chấm tự động: đúng " + r.correct() + "/" + r.total() + " câu.";
+                    int updated = entityManager.createNativeQuery(
+                                    "UPDATE teacher_homework_submissions SET submission_note = :note, score = :score, feedback = :fb, "
+                                            + "file_name = NULL, stored_file_name = NULL, submitted_at = NOW() "
+                                            + "WHERE homework_id = :hwId AND student_id = :stId")
+                            .setParameter("note", note).setParameter("score", r.score()).setParameter("fb", feedback)
+                            .setParameter("hwId", hw.id()).setParameter("stId", studentId).executeUpdate();
+                    if (updated == 0) {
+                        entityManager.createNativeQuery(
+                                        "INSERT INTO teacher_homework_submissions (lesson_id, homework_id, student_id, submission_note, "
+                                                + "score, feedback, submitted_at) VALUES (:lId, :hwId, :stId, :note, :score, :fb, NOW())")
+                                .setParameter("lId", hw.lessonId()).setParameter("hwId", hw.id()).setParameter("stId", studentId)
+                                .setParameter("note", note).setParameter("score", r.score()).setParameter("fb", feedback)
+                                .executeUpdate();
+                    }
+                    try {
+                        entityManager.createNativeQuery("DELETE FROM teacher_homework_reopens WHERE homework_id = :hwId AND student_id = :stId")
+                                .setParameter("hwId", hw.id()).setParameter("stId", studentId).executeUpdate();
+                    } catch (Exception ignored) {
+                    }
+                    flashKey = "successMessage";
+                    message = "Đã nộp bài tập " + hw.title() + ". Bạn đúng " + r.correct() + "/" + r.total()
+                            + " câu, điểm " + formatScore(r.score()) + ".";
+                } catch (Exception ex) {
+                    finished = false;
+                    flashKey = "errorMessage";
+                    message = "Máy chủ chưa lưu được bài làm, đang thử nộp lại...";
+                }
+            }
+        }
+        if (finished) {
+            FlashMap flash = RequestContextUtils.getOutputFlashMap(request);
+            flash.put(flashKey, message);
+            RequestContextUtils.saveOutputFlashMap(redirect, request, response);
+        }
+        resp.put("finished", finished);
+        resp.put("success", "successMessage".equals(flashKey));
+        resp.put("message", message);
+        resp.put("redirect", redirect);
+        return resp;
     }
 
     /** Lỗi bất ngờ: quay về trang chủ và báo lỗi thay vì trang Whitelabel 500. */
@@ -382,106 +610,8 @@ public class StudentExamController {
         }
     }
 
-    private static final Pattern INLINE_OPTIONS = Pattern.compile(
-            "(?:^|\\s)A[.)]\\s*(.*?)\\s+B[.)]\\s*(.*?)\\s+C[.)]\\s*(.*?)\\s+D[.)]\\s*(.*)$", Pattern.DOTALL);
-
     private List<Map<String, Object>> loadQuestions(String csv, boolean fillBlank) {
-        List<Integer> ids = new ArrayList<>();
-        Set<Integer> seen = new LinkedHashSet<>();
-        if (csv != null) {
-            for (String tok : csv.split(",")) {
-                try {
-                    int v = Integer.parseInt(tok.trim());
-                    if (seen.add(v)) ids.add(v);
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (ids.isEmpty()) return out;
-        Map<Integer, Map<String, Object>> byId = new LinkedHashMap<>();
-        try {
-            List<?> rows = entityManager.createNativeQuery(
-                            "SELECT id_question, content, options, correct_answer FROM questions WHERE id_question IN (:ids)")
-                    .setParameter("ids", ids).getResultList();
-            for (Object raw : rows) {
-                Object[] r = (Object[]) raw;
-                int id = ((Number) r[0]).intValue();
-                String content = r[1] != null ? String.valueOf(r[1]) : "";
-                List<Map<String, String>> choices = new ArrayList<>();
-                if (!fillBlank) {
-                    List<String> opts = splitOptions(r[2] != null ? String.valueOf(r[2]) : "");
-                    if (opts.isEmpty()) {
-                        Matcher mt = INLINE_OPTIONS.matcher(content);
-                        if (mt.find()) {
-                            content = content.substring(0, mt.start()).trim();
-                            for (int i = 1; i <= 4; i++) opts.add(mt.group(i).trim());
-                        }
-                    }
-                    String[] letters = {"A", "B", "C", "D", "E", "F"};
-                    for (int i = 0; i < opts.size() && i < letters.length; i++) {
-                        String text = opts.get(i).replaceFirst("^[A-Fa-f][.)]\\s*", "");
-                        Map<String, String> c = new LinkedHashMap<>();
-                        c.put("letter", letters[i]);
-                        c.put("text", text);
-                        choices.add(c);
-                    }
-                }
-                Map<String, Object> q = new LinkedHashMap<>();
-                q.put("id", id);
-                q.put("content", content);
-                q.put("fill", fillBlank || choices.isEmpty());
-                q.put("choices", choices);
-                q.put("correctAnswer", r[3] != null ? String.valueOf(r[3]) : "");
-                byId.put(id, q);
-            }
-        } catch (Exception ignored) {
-        }
-        for (Integer id : ids) {
-            Map<String, Object> q = byId.get(id);
-            if (q != null) out.add(q);
-        }
-        return out;
-    }
-
-    /** Lựa chọn đáp án: JSON ["A","B"], xuống dòng, | hoặc ; */
-    private List<String> splitOptions(String raw) {
-        List<String> out = new ArrayList<>();
-        if (raw == null) return out;
-        String s = raw.trim();
-        if (s.isEmpty()) return out;
-        if (s.startsWith("[") && s.endsWith("]")) {
-            s = s.substring(1, s.length() - 1);
-            for (String part : s.split("\",\\s*\"|',\\s*'")) {
-                String t = part.trim();
-                if (t.startsWith("\"") || t.startsWith("'")) t = t.substring(1);
-                if (t.endsWith("\"") || t.endsWith("'")) t = t.substring(0, t.length() - 1);
-                t = t.replace("\\\"", "\"").trim();
-                if (!t.isEmpty()) out.add(t);
-            }
-            return out;
-        }
-        String[] parts = s.contains("\n") ? s.split("\\r?\\n")
-                : (s.contains("|") ? s.split("\\|") : (s.contains(";") ? s.split(";") : new String[]{s}));
-        for (String p : parts) {
-            String t = p.trim();
-            if (!t.isEmpty()) out.add(t);
-        }
-        return out;
-    }
-
-    /** Điền từ: đúng nếu khớp một trong các đáp án (ngăn cách bởi | hoặc ;), bỏ qua hoa thường và khoảng trắng thừa. */
-    private static boolean matchesFill(String given, String expected) {
-        String g = normalize(given);
-        if (g.isEmpty() || expected == null) return false;
-        for (String alt : expected.split("[|;]")) {
-            if (normalize(alt).equals(g)) return true;
-        }
-        return false;
-    }
-
-    private static String normalize(String s) {
-        return s == null ? "" : s.trim().replaceAll("\\s+", " ").replaceAll("[.。]$", "").toLowerCase(Locale.ROOT);
+        return questionService.loadQuestions(csv, fillBlank);
     }
 
     private static String formatScore(double v) {
